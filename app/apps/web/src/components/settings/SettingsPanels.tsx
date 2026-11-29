@@ -70,7 +70,6 @@ import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
   getTextGenerationModelOptionsByInstance,
   resolveAppModelSelectionState,
-  selectsPlanAgent,
 } from "../../modelSelection";
 import { textGenerationTargets as deriveTextGenerationTargets } from "../../textGenerationTargets";
 import { ensureLocalApi, readLocalApi } from "../../localApi";
@@ -153,7 +152,7 @@ const QUIT_CONFIRMATION_MODE_LABELS: Record<QuitConfirmationMode, string> = {
   "double-click": "Double press",
 };
 
-const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("opencode");
+const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("pi");
 export function AboutVersionSection() {
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -1923,7 +1922,6 @@ export function ThreadsSettingsPanel() {
                     models={textGenInstanceEntry?.models ?? []}
                     model={textGenModel}
                     modelOptions={textGenModelOptions}
-                    includePlanAgent={selectsPlanAgent(textGenModelOptions)}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                     onModelOptionsChange={(nextOptions) => {
                       updateSettings({

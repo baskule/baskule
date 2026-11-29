@@ -43,6 +43,7 @@ export interface UsageRecord {
   model: string;
   occurredAt: string;
   tokens: UsageTokens;
+  webSearchCalls?: number;
   /** Installation-configured prices at turn start, never a later catalog price. */
   prices: UsagePrices;
   costUsd: number;

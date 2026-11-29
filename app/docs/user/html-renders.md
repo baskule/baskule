@@ -12,7 +12,7 @@ Ask an agent for a visual (e.g. "show this as a chart" or "make a collage of the
 
 ## MCP apps
 
-Some MCP servers return an interactive app with their tool results, following the [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) standard. When an agent calls one of those tools, the app appears in the thread below the tool call, on web, desktop, and mobile. The tool call keeps its input and result. Rendering depends on the tool-result metadata exposed by OpenCode.
+Some MCP servers return an interactive app with their tool results, following the [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) standard. When an agent calls one of those tools, the app appears in the thread below the tool call, on web, desktop, and mobile. The tool call keeps its input and result. Rendering depends on the tool-result metadata exposed by the agent.
 
 Apps follow your theme. An app can call tools on its own server and post a message to the thread; T3 Code asks first unless the server marks the tool as read-only, and it asks before every message. On mobile, an app also asks before opening a link, and T3 Code asks before saving a file an app offers. An app stays viewable after its agent stops, but using it needs the agent of the thread that created it running, so send a message in that thread first if the app says it is unavailable. An app that navigates away from its own page is stopped. Apps run only on an environment whose T3 Code server is current: on an older server, the thread shows a line asking you to update it in place of the app.
 

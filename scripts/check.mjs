@@ -37,7 +37,7 @@ Tiers
 
 Component loops (local, no live stack; wait for a host lock, then check ports)
   worker    Worker + ControlCell on celld dev, stub SpaceCell: auth, sessions, origin, routing, revocation   ~30 s
-  space     merged SpaceCell + embedded OpenCode, fake computerd + fake LLM: files, webhook,
+  space     merged SpaceCell + embedded Pi, fake computerd + fake LLM: files, webhook,
             schedule alarm, restart persistence, isolation                                                  ~1.5 min
   agent     embedded agent runtime through the SpaceCell, real computerd + Docker computers           ~2 min
   features  real platform app + real computers: queue/steer, inbox, snooze, questions, delegation,
@@ -92,7 +92,7 @@ const AREAS = {
 const LOOPS = {
   worker: { ports: [47620], run: (only) => [["bash", ["test/integration.sh", ...(only ? ["--only", only] : [])], "platform"]] },
   space: { ports: [47550, 47551, 47552], run: (only) => [["node", ["src/space/test/run.mjs", ...(only ? ["--only", only] : [])], "platform"]] },
-  agent: { ports: [47650, 47651, 47652], run: (only) => [["src/agent/test/run.sh", [...(only ? ["--", "--only", only] : [])], "platform"]] },
+  agent: { ports: [0, 1, 2].map((offset) => Number(process.env.AGENT_PORT_BASE ?? 47650) + offset), run: () => [["src/agent/test/run.sh", [], "platform"]] },
   features: {
     ports: [], isolated: true,
     run: (only) => [
@@ -103,7 +103,7 @@ const LOOPS = {
   migration: { ports: [], run: () => [["test/migration.sh", [], "computerd"]] },
   computerd: { ports: [], run: () => [["test/integration.sh", [], "computerd"]] },
   web: {
-    ports: [47700, 47702, 47703],
+    ports: [47700, 47702],
     run: () => {
       const dist = join(ROOT, "app/apps/web/dist/index.html");
       const fresh = existsSync(dist) && !newerThan(join(ROOT, "app/apps/web/src"), statSync(dist).mtimeMs);

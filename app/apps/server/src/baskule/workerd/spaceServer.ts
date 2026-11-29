@@ -11,12 +11,15 @@ import { endpoint as browserEndpoint, stateLayer as browserStateLayer } from "..
 // baskule: one T3 runtime per SpaceCell; all configuration and runtime state belong to that space.
 // - Shared DO SQL via InjectedSqlClient; DO home/chat records and computerd files via FileSystem.
 // - Captured HTTP/WebSocket transport; front identity auth; RPC and route allowlists; no host processes.
-// - OpenCode uses the same-cell agentFetch. SpaceCell owns boot, keepalive, multiplexed alarms and disposal.
+// - Pi uses the same-cell agentFetch. SpaceCell owns boot, keepalive, multiplexed alarms and disposal.
 import "./runtimeGlobals.ts";
 import { makeRuntimeScheduler } from "./runtimeScheduler.ts";
 
-import { CommandId, ThreadId } from "@t3tools/contracts";
-import { ManagedOpenCodeRuntime } from "@t3tools/provider-opencode/server/OpenCodeRuntime";
+import { BASKULE_PI_JOB_MESSAGE_PREFIX } from "@t3tools/contracts/baskule";
+import { CommandId, MessageId, ThreadId } from "@t3tools/contracts";
+import { PiMcpAppFetch } from "@t3tools/provider-pi/server";
+import { makePiSpawner } from "./piSpawner.ts";
+export { makePiSessionFiles } from "./piSessionFiles.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
@@ -29,7 +32,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
-import * as PlatformError from "effect/PlatformError";
 import * as References from "effect/References";
 import * as Scope from "effect/Scope";
 import * as Scheduler from "effect/Scheduler";
@@ -70,7 +72,7 @@ import { makeComputerFs } from "./computerFs.ts";
 import * as DoSql from "./doSqlClient.ts";
 import { makeSpaceFileSystem } from "./fileSystem.ts";
 import { makeHostFileSystem } from "./hostFileSystem.ts";
-import { managedSettingsJson } from "./managedSettings.ts";
+import { managedModelSelection, managedSettingsJson } from "./managedSettings.ts";
 import { classifyRoute } from "./routes.ts";
 import { handleUpgrade, keepAlive, makeTransport } from "./transport.ts";
 
@@ -79,31 +81,6 @@ import { handleUpgrade, keepAlive, makeTransport } from "./transport.ts";
 export const SPACES_HOME = "/baskule/spaces";
 export const SANDBOX_ROOT = "/sandbox";
 export const CHATS_ROOT = "/sandbox/space/chats";
-export const AGENT_ORIGIN = "http://agent";
-
-// Some T3 code paths (title generation, provider refresh, effects resumed in another runtime) reach OpenCode with
-// the isolate's global fetch instead of the Fetch service provided below. Spaces share an isolate, so the agent URL
-// carries the space id (`http://agent/<spaceId>/oc/...`) and one isolate-wide router sends it to the embedded OpenCode in the right SpaceCell.
-const agentRoutes = new Map<string, (request: Request) => Promise<Response>>();
-let globalFetchRouted = false;
-const routeAgentRequest = (request: Request): Promise<Response> | undefined => {
-  const url = new URL(request.url);
-  if (url.origin !== AGENT_ORIGIN) return undefined;
-  const [, encodedSpace, ...rest] = url.pathname.split("/");
-  const route = encodedSpace ? agentRoutes.get(decodeURIComponent(encodedSpace)) : undefined;
-  if (!route) return Promise.resolve(new Response("unknown agent route", { status: 502 }));
-  url.pathname = `/${rest.join("/")}`;
-  return route(new Request(url, request));
-};
-const installGlobalAgentRouter = () => {
-  if (globalFetchRouted) return;
-  globalFetchRouted = true;
-  const original = globalThis.fetch.bind(globalThis);
-  globalThis.fetch = ((input: Parameters<typeof original>[0], init?: RequestInit) => {
-    const request = new Request(input, init);
-    return routeAgentRequest(request) ?? original(request);
-  }) as typeof globalThis.fetch;
-};
 
 export interface SpaceServerConfig {
   readonly onRelease?: (release: () => void) => () => void;
@@ -113,15 +90,13 @@ export interface SpaceServerConfig {
   };
   readonly spaceId: string;
   readonly storage: DoSql.DoSqlStorage;
-  /** Shared with embedded OpenCode: one SQLite connection must have one transaction gate. */
+  /** Shared with embedded Pi: one SQLite connection must have one transaction gate. */
   readonly database?: DoSql.DoSqlClient;
-  /** Requests for `http://agent/...` (T3's OpenCode provider) go here: the embedded OpenCode in this SpaceCell. */
   readonly agentFetch: (request: Request) => Promise<Response>;
   readonly computerdUrl?: string | undefined;
   readonly computerdToken?: string | undefined;
   /** OTLP/HTTP traces endpoint for this server's spans; undefined: no export. */
   readonly otlpTracesUrl?: string | undefined;
-  /** The installation's one model: OpenCode provider id and model id (ControlCell settings). */
   readonly llmModel: string;
   readonly llmProviderId: string;
   readonly logLevel?: "Debug" | "Info" | "Warn" | "Error" | undefined;
@@ -164,27 +139,18 @@ export interface SpaceServer {
    * them back, including when no client was connected at the due time (the host calls this from its alarm).
    */
   wakeDueSnoozes(): Promise<number>;
+  wakePiJob(job: {
+    readonly id: string;
+    readonly chatId: string;
+    readonly author: { readonly id: string; readonly name: string };
+    readonly exit: number;
+  }): Promise<void>;
   /** Interrupts every fiber and releases the runtime; the storage is kept. */
   dispose(): Promise<void>;
 }
 
 const ACTIVE_RUN_STATUSES = ["preparing", "queued", "starting", "running", "waiting"] as const;
 const REVOKED_CLOSE_CODE = 4401;
-
-const notFoundSpawner = Layer.succeed(
-  ChildProcessSpawner.ChildProcessSpawner,
-  ChildProcessSpawner.make((command) =>
-    Effect.fail(
-      PlatformError.systemError({
-        _tag: "NotFound",
-        module: "ChildProcess",
-        method: "spawn",
-        pathOrDescriptor: "command" in command ? String(command.command) : "pipeline",
-        description: "A space cell runs no processes; tools run on the space computer.",
-      }),
-    ),
-  ),
-);
 
 const noTerminal = Layer.succeed(
   Terminal.Terminal,
@@ -311,7 +277,6 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
     try {
       unregisterAttachments();
     } finally {
-      if (agentRoutes.get(config.spaceId) === config.agentFetch) agentRoutes.delete(config.spaceId);
       unregisterRelease();
     }
   };
@@ -346,7 +311,7 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
         [
           `${baseDir}/userdata/settings.json`,
           managedSettingsJson({
-            agentUrl: `${AGENT_ORIGIN}/${encodeURIComponent(config.spaceId)}/oc`,
+            sessionDir: `${baseDir}/userdata/pi/sessions`,
             model: config.llmModel,
             providerId: config.llmProviderId,
           }),
@@ -366,11 +331,6 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
   );
 
   if (released) throw new Error("Space cell is released");
-  installGlobalAgentRouter();
-  agentRoutes.set(config.spaceId, config.agentFetch);
-  const agentFetch: typeof globalThis.fetch = (input, init) =>
-    globalThis.fetch(new Request(input, init));
-
   const fileSystemLayer = Layer.succeed(FileSystem.FileSystem, files.fileSystem);
   const hostFileSystem = makeHostFileSystem(files, baseDir, computer);
   unregisterAttachments = registerAttachmentRoot(attachmentsDir, {
@@ -391,8 +351,7 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
     // Public webhook URLs: `<origin>/hooks/<spaceId>/<taskId>/<token>` (the Worker forwards them
     // to `/api/hooks/…`). Relative to the app origin, which the cell does not know.
     BASKULE_WEBHOOK_BASE: `${config.publicOrigin ?? ""}/hooks/${config.spaceId}`,
-    // T3's MCP server (its task tools) as the space's agent reaches it: the embedded OpenCode routes this
-    // reserved host to this space's cell (platform/src/agent/space-bridge.ts).
+    // The platform bridge routes this reserved host to the same cell without a listening socket.
     BASKULE_MCP_ENDPOINT: `http://baskule-space.internal/${encodeURIComponent(config.spaceId)}/mcp`,
     T3CODE_TELEMETRY_ENABLED: "false",
     T3CODE_HOME: baseDir,
@@ -424,18 +383,19 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
         })
       : Layer.empty,
     Layer.succeed(InjectedSqlClient, sqlLayer),
-    Layer.succeed(BaskuleRpcPolicy, BASKULE_POLICY),
+    Layer.succeed(BaskuleRpcPolicy, {
+      ...BASKULE_POLICY,
+      modelSelection: managedModelSelection({ providerId: config.llmProviderId, model: config.llmModel }),
+    }),
     // T3's MCP tools are described on the agent's first /mcp request, not at boot.
     McpDeferredRegistrations.layer,
-    Layer.succeed(FetchHttpClient.Fetch, agentFetch),
-    // SpaceCell embeds both runtimes; a transient discovery error must never select legacy v1.
-    Layer.succeed(ManagedOpenCodeRuntime, { version: "2.2.5" }),
     Layer.succeed(HostFileSystem, hostFileSystem),
     sqlLayer,
     fileSystemLayer,
     Path.layer,
     NodeCrypto.layer,
-    notFoundSpawner,
+    Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, makePiSpawner(config.agentFetch)),
+    Layer.succeed(PiMcpAppFetch, config.agentFetch),
     transport.layer,
     HttpPlatform.layer.pipe(Layer.provide(fileSystemLayer), Layer.provide(Etag.layer)),
     Etag.layer,
@@ -475,7 +435,7 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
     Layer.provide(ManagedPolicy.layer),
     Layer.provideMerge(serverConfig),
     Layer.provideMerge(platform),
-    // T3 has no Code Mode work: microtasks survive request and OpenCode boot retirement.
+    // Microtasks retain T3’s scheduler across native event boundaries.
     Layer.provideMerge(makeRuntimeScheduler()),
   );
 
@@ -486,7 +446,6 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
   );
   if (Exit.isFailure(built) || released) {
     unregisterAttachments();
-    if (agentRoutes.get(config.spaceId) === config.agentFetch) agentRoutes.delete(config.spaceId);
     await Effect.runPromise(Scope.close(scope, built), {
       scheduler: new Scheduler.MixedScheduler("sync"),
     });
@@ -688,6 +647,28 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
         );
       }
       return threads.length;
+    },
+    wakePiJob: async (job) => {
+      const [thread] = sql(
+        "SELECT thread_id FROM orchestration_v2_projection_threads WHERE thread_id=? AND deleted_at IS NULL AND archived_at IS NULL",
+        job.chatId,
+      );
+      if (!thread) return;
+      const id = BASKULE_PI_JOB_MESSAGE_PREFIX + job.id;
+      const outcome = job.exit === 0 ? "completed" : "failed";
+      await run(ThreadMessageIntake.dispatchCommand({
+        type: "message.dispatch",
+        commandId: CommandId.make(id),
+        messageId: MessageId.make(id),
+        threadId: ThreadId.make(job.chatId),
+        text: `Background job ${job.id} exited with code ${job.exit}. Read its output with job_output.`,
+        notification: { source: { kind: "command" }, outcome, summary: `Background command ${outcome}` },
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "agent",
+        creationSource: "server",
+        author: job.author,
+      }, { managesProviders: false }));
     },
     wakeDueSnoozes: async () => {
       const due = sql(

@@ -101,8 +101,7 @@ http
         try { body = JSON.parse(raw.toString("utf8")); } catch {}
       }
       const msg = url.pathname.endsWith("/chat/completions") && body ? lastUser(body) : null;
-      // T3's chat-title generation (one per turn, through OpenCode, with tools): always answered by the fake with a
-      // title from the user's message, so markers in that message neither run tools twice nor spend real tokens.
+      // Keep title generation on the fake model even when its input includes a real-model marker.
       if (msg && textOf(msg.content).startsWith(TITLE_PROMPT)) {
         const user = textOf(msg.content).split("User message:\n").pop() ?? "";
         const title = user.replace(/\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim().slice(0, 38) || "E2E chat";

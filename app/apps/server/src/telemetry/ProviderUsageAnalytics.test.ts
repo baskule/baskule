@@ -307,12 +307,12 @@ describe("provider usage reporting", () => {
     const routed = (model: string, variant: string) =>
       providerTurnProperties(
         {
-          driver: "opencode",
+          driver: "pi",
           context: {
             modelSelection: {
-              instanceId: ProviderInstanceId.make("opencode"),
+              instanceId: ProviderInstanceId.make("pi"),
               model,
-              options: [{ id: "variant", value: variant }],
+              options: [{ id: "thinking", value: variant }],
             },
           },
           providerTurn: turn("t", complete(1, 1, { models: [model] })),

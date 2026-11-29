@@ -7,14 +7,13 @@ One application deployed as two native celld Workers:
 | Worker `baskule-web` (static bundle and backend forwarding) | `src/web.ts`, `wrangler.web.json` |
 | Worker `baskule` (authorization and cell routing) | `src/worker.ts`, `wrangler.json` |
 | `ControlCell` (singleton DO `control`: Better Auth + spaces, members, invitations, plugins and groups) | `src/control/` |
-| `SpaceCell` (one active DO per space: T3 + embedded OpenCode, shared SQLite client and alarms) | `src/space/`, `src/agent/` |
+| `SpaceCell` (one active DO per space: T3 + embedded Pi, shared SQLite client and alarms) | `src/space/`, `src/agent/` |
 | Shared contract, identity codec, 60 s recheck helper | `src/shared/` |
 | Fake LLM | `dev/fake-llm/server.mjs` |
 
 T3 requests enter the same SpaceCell through its private `/_baskule/agent/*` route before invoking the embedded
 runtime. This fresh request boundary keeps native I/O alive on stock celld; it does not allocate a second cell. The
-public Worker blocks these internal paths. In a new space OpenCode boots before T3, because it only creates its schema
-in an empty database. Details: [`src/agent/README.md`](src/agent/README.md).
+public Worker blocks these internal paths. See the [embedded runtime guide](src/agent/README.md).
 
 The public Worker forwards application requests and WebSocket upgrades through its native `BACKEND` service binding. The backend owns both cell classes and keeps their existing storage identities. Each Worker is a self-contained bundle; the public bundle imports no cell or agent code.
 
@@ -110,8 +109,9 @@ and accepts write-only `transcriptionApiKey` (empty clears a separate slot). Key
 `transcriptionApiKeyConfigured` reports whether that slot has a key. Conflicting keys for one slot return 400.
 Clearing a shared slot through `transcriptionApiKey` returns 400 `shared_api_key`; change that key on AI → Models.
 Transcription-only changes do not reload spaces unless the shared chat key changes.
-`ai` is `null` until an administrator saves a provider and model; meanwhile spaces refuse chat turns with
-`ai_not_configured`. Once saved it can be changed but not removed (400 `ai_required`).
+`ai` is `null` until an administrator saves a provider and model. Before setup,
+Pi refuses chat turns with instructions to configure a model. The admin API
+rejects removal of a saved model with HTTP 400 and `ai_required`.
 A PATCH that changes the AI configuration or its key is refused (`ai_key_missing`, `ai_key_rejected`,
 `ai_model_not_found`, `ai_provider_unreachable`, `ai_provider_error`) unless the provider accepts the key and model:
 a model lookup for Anthropic, Mistral and OpenAI, one short chat completion for other endpoints. Built-in models take
@@ -172,7 +172,7 @@ Constants and the codec: `src/shared/contract.ts`,
 - `POST /_baskule/revoke {userId?|sessionId?}`: close matching sockets (the stub uses close code 4401). It is called
   for member removal, role changes, sign-out, password change/reset, deactivation, sign-out-everywhere and deletion.
   It must be cheap and **must not boot T3** (it can wake a hibernated cell).
-- `POST /_baskule/delete`: wipe the space (T3 and OpenCode) and its computer; answer 2xx only when done. ControlCell keeps the rows
+- `POST /_baskule/delete`: wipe the space and its computer; answer 2xx only when done. ControlCell keeps the rows
   and answers 502 otherwise.
 - `GET /_baskule/status` → `{awake, sockets, activeRuns, computer}`: must not boot T3 (the live admin overview calls
   every space).

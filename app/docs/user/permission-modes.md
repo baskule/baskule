@@ -15,8 +15,6 @@ Permission modes never stop an agent from asking clarifying questions. Subagent 
 
 ## Git push hooks below Full access
 
-## OpenCode permissions
+## Pi permissions
 
-OpenCode enforces the selected mode. Some read-only actions can proceed in **Supervised**. **Auto** uses the same rules as **Supervised**, because OpenCode has no automatic approval reviewer.
-
-See [OpenCode setup](./providers-opencode.md) for its configuration and approval details.
+See [Pi setup](./providers-pi.md) for the local driver’s permission modes.

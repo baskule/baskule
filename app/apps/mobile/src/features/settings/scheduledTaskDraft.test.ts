@@ -125,13 +125,13 @@ describe("scheduled task model defaults", () => {
   const config = {
     settings: {
       ...DEFAULT_SERVER_SETTINGS,
-      providerInstances: { [instanceId]: { driver: "opencode", enabled: true } },
+      providerInstances: { [instanceId]: { driver: "pi", enabled: true } },
       defaultModelSelection: environmentSelection,
     },
     providers: [
       {
         instanceId,
-        driver: "opencode",
+        driver: "pi",
         displayName: "Codex",
         enabled: true,
         installed: true,
@@ -196,7 +196,7 @@ describe("scheduled task model defaults", () => {
           settings: {
             ...config.settings,
             providerInstances: {
-              [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: false },
+              [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: false },
             },
           },
           providers: config.providers.map((provider) => ({ ...provider, enabled: false })),
@@ -218,7 +218,7 @@ it("rejects dedupe keys without valid request placeholders", () => {
 
 // Baskule hides project, model and checkout controls; these run with those flags off.
 describe("Baskule scheduled task project", () => {
-  const instanceId = ProviderInstanceId.make("opencode");
+  const instanceId = ProviderInstanceId.make("pi");
   const spaceModel = { instanceId, model: "space-model" };
   const scratchModel = { instanceId, model: "scratch-model" };
   const pinned = {

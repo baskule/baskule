@@ -78,31 +78,7 @@ Install from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude
 
 ## Providers
 
-Baskule uses [OpenCode 2](./providers-opencode.md) as its only agent provider. Models from other vendors run through OpenCode.
-
-Configure a local OpenCode binary or an external OpenCode server in **Settings > Providers**. Each instance has its own endpoint, environment, credentials, and model choices. Configure multiple instances when you need separate accounts or servers.
-
-### Provider check timeouts
-
-If a working CLI times out during T3 Code's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
-
-```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serve
-```
-
-| Provider     | Environment variable                   |
-| ------------ | -------------------------------------- |
-| Codex        | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude       | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Cursor       | `T3CODE_CURSOR_PROBE_TIMEOUT_MS`       |
-| Antigravity  | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
-| Grok         | `T3CODE_GROK_PROBE_TIMEOUT_MS`         |
-| Kiro         | `T3CODE_KIRO_PROBE_TIMEOUT_MS`         |
-| fx           | `T3CODE_FX_PROBE_TIMEOUT_MS`           |
-| Pi           | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
-| Muse Code    | `T3CODE_MUSE_PROBE_TIMEOUT_MS`         |
-| OpenCode     | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
-| ACP Registry | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+Baskule uses [Pi](./providers-pi.md). In hosted spaces, choose a model in **Admin → Settings → Models**. For a local environment, set up Pi on the machine hosting the T3 server.
 
 ## Next steps
 

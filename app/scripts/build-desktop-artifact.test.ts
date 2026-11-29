@@ -678,7 +678,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         serverDependencies: {
           undici: "8.11.2",
           "@ff-labs/fff-node": "0.9.4",
-          "@opencode-ai/sdk": "^1.3.15",
+          "@earendil-works/pi-ai": "^1.7.0",
           "@pierre/diffs": "1.3.0",
           "node-pty": "1.1.0",
         },

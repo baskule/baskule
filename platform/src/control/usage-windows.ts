@@ -17,8 +17,9 @@ export function rawUsageCutoff(now = Date.now()) {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 13, Math.min(d.getUTCDate(), last), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds());
 }
 export const totalTokens = (t: UsageTokens) => t.input + t.output + t.reasoning + t.cacheRead + t.cacheWrite;
-export function usageCost(t: UsageTokens, p: UsagePrices) {
-  return (t.input * p.input + (t.output + t.reasoning) * p.output + t.cacheRead * (p.cacheRead ?? p.input) + t.cacheWrite * (p.cacheWrite ?? p.input)) / 1_000_000;
+export function usageCost(t: UsageTokens, p: UsagePrices, webSearchCalls = 0) {
+  // OpenAI and Anthropic charge $10 per 1,000 standard web searches.
+  return webSearchCalls * 0.01 + (t.input * p.input + (t.output + t.reasoning) * p.output + t.cacheRead * (p.cacheRead ?? p.input) + t.cacheWrite * (p.cacheWrite ?? p.input)) / 1_000_000;
 }
 export function limitStatuses(settings: UsageLimitSettings, used: (window: UsageWindow) => UsageAmount, now = Date.now()): UsageWindowStatus[] {
   if (!settings.enabled) return [];

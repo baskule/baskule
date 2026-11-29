@@ -220,7 +220,7 @@ describe("attachment preview classification", () => {
     });
   });
   it.each(["doc", "xls", "ppt", "7z", "rar"])(
-    "retains the binary fallback for %s, which opencode does not render",
+    "retains the binary fallback for %s, which pi does not render",
     (extension) => {
       expect(filePreviewKind({ name: `sample.${extension}` })).toBe("unsupported");
     },

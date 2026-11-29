@@ -165,13 +165,13 @@ vi.mock(import("../ProviderUpdatesAction"), async (original) => ({
 }));
 
 const environmentId = EnvironmentId.make("remote-device");
-const opencodeId = ProviderInstanceId.make("opencode");
-const customId = ProviderInstanceId.make("opencode_work");
+const piId = ProviderInstanceId.make("pi");
+const customId = ProviderInstanceId.make("pi_work");
 
 function provider(): ServerProvider {
   return {
-    instanceId: opencodeId,
-    driver: ProviderDriverKind.make("opencode"),
+    instanceId: piId,
+    driver: ProviderDriverKind.make("pi"),
     enabled: true,
     installed: true,
     version: "1.0.0",
@@ -185,7 +185,7 @@ function provider(): ServerProvider {
       status: "behind_latest",
       currentVersion: "1.0.0",
       latestVersion: "1.1.0",
-      updateCommand: "pnpm add -g @openai/opencode@latest",
+      updateCommand: "pnpm add -g @openai/pi@latest",
       canUpdate: true,
       checkedAt: "2026-07-24T12:00:00.000Z",
       message: "Update available.",
@@ -257,7 +257,7 @@ describe("EnvironmentProviderSettings routing", () => {
       ...DEFAULT_UNIFIED_SETTINGS,
       providerInstances: {
         [customId]: {
-          driver: ProviderDriverKind.make("opencode"),
+          driver: ProviderDriverKind.make("pi"),
           enabled: true,
           displayName: "Work",
         },
@@ -271,7 +271,7 @@ describe("EnvironmentProviderSettings routing", () => {
         operation: "upsert",
         instanceId: customId,
         instance: {
-          driver: ProviderDriverKind.make("opencode"),
+          driver: ProviderDriverKind.make("pi"),
           enabled: false,
           displayName: "Work",
         },
@@ -301,7 +301,7 @@ describe("EnvironmentProviderSettings account email", () => {
     await setup();
     const email = "developer@example.com";
     await setProviders([{ ...provider(), auth: { status: "authenticated", email } }]);
-    await using _screen = await render(panel({ targetInstanceId: opencodeId }));
+    await using _screen = await render(panel({ targetInstanceId: piId }));
     const toggle = page.getByRole("button", { name: "Toggle account email visibility" });
     const button = toggle.element() as HTMLButtonElement;
 
@@ -330,16 +330,16 @@ describe("EnvironmentProviderSettings instance removal", () => {
     state.settings = {
       ...DEFAULT_UNIFIED_SETTINGS,
       providerInstances: {
-        [opencodeId]: {
-          driver: ProviderDriverKind.make("opencode"),
+        [piId]: {
+          driver: ProviderDriverKind.make("pi"),
           enabled: true,
-          config: { binaryPath: "/opt/opencode/bin/opencode" },
+          config: { binaryPath: "/opt/pi/bin/pi" },
         },
       },
     };
     await setProviders([provider()]);
-    await using _screen = await render(panel({ targetInstanceId: opencodeId }));
-    const reset = page.getByRole("button", { name: "Reset OpenCode provider settings to default" });
+    await using _screen = await render(panel({ targetInstanceId: piId }));
+    const reset = page.getByRole("button", { name: "Reset Pi provider settings to default" });
     await userEvent.click(reset);
 
     expect(state.mutateProviderInstance).not.toHaveBeenCalled();
@@ -350,7 +350,7 @@ describe("EnvironmentProviderSettings instance removal", () => {
     await vi.waitFor(() =>
       expect(state.mutateProviderInstance).toHaveBeenCalledWith({
         operation: "remove",
-        instanceId: opencodeId,
+        instanceId: piId,
       }),
     );
   });
@@ -360,15 +360,15 @@ describe("EnvironmentProviderSettings instance removal", () => {
     state.settings = {
       ...DEFAULT_UNIFIED_SETTINGS,
       providerInstances: {
-        [opencodeId]: {
-          driver: ProviderDriverKind.make("opencode"),
+        [piId]: {
+          driver: ProviderDriverKind.make("pi"),
           enabled: true,
-          config: { binaryPath: "/opt/opencode/bin/opencode" },
+          config: { binaryPath: "/opt/pi/bin/pi" },
         },
       },
     };
     await setProviders([provider()]);
-    await using _screen = await render(panel({ targetInstanceId: opencodeId }));
+    await using _screen = await render(panel({ targetInstanceId: piId }));
     await userEvent.click(page.getByRole("button", { name: /^Reset .* provider settings/ }));
 
     expect(state.confirm).toHaveBeenCalledWith(

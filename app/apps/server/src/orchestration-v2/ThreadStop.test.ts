@@ -44,11 +44,11 @@ import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { FULL_TEST_PROVIDER_CAPABILITIES } from "./testkit/testProviderCapabilities.ts";
-const instanceId = ProviderInstanceId.make("opencode");
+const instanceId = ProviderInstanceId.make("pi");
 const modelSelection = { instanceId, model: "gpt-5.1-codex" };
 const adapter = {
   instanceId,
-  driver: ProviderDriverKind.make("opencode"),
+  driver: ProviderDriverKind.make("pi"),
   getCapabilities: () => Effect.succeed(FULL_TEST_PROVIDER_CAPABILITIES),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("Runs here never reach a provider"),
@@ -1488,7 +1488,7 @@ it.effect.each(["missing session", "completed", "failed", "cancelled"] as const)
         providerInstanceId: instanceId,
         nativeTaskRef: {
           driver: adapter.driver,
-          nativeId: "opencode-task",
+          nativeId: "pi-task",
           strength: "strong" as const,
         },
         status: "running" as const,
@@ -1636,7 +1636,7 @@ it.effect.each(["missing session", "completed", "failed", "cancelled"] as const)
         providerSessionId: "session:native-child-stop",
         providerThreadId: providerThread.id,
         providerTurnId,
-        subagent: { id: subagent.id, nativeTaskId: "opencode-task" },
+        subagent: { id: subagent.id, nativeTaskId: "pi-task" },
       });
       assert.equal(
         (yield* orchestrator.getThreadProjection(threadId)).subagents[0]?.status,

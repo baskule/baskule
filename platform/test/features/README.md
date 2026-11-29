@@ -1,6 +1,6 @@
 # Extended feature feedback loop
 
-This runs against the real Worker, ControlCell, SpaceCell with T3 and embedded OpenCode, the hosted web
+This runs against the real Worker, ControlCell, SpaceCell with T3 and embedded Pi, the hosted web
 client, Docker computers and a deterministic fake model. No real model tokens are spent.
 
 ```sh

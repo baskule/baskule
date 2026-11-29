@@ -9,13 +9,7 @@ type UsageProviderPresentation = {
 };
 
 export const PROVIDER_PRESENTATION = {
-  opencode: {
-    get label() {
-      return "OpenCode";
-    },
-    color: "#5b9bbd",
-    driverKind: ProviderDriverKind.make("opencode"),
-  },
+  pi: { label: "Pi", color: "#8b72bd", driverKind: ProviderDriverKind.make("pi") },
 } satisfies Record<UsageProviderKind, UsageProviderPresentation>;
 
 export const PROVIDER_ORDER = Object.keys(PROVIDER_PRESENTATION) as UsageProviderKind[];

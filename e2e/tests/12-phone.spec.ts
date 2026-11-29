@@ -29,7 +29,7 @@ test("(l) phone layout: sign-in, drawer, chat, files, admin", { tag: ["@ui", "@p
   await shot(p.page, S, "03-drawer");
   await p.page.keyboard.press("Escape");
   await expect(p.page.getByTestId("baskule-new-chat")).toBeHidden();
-  await startChat(p.page, `Phone check [[fake:tool shell {"command":"echo phone > phone.txt && echo ok"}]]`, "Personal");
+  await startChat(p.page, `Phone check [[fake:tool bash {"command":"echo phone > phone.txt && echo ok"}]]`, "Personal");
   await waitAnswer(p.page, /Done: shell=ok/, 180_000);
   await shot(p.page, S, "04-chat");
   await noHorizontalOverflow(p.page, "chat");

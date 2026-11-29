@@ -27,8 +27,8 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 
-const driver = ProviderDriverKind.make("opencode");
-const instanceId = ProviderInstanceId.make("opencode");
+const driver = ProviderDriverKind.make("pi");
+const instanceId = ProviderInstanceId.make("pi");
 const modelSelection = { instanceId, model: "openai/test" };
 const parentThreadId = ThreadId.make("thread:delegated-terminal-retry-parent");
 const stopRaceParentId = ThreadId.make("thread:delegated-stop-race-parent");

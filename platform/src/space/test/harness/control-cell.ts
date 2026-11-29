@@ -1,12 +1,17 @@
+import { PI_PARITY_PLUGIN } from "../../../agent/test/harness/plugin-vendor";
 // Test stand-in for ControlCell's `/_baskule/check` (the 60 s socket recheck): sessions listed in
 // `revoked` (set through `POST /_test/revoked`) are invalid, every other one is valid.
 import { UsageService } from "../../../control/usage";
 import usageSchema from "../../../control/migrations/0002_complex_moondragon.sql";
 import { DurableObject } from "cloudflare:workers";
-import type { PluginCredential, SpacePlugins } from "../../../../../app/packages/contracts/src/baskule-plugins";
+import type { PluginCredential, PluginCredentialRequest, SpacePlugins } from "../../../../../app/packages/contracts/src/baskule-plugins";
 import { Effect, Fiber, Scheduler } from "effect";
 
-export class TestControlCell extends DurableObject<{ TEST_PRODUCT_SETTINGS: string; SPACE: DurableObjectNamespace }> {
+export class TestControlCell extends DurableObject<{
+  TEST_PRODUCT_SETTINGS: string;
+  TEST_PLUGIN_ORIGIN?: string;
+  SPACE: DurableObjectNamespace;
+}> {
   private continuations = new Map<string, {
     phase: "starting" | "first" | "second" | "fetching" | "completed" | "failed" | "cleaning" | "interrupted";
     release?: () => void;
@@ -90,9 +95,17 @@ export class TestControlCell extends DurableObject<{ TEST_PRODUCT_SETTINGS: stri
       this.ctx.storage.sql.exec("insert into kv(key,value) values(?,?) on conflict(key) do update set value=excluded.value", `plugins:${spaceId}`, JSON.stringify(plugins));
       return Response.json({ ok: true });
     }
-    if (url.pathname === "/_baskule/plugin-credential") return Response.json({ ok: false, error: "sign_in_required", message: "Sign in first." } satisfies PluginCredential);
-    // This harness has no registered push devices, like an unconfigured installation.
-    if (url.pathname === "/_baskule/push/deliver") return Response.json({ ok: true });
+    if (url.pathname === "/_baskule/plugin-credential") {
+      const { pluginId, userId } = await req.json<PluginCredentialRequest>();
+      if (pluginId === PI_PARITY_PLUGIN && (userId === "alice" || userId === "bob")) {
+        return Response.json({
+          ok: true, network: "private", transport: "streamable-http",
+          url: `${this.env.TEST_PLUGIN_ORIGIN ?? "http://127.0.0.1:47650"}/_test/plugin-vendor/${userId}`,
+          headers: { authorization: `Bearer fixture-${userId}` },
+        } satisfies PluginCredential);
+      }
+      return Response.json({ ok: false, error: "sign_in_required", message: "Sign in first." } satisfies PluginCredential);
+    }
     if (url.pathname === "/_baskule/settings") {
       const { spaceId } = await req.json() as { spaceId: string };
       const saved = this.ctx.storage.sql.exec("select value from kv where key=?", `plugins:${spaceId}`).toArray()[0];

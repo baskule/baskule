@@ -65,12 +65,9 @@ separate platform verification. See the [Android guide](apps/mobile/BASKULE-ANDR
 
 ## Supported product scope
 
-OpenCode 2 is the only bundled agent driver. The app client/protocol/schema and embedded
-core/schema/SDK/util use exactly 2.2.5. The unused OpenCode 1 SDK is removed.
-Vendor models run through OpenCode.
-Local and external OpenCode instances use the provider adapter and instance contracts.
-Retired driver settings can decode for compatibility, but have no executable driver.
-They are not converted into OpenCode conversations.
+Pi is the bundled agent driver. The SpaceCell embeds Pi 1.7.0 and supplies the model
+selected in the installation's settings. T3 preserves chat projections across
+the engine change.
 
 Baskule includes chat, files, search, approvals, shared-space authorship, scheduled tasks,
 side chats and a shared browser. Hosted chat controls include pinning, snoozing and unread
@@ -89,8 +86,6 @@ verifies its hosted stack with the root fake-model journeys. Baskule ships its o
 site and release jobs. Stored metadata, redaction and supported migrations remain compatible
 with released data. Generic native connection and pairing contracts remain available.
 Peer-link issuance and MCP link-origin fences apply only to upstream linked environments.
-The Baskule 0.5.4 compatibility window needs neither peer-link pairing fields nor the
-preview tunnel setting.
 
 The mobile client uses Baskule server accounts and space registrations. It supports authenticated
 attachment and browser downloads through the native share sheet. Operators can configure their own
@@ -125,7 +120,7 @@ also disable relay tracing, which reads that variable directly.
 
 ## Integration points
 
-The platform's `SpaceCell` owns T3 and the embedded OpenCode runtime in one cell.
+The platform's `SpaceCell` owns T3 and the embedded Pi runtime in one cell.
 Keep one shared SQL client, the multiplexed alarm and the same-cell agent request needed
 for native I/O ownership on celld. See the [embedded runtime guide](../platform/src/agent/README.md).
 
@@ -180,22 +175,10 @@ Missing tool-visibility preferences default to `hideAll` through the upstream pr
 Every explicit saved choice is preserved. Dictation uses upstream's current snapshot and insertion
 model, including submitting a finished recording to its original draft after navigation.
 
-The embedded build adapts OpenCode 2.2.5’s Code Mode queue so completed host tools are not starved
-by polling jobs. Native goal controls refresh their state before settling because a command can
-finish before its goal notification is ingested. Hosted MCP reads retain upstream’s bounded caller
-reads; task ownership separately loads the human-input records needed for authorization.
-Model-facing sender notes name Baskule in prompts from agents, MCP clients, and scheduled tasks.
-
-The OpenCode adapter can reconnect its event subscription as soon as the disposed runtime closes
-the stream. The SpaceCell disposal test checks that every stream open before disposal is closed
-by comparing stream IDs. A replacement subscription can appear on the new runtime.
-Hosted OpenCode uses the installation's catalog in every location. Catalog refreshes keep their
-one-shot reads and wait for a workspace scan when requested. The hosted driver skips upstream's
-persistent background catalog and location-scan subscriptions. Standalone OpenCode refreshes
-workspace skills when the server reports that they changed.
-
-OpenCode compacts automatically. Set each model's real context limit in **Admin > AI > Models**.
-There is no manual `/compact` action or idle compaction worker.
+The workerd Pi spawner uses the same-cell agent route. Pi keeps its session JSONL
+under T3's home in SQLite and uses the existing computerd service for shell and
+file tools. The [embedded runtime guide](../platform/src/agent/README.md) records
+the runtime boundary and its local checks.
 
 ## Take a new upstream release
 
@@ -213,7 +196,7 @@ The guide covers migration checks, integration boundaries, verification, and PR 
 
 ### Bundle-time customizations
 
-Revalidate these customizations when T3, Effect or embedded OpenCode changes:
+Revalidate these customizations when T3, Effect or embedded Pi changes:
 
 - `hostedComposition.mjs` rewrites upstream `server.ts` at complete Layer expressions for
   ProviderRegistry, keybindings/theme, command readiness, speech storage, native telemetry,
@@ -237,9 +220,6 @@ Revalidate these customizations when T3, Effect or embedded OpenCode changes:
 - Direct `baskule:` edits in `serverActivation.ts` park scoped children without a parent handshake.
   `serverRuntimeStartup.ts` exposes recorded recovery failure to the hosted readiness adapter.
 
-The embedded OpenCode 2.2.5 build keeps its provider/catalog guards and Shell-finalizer cleanup.
-Its Code Mode inbox-priority adaptation remains as integrated on main; do not restore the 2.1.3 runner.
-
 Both rewrite plugins require every target to be visited. The hosted build treats missing namespace
 exports as errors. Run their bundle fixtures, the activation/startup suites, and a minified Space
 journey after changes. The startup/retention design is tracked in
@@ -247,7 +227,7 @@ journey after changes. The startup/retention design is tracked in
 
 ### Migration boundary
 
-The application migration head is **116**. The manifest skips 065 (Codex), 070–072
+The T3 migration head in Baskule is **116**. The manifest skips 065 (Codex), 070–072
 (linked environments), 097, 103 and 109 (issue trackers), 108 (agent feedback),
 and 110, 113–115 and 117–119 (workflows). Preserve recorded IDs and omissions.
 A future implementation of an excluded feature must add any required schema
@@ -257,7 +237,8 @@ the ledger. Do not add empty migrations or reuse a recorded ID.
 Migrations 104–107, 111, 112 and 116 add project and task-folder metadata,
 indexes for turn and history reads, worktree layout approval storage, and fork
 history membership. The hosted policy limits project mutation to pin and archive.
-The client and server compatibility floor remains 0.5.4.
+The [release compatibility manifest](packages/contracts/release-compatibility.json)
+sets the minimum supported client and server versions to 0.6.0.
 
 The retention worker physically purges previously deleted chats. The first
 maintenance pass after this upgrade starts without waiting for the old compaction timestamp. Take an installation backup before upgrading. The backup
@@ -267,3 +248,14 @@ purged.
 Schema and data-layout changes need forward migrations for released installations. Changes that
 cannot migrate need maintainer approval and documented deployment steps. Operations on an existing
 installation, including deployment, restart or data removal, require its operator's authorization.
+
+Baskule migration 001 removes OpenCode engine tables during server startup.
+Baskule tracks this cleanup in `baskule_sql_migrations`, which keeps the
+upstream ledger and its migration order available for later imports. Existing
+chats and saved attachments stay available. The next message in an existing
+chat starts a Pi session in the same thread and uses T3's portable handoff to
+replay recent conversation context. The migration discards native tool state,
+reasoning and running jobs.
+Usage already queued for reporting remains deliverable. Usage for OpenCode
+turns that finish just before the upgrade can be lost if it has yet to reach
+the usage outbox.

@@ -470,7 +470,7 @@ function makeLocalCommandHarness(input: {
   readonly nativeGoals?: boolean;
   readonly canForkWhileSourceRunning?: boolean;
   readonly exposesNativeTurnId?: boolean;
-  readonly goalDriver?: "opencode" | "antigravity";
+  readonly goalDriver?: "pi" | "antigravity";
   readonly worktreePath?: string;
   readonly worktreesDir?: string;
   readonly workspaceRoot?: string;
@@ -552,7 +552,7 @@ function makeLocalCommandHarness(input: {
   const providerThread: OrchestrationV2ThreadProjection["providerThreads"][number] = {
     id: providerThreadId,
     driver: ProviderDriverKind.make(
-      input.nativeGoals === undefined ? "codex" : (input.goalDriver ?? "opencode"),
+      input.nativeGoals === undefined ? "codex" : (input.goalDriver ?? "pi"),
     ),
     providerInstanceId: newInstanceId,
     providerSessionId: input.missingProviderSession === true ? null : providerSessionId,
@@ -2636,8 +2636,8 @@ effectIt.effect.each([
 effectIt.effect.each(
   (
     [
-      { goalDriver: "opencode", nativeGoals: false },
-      { goalDriver: "opencode", nativeGoals: true },
+      { goalDriver: "pi", nativeGoals: false },
+      { goalDriver: "pi", nativeGoals: true },
       { goalDriver: "antigravity", nativeGoals: false },
       { goalDriver: "antigravity", nativeGoals: true },
     ] as const
@@ -3354,11 +3354,11 @@ effectIt.effect("checks the run's status without loading the thread's history", 
 
 effectIt.effect("fails the run instead of replacing a native thread another client holds", () =>
   Effect.gen(function* () {
-    const detail = "This conversation is open in another OpenCode client.";
+    const detail = "This conversation is open in another Pi client.";
     const harness = makeLocalCommandHarness({
       text: "Continue",
       resumeFailure: new ProviderAdapter.ProviderAdapterThreadInUseError({
-        driver: ProviderDriverKind.make("opencode"),
+        driver: ProviderDriverKind.make("pi"),
         providerThreadId: ProviderThreadId.make("new-provider-thread"),
         detail,
         cause: new Error("thread native-resume-thread already has an active writer"),

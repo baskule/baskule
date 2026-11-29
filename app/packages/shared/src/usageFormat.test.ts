@@ -15,7 +15,7 @@ function malformedSource(count: number, overrides: Partial<UsageSource> = {}): U
   return {
     fingerprint: {
       hostId: "demo-host",
-      provider: "opencode",
+      provider: "pi",
       resolvedHomePath: "/demo/codex",
       volumeId: "demo-volume",
     },
@@ -33,7 +33,7 @@ describe("usage source messages", () => {
   it("combines different skipped-record counts into one warning", () => {
     const codex = malformedSource(1);
     const claude = malformedSource(11, {
-      fingerprint: { ...codex.fingerprint, provider: "opencode", resolvedHomePath: "/demo/claude" },
+      fingerprint: { ...codex.fingerprint, provider: "pi", resolvedHomePath: "/demo/claude" },
     });
 
     expect(usageSourceMessages([codex, claude])).toEqual([
@@ -87,7 +87,7 @@ describe("usage source messages", () => {
     const windows = malformedSource(3, {
       fingerprint: {
         hostId: "MainPC",
-        provider: "opencode",
+        provider: "pi",
         resolvedHomePath: "C:\\Users\\user\\.claude\\projects",
         volumeId: "1280555009:3659174697951285",
         physicalSourceId: "physical-claude-projects",
@@ -129,7 +129,7 @@ describe("usage source messages", () => {
     const source = malformedSource(1);
     const readFailure = "2 transcript path(s) could not be read; usage may be incomplete.";
     const cursor = malformedSource(0, {
-      fingerprint: { ...source.fingerprint, provider: "opencode" },
+      fingerprint: { ...source.fingerprint, provider: "pi" },
       status: "partial",
       message: "This history is limited to the last 30 days.",
     });

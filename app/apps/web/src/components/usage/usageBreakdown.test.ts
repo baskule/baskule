@@ -10,7 +10,7 @@ const model = (
   overrides: Partial<ModelTotals> = {},
 ): ModelTotals => ({
   model: name,
-  provider: "opencode",
+  provider: "pi",
   costUsd,
   totalTokens,
   tokens: {

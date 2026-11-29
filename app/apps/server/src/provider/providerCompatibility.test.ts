@@ -122,14 +122,14 @@ describe("provider compatibility", () => {
     }
   });
 
-  it("supports the pinned OpenCode 2 runtime and rejects retired OpenCode 1", () => {
+  it("supports embedded Pi and rejects versions before the RPC baseline", () => {
     const policy = ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility;
-    const opencode = ProviderDriverKind.make("opencode");
+    const pi = ProviderDriverKind.make("pi");
     assert.strictEqual(
-      resolveProviderCompatibility(policy, opencode, "2.2.5")?.status,
+      resolveProviderCompatibility(policy, pi, "1.7.0")?.status,
       "supported",
     );
-    assert.strictEqual(resolveProviderCompatibility(policy, opencode, "1.18.33")?.status, "broken");
+    assert.strictEqual(resolveProviderCompatibility(policy, pi, "0.84.2")?.status, "broken");
   });
 
   it("classifies boundaries and treats unlisted versions and release tags as unknown", () => {

@@ -180,8 +180,8 @@ const THEME_SERVER_CONFIG: ServerConfigType = {
 };
 const ENCODED_THEME_SERVER_CONFIG = encodeServerConfig(THEME_SERVER_CONFIG);
 const PROVIDER = Schema.decodeSync(ServerProvider)({
-  instanceId: "opencode",
-  driver: "opencode",
+  instanceId: "pi",
+  driver: "pi",
   enabled: true,
   installed: true,
   version: "1.0.0",

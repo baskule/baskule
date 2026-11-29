@@ -29,7 +29,7 @@ export function checkOutbound(value: string | URL, network: Network): URL {
   let url: URL;
   try { url = new URL(value); } catch { throw pluginError(400, "invalid_server", "This address is not allowed"); }
   const privateHost = isPrivateHost(url.hostname);
-  if (url.hostname.toLowerCase().replace(/\.$/, "") === "baskule-mcp.internal" || url.username || url.password || url.hash ||
+  if (["baskule-mcp.internal", "baskule-space.internal"].includes(url.hostname.toLowerCase().replace(/\.$/, "")) || url.username || url.password || url.hash ||
       /[{}$]/.test(String(value)) || !(url.protocol === "https:" || url.protocol === "http:" && network === "private" && privateHost) ||
       network === "public" && privateHost) throw pluginError(400, "invalid_server", "This address is not allowed");
   return url;
@@ -45,13 +45,13 @@ export function checkMcpUrl(value: string, network: Network): URL {
   return url;
 }
 
-export async function connectMcp(server: { url: string; transport?: "streamable-http" | "sse" }, network: Network, headers: Record<string, string>, timeoutMs: number): Promise<Client> {
+export async function connectMcp(server: { url: string; transport?: "streamable-http" | "sse" }, network: Network, headers: Record<string, string>, timeoutMs: number, fetcher: typeof fetch = fetch): Promise<Client> {
   const url = checkOutbound(server.url, network);
   const client = new Client({ name: "baskule-plugin-proxy", version: "0.4.0" }, { capabilities: {} });
   const options = { requestInit: { headers }, fetch: (input: RequestInfo | URL, init?: RequestInit) => {
     const target = checkOutbound(input instanceof Request ? input.url : String(input), network);
     if (target.origin !== url.origin) throw pluginError(400, "invalid_server", "This address is not allowed");
-    return fetch(input, { ...init, redirect: "error" });
+    return fetcher(input, { ...init, redirect: "error" });
   } };
   const transport = server.transport === "sse" ? new SSEClientTransport(url, options) : new StreamableHTTPClientTransport(url, options);
   try { await client.connect(transport, { timeout: timeoutMs }); return client; }

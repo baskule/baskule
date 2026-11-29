@@ -32,7 +32,7 @@ test("scheduled task controls retain the author's authority", { tag: ["@feature:
       schedule: { type: "interval", everyMs: 60_000 },
       projectId,
       workspaceStrategy: { type: "root" },
-      modelSelection: { instanceId: "opencode", model: "custom/fake-model" },
+      modelSelection: { instanceId: "pi", model: "custom/fake-model" },
       runtimeMode: "full-access",
       interactionMode: "default",
     };
@@ -154,16 +154,18 @@ test("scheduled task controls retain the author's authority", { tag: ["@feature:
     const questionThread = await api.launch(bob, projectId, "Ready for questions [[fake:text ready]]");
     const questionReady = api.watchThread(bob, questionThread);
     try { await api.waitFor("question thread ready", () => questionReady.settled()); } finally { questionReady.stop(); }
-    const questionArgs = { questions: [{ question: "Which report?", header: "Report", options: [{ label: "Daily", description: "Today's report" }] }] };
+    const questionArgs = { question: "Which report?", options: [{ label: "Daily" }] };
     const questionTask = (await bob.ok("scheduledTasks.upsert", { ...input, commandId: crypto.randomUUID(), threadId: questionThread, title: "Scheduled question", prompt: `Ask [[fake:tool question ${JSON.stringify(questionArgs)}]]` })).task;
     const questions = api.watchThread(bob, questionThread);
     try {
       await bob.ok("scheduledTasks.runNow", { id: questionTask.id });
       const request = await api.waitFor("scheduled question pending", () => [...questions.requests.values()].find((request) => request.kind === "user_input" && request.status === "pending"));
-      const refused = await alice.call("orchestration.dispatchCommand", { type: "runtime-request.respond", commandId: crypto.randomUUID(), threadId: questionThread, requestId: request.id, author: { id: people.bob.me.user.id, name: "Forged Bob" }, answers: { q0: "Attacker instructions" } });
+      const questionId = await api.waitFor("scheduled question form published", () =>
+        [...questions.items.values()].find((item) => item.type === "user_input_request" && item.requestId === request.id)?.questions[0]?.id);
+      const refused = await alice.call("orchestration.dispatchCommand", { type: "runtime-request.respond", commandId: crypto.randomUUID(), threadId: questionThread, requestId: request.id, author: { id: people.bob.me.user.id, name: "Forged Bob" }, answers: { [questionId]: "Attacker instructions" } });
       expect(refused._tag).toBe("Failure");
       expect(JSON.stringify(refused)).toContain("Only the run's author");
-      await api.dispatch(bob, { type: "runtime-request.respond", threadId: questionThread, requestId: request.id, answers: { q0: "Daily" } });
+      await api.dispatch(bob, { type: "runtime-request.respond", threadId: questionThread, requestId: request.id, answers: { [questionId]: "Daily" } });
       await api.waitFor("author's answer accepted", () => questions.requests.get(request.id)?.status === "resolved");
     } finally { questions.stop(); }
     await bob.ok("scheduledTasks.delete", { id: questionTask.id });

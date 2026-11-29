@@ -1,6 +1,6 @@
 # baskule-computer:local: the agent's computer as a Docker image.
 # Build:  docker build --network host -t baskule-computer:local computer/   (or computer/build.sh)
-# No OpenCode, no entrypoint: computerd launches the computer
+# Computerd launches the computer without an entrypoint
 # command (computerd uses `sleep infinity`); everything else runs through exec.
 # Layout: WORKDIR /sandbox (workspace), /sandbox/space = per-space persistent volume,
 # HOME=/sandbox/space/home (so pip --user, npm prefix, bun, browser profile all persist).

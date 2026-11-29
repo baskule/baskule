@@ -1,12 +1,12 @@
 // baskule: entry of the workerd bundle (`dist-workerd/space-cell.js`) that the Baskule platform's
 // SpaceCell imports. See build.mjs.
 export {
-  AGENT_ORIGIN,
   CHATS_ROOT,
   SANDBOX_ROOT,
   SPACES_HOME,
   createSpaceServer,
   createSpaceSqlClient,
+  makePiSessionFiles,
   type SpaceServer,
   type SpaceServerConfig,
   type SpaceSocket,

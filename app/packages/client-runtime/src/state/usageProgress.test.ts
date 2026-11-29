@@ -19,7 +19,7 @@ function summary(refreshing = false): UsageSummary {
     sources: [false, ...(refreshing ? [true] : [])].map((slow, index) => ({
       fingerprint: {
         hostId: "host",
-        provider: "opencode" as const,
+        provider: "pi" as const,
         resolvedHomePath: `/home/${index}`,
         volumeId: "1:1",
       },
@@ -79,11 +79,11 @@ describe("usageProgress", () => {
     const partway = environment("a", { isPending: true, summary: summary(true) });
     expect(usageEnvironmentProgress(partway)).toEqual({
       phase: "partway",
-      providers: ["opencode"],
+      providers: ["pi"],
     });
     expect(usageProgress([partway, environment("b")], options)).toEqual({
       dimmed: false,
-      label: "Updating opencode label…",
+      label: "Updating pi label…",
     });
     expect(usageProgress([{ ...partway, isPending: false }], options)).toEqual({
       dimmed: false,
@@ -119,7 +119,7 @@ describe("usageLoadingState", () => {
     expect(state).toEqual({
       partial: true,
       everyProvider: false,
-      providers: new Set(["opencode"]),
+      providers: new Set(["pi"]),
     });
   });
 

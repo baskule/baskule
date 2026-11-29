@@ -13,7 +13,7 @@ import {
   getComposerReasoningStep,
   resolveComposerTraitsInput,
 } from "./composerProviderState";
-const PROVIDER: ProviderDriverKind = ProviderDriverKind.make("opencode");
+const PROVIDER: ProviderDriverKind = ProviderDriverKind.make("pi");
 const MODEL = "test-model";
 
 function selectDescriptor(
@@ -149,60 +149,10 @@ describe("getComposerProviderState", () => {
         ]),
       ]),
       modelOptions: selections(["agent", "plan"]),
-      includePlanAgent: true,
     });
 
     expect(state.promptEffort).toBe("high");
     expect(state.modelOptionsForDispatch).toEqual(selections(["agent", "plan"]));
-  });
-
-  it("drops the plan agent from dispatch unless it is included", () => {
-    const state = getComposerProviderState({
-      provider: PROVIDER,
-      model: MODEL,
-      models: modelWith([
-        selectDescriptor("agent", [
-          { id: "build", label: "Build", isDefault: true },
-          { id: "plan", label: "Plan" },
-        ]),
-      ]),
-      modelOptions: selections(["agent", "plan"]),
-    });
-
-    expect(state.modelOptionsForDispatch).toEqual(selections(["agent", "build"]));
-  });
-
-  it("drops the agent descriptor entirely when plan is the only option and plan mode is disabled", () => {
-    const state = getComposerProviderState({
-      provider: PROVIDER,
-      model: MODEL,
-      models: modelWith([
-        selectDescriptor("agent", [{ id: "plan", label: "Plan", isDefault: true }]),
-      ]),
-      modelOptions: selections(["agent", "plan"]),
-    });
-
-    expect(state).toEqual({
-      provider: PROVIDER,
-      promptEffort: null,
-      modelOptionsForDispatch: undefined,
-    });
-  });
-
-  it("falls back to a surviving agent when plan was the descriptor default and plan mode is disabled", () => {
-    const state = getComposerProviderState({
-      provider: PROVIDER,
-      model: MODEL,
-      models: modelWith([
-        selectDescriptor("agent", [
-          { id: "plan", label: "Plan", isDefault: true },
-          { id: "research", label: "Research" },
-        ]),
-      ]),
-      modelOptions: undefined,
-    });
-
-    expect(state.modelOptionsForDispatch).toBeUndefined();
   });
 
   it("returns undefined dispatch options when the model declares no descriptors", () => {
@@ -222,11 +172,11 @@ describe("getComposerProviderState", () => {
 
   it("preserves explicit options when the selected model is absent from the catalog", () => {
     const state = getComposerProviderState({
-      provider: ProviderDriverKind.make("opencode"),
-      model: "opencode/kimi-k3",
+      provider: ProviderDriverKind.make("pi"),
+      model: "pi/kimi-k3",
       models: [
         {
-          slug: "opencode/big-pickle",
+          slug: "pi/big-pickle",
           name: "Big Pickle",
           isCustom: false,
           capabilities: {},
@@ -242,8 +192,8 @@ describe("getComposerProviderState", () => {
 
   it("preserves explicit options while the catalog is empty", () => {
     const state = getComposerProviderState({
-      provider: ProviderDriverKind.make("opencode"),
-      model: "opencode/kimi-k3",
+      provider: ProviderDriverKind.make("pi"),
+      model: "pi/kimi-k3",
       models: [],
       modelOptions: selections(["variant", "max"], ["agent", "build"]),
     });
@@ -255,7 +205,7 @@ describe("getComposerProviderState", () => {
 
   it("validates options for a known model selected through a catalog alias", () => {
     const state = getComposerProviderState({
-      provider: ProviderDriverKind.make("opencode"),
+      provider: ProviderDriverKind.make("pi"),
       model: "legacy-test-model",
       models: [
         {
@@ -279,20 +229,9 @@ describe("getComposerProviderState", () => {
     expect(state.modelOptionsForDispatch).toEqual(selections(["effort", "low"]));
   });
 
-  it("still drops the plan agent when an absent model has a saved plan selection", () => {
-    const state = getComposerProviderState({
-      provider: ProviderDriverKind.make("opencode"),
-      model: "opencode/kimi-k3",
-      models: [],
-      modelOptions: selections(["variant", "max"], ["agent", "plan"]),
-    });
-
-    expect(state.modelOptionsForDispatch).toEqual(selections(["variant", "max"]));
-  });
-
   it("defaults fastMode to false when the provider reports true but the user has not selected it", () => {
     const state = getComposerProviderState({
-      provider: ProviderDriverKind.make("opencode"),
+      provider: ProviderDriverKind.make("pi"),
       model: MODEL,
       models: modelWith([booleanDescriptor("fastMode", true)]),
       modelOptions: undefined,
@@ -303,7 +242,7 @@ describe("getComposerProviderState", () => {
 
   it("keeps explicit fastMode true when the user selected Fast", () => {
     const state = getComposerProviderState({
-      provider: ProviderDriverKind.make("opencode"),
+      provider: ProviderDriverKind.make("pi"),
       model: MODEL,
       models: modelWith([booleanDescriptor("fastMode", true)]),
       modelOptions: selections(["fastMode", true]),
@@ -314,7 +253,7 @@ describe("getComposerProviderState", () => {
 
   it("keeps explicit fastMode false when the user selected Normal", () => {
     const state = getComposerProviderState({
-      provider: ProviderDriverKind.make("opencode"),
+      provider: ProviderDriverKind.make("pi"),
       model: MODEL,
       models: modelWith([booleanDescriptor("fastMode", true)]),
       modelOptions: selections(["fastMode", false]),
@@ -327,7 +266,7 @@ describe("getComposerProviderState", () => {
 describe("trait controls fastMode display", () => {
   it("resolves traits fastMode to Normal when the provider defaults to true without a user selection", () => {
     const models = modelWith([booleanDescriptor("fastMode", true)]);
-    const provider = ProviderDriverKind.make("opencode");
+    const provider = ProviderDriverKind.make("pi");
     const caps = getProviderModelCapabilities(models, MODEL, provider);
     const resolved = withImplicitFastModeDefault(caps, undefined);
     const descriptors = getProviderOptionDescriptors({ caps, selections: resolved });
@@ -347,7 +286,7 @@ describe("provider traits render guards", () => {
     ]);
     const args = {
       provider: PROVIDER,
-      instanceId: ProviderInstanceId.make("opencode"),
+      instanceId: ProviderInstanceId.make("pi"),
       model: MODEL,
       models,
       modelOptions: undefined,
@@ -363,7 +302,7 @@ describe("getComposerReasoningStep", () => {
     { id: "medium", label: "Medium", isDefault: true },
     { id: "high", label: "High" },
   ];
-  const INSTANCE = ProviderInstanceId.make("opencode");
+  const INSTANCE = ProviderInstanceId.make("pi");
 
   function step(input: Partial<Parameters<typeof getComposerReasoningStep>[0]>) {
     return getComposerReasoningStep({
@@ -410,8 +349,8 @@ describe("getComposerReasoningStep", () => {
 
   it("keeps a provider-default Fast mode off unless the user chose it", () => {
     const cursor = {
-      provider: ProviderDriverKind.make("opencode"),
-      instanceId: ProviderInstanceId.make("opencode"),
+      provider: ProviderDriverKind.make("pi"),
+      instanceId: ProviderInstanceId.make("pi"),
       models: modelWith([
         selectDescriptor("reasoning_effort", LEVELS),
         booleanDescriptor("fastMode", true),
@@ -439,7 +378,7 @@ describe("getComposerReasoningStep", () => {
         modelOptions: undefined,
         reportedModelSelection: {
           ...reported,
-          instanceId: ProviderInstanceId.make("opencode-work"),
+          instanceId: ProviderInstanceId.make("pi-work"),
         },
         to: "high",
       },
@@ -456,7 +395,7 @@ describe("getComposerReasoningStep", () => {
         to: "medium",
       },
       {
-        // OpenCode reports "default" when no variant was chosen.
+        // Pi reports "default" when no variant was chosen.
         label: "reported value outside the catalog",
         modelOptions: undefined,
         reportedModelSelection: {

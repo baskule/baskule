@@ -20,7 +20,7 @@ export const SHOWCASE_SCENES = [
 ] as const;
 export type ShowcaseScene = (typeof SHOWCASE_SCENES)[number];
 
-const MODEL_SELECTION = JSON.stringify({ instanceId: "opencode", model: "gpt-5.4" });
+const MODEL_SELECTION = JSON.stringify({ instanceId: "pi", model: "gpt-5.4" });
 const PROJECT_SCRIPTS = JSON.stringify([
   {
     id: "dev",
@@ -384,7 +384,7 @@ function insertThread(
       `INSERT INTO projection_thread_sessions (
         thread_id, status, provider_name, provider_instance_id, provider_session_id,
         provider_thread_id, runtime_mode, active_turn_id, last_error, updated_at
-      ) VALUES (?, ?, 'OpenCode', 'opencode', NULL, NULL, 'full-access', ?, NULL, ?)`,
+      ) VALUES (?, ?, 'Pi', 'pi', NULL, NULL, 'full-access', ?, NULL, ?)`,
     )
     .run(input.id, isWorking ? "running" : "ready", isWorking ? turnId : null, updatedAt);
 }

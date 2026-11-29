@@ -35,7 +35,6 @@ import {
 } from "../orchestration-v2/DispatchModeLimit.ts";
 import { OrchestratorThreadAboveModeLimitError } from "../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ServerConfig from "../config.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -78,7 +77,7 @@ describe("OrchestratorMcpService", () => {
         threadId,
         origin: "app_owned",
         childThreadId: childId,
-        driver: "opencode",
+        driver: "pi",
         model: "gpt-5.6-terra",
         status: settled === undefined ? "running" : "completed",
         result: settled === undefined ? null : "Done.",
@@ -215,12 +214,12 @@ describe("OrchestratorMcpService", () => {
         ServerSettings.layerTest({
           projectSettingsFolded: false,
           providerInstances: {
-            [ProviderInstanceId.make("opencode")]: {
-              driver: ProviderDriverKind.make("opencode"),
+            [ProviderInstanceId.make("pi")]: {
+              driver: ProviderDriverKind.make("pi"),
               enabled: true,
             },
-            [ProviderInstanceId.make("opencode_alt")]: {
-              driver: ProviderDriverKind.make("opencode"),
+            [ProviderInstanceId.make("pi_alt")]: {
+              driver: ProviderDriverKind.make("pi"),
               enabled: true,
             },
           },
@@ -239,7 +238,7 @@ describe("OrchestratorMcpService", () => {
         thread: {
           threadId: parentThreadId,
           providerSessionId: "provider-session:mcp-cancel-grandchild",
-          providerInstanceId: ProviderInstanceId.make("opencode"),
+          providerInstanceId: ProviderInstanceId.make("pi"),
         },
         client: undefined,
         capabilities: new Set(["orchestration"]),
@@ -299,7 +298,7 @@ describe("OrchestratorMcpService provider resolution", () => {
   const parentRunId = RunId.make("run:mcp-providers-parent");
   const parentNodeId = NodeId.make("node:mcp-providers-root");
   const projectId = ProjectId.make("project:mcp-providers");
-  const codexInstanceId = ProviderInstanceId.make("opencode_alt");
+  const codexInstanceId = ProviderInstanceId.make("pi_alt");
 
   const scope: McpInvocationScope = {
     environmentId: EnvironmentId.make("environment:mcp-providers"),
@@ -393,7 +392,7 @@ describe("OrchestratorMcpService provider resolution", () => {
     }) as unknown as OrchestrationV2ThreadProjection;
 
   describe("listed models", () => {
-    const opencodeInstanceId = ProviderInstanceId.make("opencode");
+    const piInstanceId = ProviderInstanceId.make("pi");
     const model = (slug: string, extra: Partial<ServerProvider["models"][number]> = {}) => ({
       slug,
       name: slug,
@@ -401,7 +400,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       capabilities: null,
       ...extra,
     });
-    const opencodeSlugs = Array.from(
+    const piSlugs = Array.from(
       { length: 12 },
       (_, index) => `oc/m${String(index + 1).padStart(2, "0")}`,
     );
@@ -409,7 +408,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       {
         ...providerSnapshot({
           instanceId: codexInstanceId,
-          driver: ProviderDriverKind.make("opencode"),
+          driver: ProviderDriverKind.make("pi"),
         }),
         displayName: "Codex",
         models: [
@@ -447,11 +446,11 @@ describe("OrchestratorMcpService provider resolution", () => {
       },
       {
         ...providerSnapshot({
-          instanceId: opencodeInstanceId,
-          driver: ProviderDriverKind.make("opencode"),
+          instanceId: piInstanceId,
+          driver: ProviderDriverKind.make("pi"),
         }),
         models: [
-          ...opencodeSlugs.map((slug) => model(slug, { isLegacy: slug === "oc/m03" })),
+          ...piSlugs.map((slug) => model(slug, { isLegacy: slug === "oc/m03" })),
           model("oc-custom", { isCustom: true }),
         ],
       },
@@ -477,25 +476,25 @@ describe("OrchestratorMcpService provider resolution", () => {
                 ServerSettings.layerTest({
                   projectSettingsFolded: false,
                   providerInstances: {
-                    [ProviderInstanceId.make("opencode")]: {
-                      driver: ProviderDriverKind.make("opencode"),
+                    [ProviderInstanceId.make("pi")]: {
+                      driver: ProviderDriverKind.make("pi"),
                       enabled: true,
                     },
-                    [ProviderInstanceId.make("opencode_alt")]: {
-                      driver: ProviderDriverKind.make("opencode"),
+                    [ProviderInstanceId.make("pi_alt")]: {
+                      driver: ProviderDriverKind.make("pi"),
                       enabled: true,
                     },
                   },
                   favorites: [
                     { provider: codexInstanceId, model: "gpt-4" },
-                    { provider: opencodeInstanceId, model: "oc/m10" },
+                    { provider: piInstanceId, model: "oc/m10" },
                   ],
                   providerModelPreferences: {
-                    [opencodeInstanceId]: { hiddenModels: ["oc/m02"], modelOrder: ["oc/m12"] },
+                    [piInstanceId]: { hiddenModels: ["oc/m02"], modelOrder: ["oc/m12"] },
                   },
                 }),
                 providerRegistryLayer(catalog),
-                adapterRegistryLayer([codexInstanceId, opencodeInstanceId]),
+                adapterRegistryLayer([codexInstanceId, piInstanceId]),
                 Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
                 Layer.mock(SecretRequests.SecretRequests)({}),
                 Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
@@ -520,7 +519,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             // gpt-4 is a favorite and gpt-3 is the caller's model; legacy gpt-5 is left out.
             { id: codexInstanceId, models: ["gpt-6", "gpt-4", "gpt-3", "my-alpha"], omitted: 1 },
             {
-              id: opencodeInstanceId,
+              id: piInstanceId,
               models: [
                 "oc/m12",
                 "oc/m01",
@@ -543,18 +542,18 @@ describe("OrchestratorMcpService provider resolution", () => {
       Effect.gen(function* () {
         assert.deepEqual(listing(yield* capabilitiesWith("GPT 5")), [
           { id: codexInstanceId, models: ["gpt-5"], omitted: 0 },
-          { id: opencodeInstanceId, models: [], omitted: 0 },
+          { id: piInstanceId, models: [], omitted: 0 },
         ]);
-        const opencode = listing(yield* capabilitiesWith("oc/m"))[1];
-        assert.deepEqual(opencode, {
-          id: opencodeInstanceId,
+        const pi = listing(yield* capabilitiesWith("oc/m"))[1];
+        assert.deepEqual(pi, {
+          id: piInstanceId,
           models: ["oc/m12", "oc/m01", "oc/m03", "oc/m04", "oc/m05", "oc/m06", "oc/m07", "oc/m08"],
           omitted: 3,
         });
         // A word naming the provider matches all its models, so legacy ones stay out.
         assert.deepEqual(listing(yield* capabilitiesWith("Codex")), [
           { id: codexInstanceId, models: ["gpt-6", "gpt-4", "gpt-3", "my-alpha"], omitted: 1 },
-          { id: opencodeInstanceId, models: [], omitted: 0 },
+          { id: piInstanceId, models: [], omitted: 0 },
         ]);
         assert.deepEqual(listing(yield* capabilitiesWith(" ")), listing(yield* capabilitiesWith()));
         for (const search of ["code", "codex code", "  CODE  "]) {
@@ -565,7 +564,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           });
         }
         assert.deepEqual(
-          listing(yield* capabilitiesWith("open"))[1],
+          listing(yield* capabilitiesWith("pi"))[1],
           listing(yield* capabilitiesWith())[1],
         );
         assert.deepEqual(listing(yield* capabilitiesWith("codex gpt 5"))[0], {
@@ -609,7 +608,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       projectId,
       threadId: null,
       workspaceStrategy: { type: "root" },
-      modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
+      modelSelection: { instanceId: ProviderInstanceId.make("pi"), model: "gpt-5" },
       runtimeMode: "approval-required",
       interactionMode: "default",
       createdBy: "agent",
@@ -668,12 +667,12 @@ describe("OrchestratorMcpService provider resolution", () => {
             ServerSettings.layerTest({
               projectSettingsFolded: false,
               providerInstances: {
-                [ProviderInstanceId.make("opencode")]: {
-                  driver: ProviderDriverKind.make("opencode"),
+                [ProviderInstanceId.make("pi")]: {
+                  driver: ProviderDriverKind.make("pi"),
                   enabled: true,
                 },
-                [ProviderInstanceId.make("opencode_alt")]: {
-                  driver: ProviderDriverKind.make("opencode"),
+                [ProviderInstanceId.make("pi_alt")]: {
+                  driver: ProviderDriverKind.make("pi"),
                   enabled: true,
                 },
               },
@@ -820,7 +819,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       projectId,
       threadId: null,
       workspaceStrategy: { type: "root" },
-      modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
+      modelSelection: { instanceId: ProviderInstanceId.make("pi"), model: "gpt-5" },
       runtimeMode: "approval-required",
       interactionMode: "default",
       createdBy: "agent",
@@ -868,12 +867,12 @@ describe("OrchestratorMcpService provider resolution", () => {
             ServerSettings.layerTest({
               projectSettingsFolded: false,
               providerInstances: {
-                [ProviderInstanceId.make("opencode")]: {
-                  driver: ProviderDriverKind.make("opencode"),
+                [ProviderInstanceId.make("pi")]: {
+                  driver: ProviderDriverKind.make("pi"),
                   enabled: true,
                 },
-                [ProviderInstanceId.make("opencode_alt")]: {
-                  driver: ProviderDriverKind.make("opencode"),
+                [ProviderInstanceId.make("pi_alt")]: {
+                  driver: ProviderDriverKind.make("pi"),
                   enabled: true,
                 },
               },
@@ -1241,12 +1240,12 @@ describe("OrchestratorMcpService thread lookup", () => {
           ServerSettings.layerTest({
             projectSettingsFolded: false,
             providerInstances: {
-              [ProviderInstanceId.make("opencode")]: {
-                driver: ProviderDriverKind.make("opencode"),
+              [ProviderInstanceId.make("pi")]: {
+                driver: ProviderDriverKind.make("pi"),
                 enabled: true,
               },
-              [ProviderInstanceId.make("opencode_alt")]: {
-                driver: ProviderDriverKind.make("opencode"),
+              [ProviderInstanceId.make("pi_alt")]: {
+                driver: ProviderDriverKind.make("pi"),
                 enabled: true,
               },
             },
@@ -1391,7 +1390,7 @@ describe("OrchestratorMcpService thread lookup", () => {
             thread: {
               threadId: launched.id,
               providerSessionId: "provider-session:wait-self",
-              providerInstanceId: ProviderInstanceId.make("opencode"),
+              providerInstanceId: ProviderInstanceId.make("pi"),
             },
           },
           { threadId: launched.id },
@@ -1445,7 +1444,7 @@ describe("OrchestratorMcpService thread list", () => {
             kind: "subagent" as const,
             description: "Review the diff",
             parentTaskId: "task-parent",
-            providerInstanceId: ProviderInstanceId.make("opencode"),
+            providerInstanceId: ProviderInstanceId.make("pi"),
             childThreadId: ThreadId.make("thread:b-child"),
           },
           { taskId: "task-tests", kind: "command" as const, awaited: true as const },
@@ -1508,12 +1507,12 @@ describe("OrchestratorMcpService thread list", () => {
         ServerSettings.layerTest({
           projectSettingsFolded: false,
           providerInstances: {
-            [ProviderInstanceId.make("opencode")]: {
-              driver: ProviderDriverKind.make("opencode"),
+            [ProviderInstanceId.make("pi")]: {
+              driver: ProviderDriverKind.make("pi"),
               enabled: true,
             },
-            [ProviderInstanceId.make("opencode_alt")]: {
-              driver: ProviderDriverKind.make("opencode"),
+            [ProviderInstanceId.make("pi_alt")]: {
+              driver: ProviderDriverKind.make("pi"),
               enabled: true,
             },
           },

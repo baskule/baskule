@@ -368,13 +368,13 @@ describe("scheduled task model defaults", () => {
   const config = {
     settings: {
       ...DEFAULT_SERVER_SETTINGS,
-      providerInstances: { [instanceId]: { driver: "opencode", enabled: true } },
+      providerInstances: { [instanceId]: { driver: "pi", enabled: true } },
       defaultModelSelection: environmentSelection,
     },
     providers: [
       {
         instanceId,
-        driver: "opencode",
+        driver: "pi",
         displayName: "Codex",
         enabled: true,
         installed: true,

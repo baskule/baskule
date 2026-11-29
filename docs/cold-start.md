@@ -26,7 +26,7 @@ A process restart against copied state can include expired-lease replica restora
 
 Compare builds against one offline synthetic seed with deployment objects removed before cloning it. Republish each build before starting its node, then verify that each trial contains one deployment manifest. Otherwise, old deployment BLOBs can change restore cost. Preserve the nondeployment seed records exactly.
 
-Alternate independent cold processes under the same CPU and memory limits. Keep builds and profilers outside measured runs. Measure from Control request start through completion of the following authenticated `GET /api/orchestration/shell`, validating its projects, threads, and snapshot sequence. Report the median, full range, sample count, and immediate follow-up requests. Record the later OpenCode boot marker too. An earlier response alone does not establish an improvement if required initialization moves behind it.
+Alternate independent cold processes under the same CPU and memory limits. Keep builds and profilers outside measured runs. Measure from Control request start through completion of the following authenticated `GET /api/orchestration/shell`, validating its projects, threads, and snapshot sequence. Report the median, full range, sample count, and immediate follow-up requests. Record the first Pi session start too. An earlier response alone does not establish an improvement if required initialization moves behind it.
 
 Keep experiments, native timelines, and raw results under ignored `.run/evidence/`. Use fake models and disposable state. [The development workflow](development-workflow.md) describes the focused functional checks.
 
@@ -73,7 +73,7 @@ Existing filesystem tables avoid repeated DDL. Managed settings and keybindings 
 contents. Front-session upserts and Space recovery-status writes run only when their inputs change.
 Authentication, authorization, revocation, startup recovery, and alarm deadlines retain their
 existing durable paths. No schema marker, data-layout change, credential cache, or extra SQL client
-is introduced. The multiplexed alarm and same-cell OpenCode request remain unchanged.
+is introduced. The multiplexed alarm and same-cell agent request remain unchanged.
 
 ## Wake after cell eviction
 

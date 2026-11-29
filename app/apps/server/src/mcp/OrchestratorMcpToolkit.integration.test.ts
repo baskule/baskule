@@ -95,8 +95,8 @@ const declaredFailure = (result: McpSchema.CallToolResult) => {
 const parentThreadId = ThreadId.make("thread:mcp-orchestrator-parent");
 const projectId = ProjectId.make("project:mcp-orchestrator");
 const foreignProjectId = ProjectId.make("project:mcp-foreign");
-const primaryInstanceId = ProviderInstanceId.make("opencode_primary");
-const secondaryInstanceId = ProviderInstanceId.make("opencode_secondary");
+const primaryInstanceId = ProviderInstanceId.make("pi_primary");
+const secondaryInstanceId = ProviderInstanceId.make("pi_secondary");
 const primaryModel = "gpt-5.4";
 const secondaryModel = "claude-opus-4-6";
 const parentPrompt = "Keep this parent turn active while orchestration tools are tested.";
@@ -507,7 +507,7 @@ const layerMemorySecretStore = Layer.sync(ServerSecretStore.ServerSecretStore, (
 
 describe("orchestrator MCP toolkit", () => {
   it.live(
-    "delegates tasks between OpenCode instances, polls and cancels children, and creates ordinary threads",
+    "delegates tasks between Pi instances, polls and cancels children, and creates ordinary threads",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -522,7 +522,7 @@ describe("orchestrator MCP toolkit", () => {
           const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
             makeDeterministicAdapter({
               instanceId: primaryInstanceId,
-              driver: ProviderDriverKind.make("opencode"),
+              driver: ProviderDriverKind.make("pi"),
               capabilities: {
                 ...FULL_TEST_PROVIDER_CAPABILITIES,
                 turns: { ...FULL_TEST_PROVIDER_CAPABILITIES.turns, supportsActiveSteering: false },
@@ -540,7 +540,7 @@ describe("orchestrator MCP toolkit", () => {
             }),
             makeDeterministicAdapter({
               instanceId: secondaryInstanceId,
-              driver: ProviderDriverKind.make("opencode"),
+              driver: ProviderDriverKind.make("pi"),
               capabilities: SINGLE_THREAD_TEST_PROVIDER_CAPABILITIES,
               capturedTurns,
               shouldComplete: (turn) => turn.message.text !== cancellationPrompt,
@@ -620,11 +620,11 @@ describe("orchestrator MCP toolkit", () => {
                 ServerSettings.layerTest({
                   providerInstances: {
                     [primaryInstanceId]: {
-                      driver: ProviderDriverKind.make("opencode"),
+                      driver: ProviderDriverKind.make("pi"),
                       enabled: true,
                     },
                     [secondaryInstanceId]: {
-                      driver: ProviderDriverKind.make("opencode"),
+                      driver: ProviderDriverKind.make("pi"),
                       enabled: true,
                     },
                   },
@@ -638,7 +638,7 @@ describe("orchestrator MCP toolkit", () => {
           const layerProviderRegistry = ProviderRegistryMock.layer([
             makeProviderSnapshot({
               instanceId: primaryInstanceId,
-              driver: ProviderDriverKind.make("opencode"),
+              driver: ProviderDriverKind.make("pi"),
               model: primaryModel,
               optionDescriptors: [
                 {
@@ -655,7 +655,7 @@ describe("orchestrator MCP toolkit", () => {
             }),
             makeProviderSnapshot({
               instanceId: secondaryInstanceId,
-              driver: ProviderDriverKind.make("opencode"),
+              driver: ProviderDriverKind.make("pi"),
               model: secondaryModel,
               optionDescriptors: [
                 {
@@ -671,9 +671,9 @@ describe("orchestrator MCP toolkit", () => {
               ],
             }),
             makeProviderSnapshot({
-              instanceId: ProviderInstanceId.make("opencode"),
-              driver: ProviderDriverKind.make("opencode"),
-              model: "opencode/test",
+              instanceId: ProviderInstanceId.make("pi"),
+              driver: ProviderDriverKind.make("pi"),
+              model: "pi/test",
             }),
           ]);
           const scheduledStore = yield* Ref.make<ReadonlyArray<ScheduledTask>>([]);
@@ -718,11 +718,11 @@ describe("orchestrator MCP toolkit", () => {
               ServerSettings.layerTest({
                 providerInstances: {
                   [primaryInstanceId]: {
-                    driver: ProviderDriverKind.make("opencode"),
+                    driver: ProviderDriverKind.make("pi"),
                     enabled: true,
                   },
                   [secondaryInstanceId]: {
-                    driver: ProviderDriverKind.make("opencode"),
+                    driver: ProviderDriverKind.make("pi"),
                     enabled: true,
                   },
                 },
@@ -1513,7 +1513,7 @@ describe("orchestrator MCP toolkit", () => {
                   canRunCrossProviderChildTask: true,
                 }),
                 expect.objectContaining({
-                  providerInstanceId: "opencode",
+                  providerInstanceId: "pi",
                   canRunChildTask: false,
                 }),
                 expect.objectContaining({
@@ -1584,25 +1584,11 @@ describe("orchestrator MCP toolkit", () => {
             });
             expect(yield* Ref.get(scheduledStore)).toHaveLength(0);
 
-            // OpenCode 1.15 has emitted this exact nested-object-as-JSON-string
-            // shape. Decode it at the MCP boundary rather than failing a task
-            // the model otherwise specified correctly.
             const serializedScheduleCall = yield* invoke("schedule_task", {
               prompt: "check for new pull requests",
               schedule: '{"type":"interval","everyMs":3600000}',
-              clientRequestId: "schedule-opencode-compat-1",
-            });
-            expect(serializedScheduleCall.isError).toBe(false);
-            expect(serializedScheduleCall.structuredContent).toMatchObject({
-              schedule: { type: "interval", everyMs: 3_600_000 },
-              boundThreadId: parentThreadId,
-            });
-            const serializedScheduledTaskId = (
-              serializedScheduleCall.structuredContent as { scheduledTaskId: string }
-            ).scheduledTaskId;
-            yield* invoke("delete_scheduled_task", {
-              scheduledTaskId: serializedScheduledTaskId,
-            });
+            }).pipe(Effect.flip);
+            expect(serializedScheduleCall).toMatchObject({ _tag: "InvalidParams" });
             expect(yield* Ref.get(scheduledStore)).toHaveLength(0);
 
             const secretRequests = yield* SecretRequests.SecretRequests;

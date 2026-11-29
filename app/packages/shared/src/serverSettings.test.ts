@@ -30,27 +30,27 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
 
 describe("fallbackTextGenerationModelSelection", () => {
-  it("uses the Baskule text generation model when OpenCode is enabled", () => {
+  it("uses the Baskule text generation model when Pi is enabled", () => {
     expect(
-      fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "opencode"),
-    ).toEqual({ instanceId: "opencode", model: "openai/gpt-5" });
+      fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "pi"),
+    ).toEqual({ instanceId: "pi", model: "default" });
     const threadDefault = {
-      instanceId: ProviderInstanceId.make("opencode"),
-      model: "opencode-go/glm-5.3",
+      instanceId: ProviderInstanceId.make("pi"),
+      model: "pi-go/glm-5.3",
     };
     expect(
       fallbackTextGenerationModelSelection(
         {
           [threadDefault.instanceId]: {
-            driver: ProviderDriverKind.make("opencode"),
+            driver: ProviderDriverKind.make("pi"),
             config: { customModels: [threadDefault.model] },
           },
         },
         (instanceId, _driver, model) =>
-          instanceId === "opencode" && !model.startsWith("opencode-go/"),
+          instanceId === "pi" && !model.startsWith("pi-go/"),
         { defaultModelSelection: threadDefault },
       ),
-    ).toEqual({ instanceId: "opencode", model: "openai/gpt-5" });
+    ).toEqual({ instanceId: "pi", model: "default" });
   });
 
   it("replaces and clears the fallback without carrying model options", () => {
@@ -72,9 +72,9 @@ describe("fallbackTextGenerationModelSelection", () => {
     ).toBeNull();
   });
   it("ignores a configured non-default instance at machine scope, matching no fallback", () => {
-    const configured = ProviderInstanceId.make("opencode_work");
+    const configured = ProviderInstanceId.make("pi_work");
     const providerInstances = {
-      [configured]: { driver: ProviderDriverKind.make("opencode"), config: {} },
+      [configured]: { driver: ProviderDriverKind.make("pi"), config: {} },
     };
     const fallback = fallbackTextGenerationModelSelection(
       providerInstances,
@@ -84,9 +84,9 @@ describe("fallbackTextGenerationModelSelection", () => {
   });
 
   it("considers a configured non-default instance only when asked to", () => {
-    const configured = ProviderInstanceId.make("opencode_work");
+    const configured = ProviderInstanceId.make("pi_work");
     const providerInstances = {
-      [configured]: { driver: ProviderDriverKind.make("opencode"), config: {} },
+      [configured]: { driver: ProviderDriverKind.make("pi"), config: {} },
     };
     const fallback = fallbackTextGenerationModelSelection(
       providerInstances,
@@ -340,12 +340,12 @@ describe("serverSettings helpers", () => {
     expect(
       applyServerSettingsPatch(current, {
         textGenerationModelSelection: {
-          instanceId: ProviderInstanceId.make("opencode"),
+          instanceId: ProviderInstanceId.make("pi"),
           model: "openai/gpt-5",
         },
       }).textGenerationModelSelection,
     ).toEqual({
-      instanceId: "opencode",
+      instanceId: "pi",
       model: "openai/gpt-5",
     });
   });
@@ -972,7 +972,7 @@ describe("synchronized model preferences", () => {
 
 describe("resolveSpeechPostProcessingModelSelection", () => {
   it("follows the text generation model until a usable cleanup model is set", () => {
-    const instanceId = ProviderInstanceId.make("opencode");
+    const instanceId = ProviderInstanceId.make("pi");
     const textGeneration = createModelSelection(instanceId, "openai/gpt-5");
     const cleanup = createModelSelection(instanceId, "anthropic/claude-haiku", [
       { id: "effort", value: "low" },
@@ -982,7 +982,7 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
       textGenerationModelSelection: textGeneration,
       providerInstances: {
         [instanceId]: {
-          driver: ProviderDriverKind.make("opencode"),
+          driver: ProviderDriverKind.make("pi"),
           enabled: true,
           config: {},
         },
@@ -996,7 +996,7 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
         ...pinned,
         providerInstances: {
           [instanceId]: {
-            driver: ProviderDriverKind.make("opencode"),
+            driver: ProviderDriverKind.make("pi"),
             enabled: false,
             config: {},
           },
@@ -1007,7 +1007,7 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
       resolveSpeechPostProcessingModelSelection(pinned, [
         {
           instanceId,
-          driver: ProviderDriverKind.make("opencode"),
+          driver: ProviderDriverKind.make("pi"),
           enabled: true,
           installed: true,
           supportsTextGeneration: false,

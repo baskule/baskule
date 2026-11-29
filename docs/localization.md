@@ -19,7 +19,7 @@ gt("Archive {title}?", { title });
 gt("{count, plural, one {# chat selected} other {# chats selected}}", { count });
 ```
 
-Keep **Baskule**, **OpenCode**, commands, filenames, URLs, model identifiers, and
+Keep **Baskule**, **Pi**, **OpenCode Zen**, commands, filenames, URLs, model identifiers, and
 user-provided text as written. A **space** is a personal or team workspace on the
 installation. A **chat** is a conversation with an agent. Use the same terms across
 the interface, including short action labels and accessibility announcements.

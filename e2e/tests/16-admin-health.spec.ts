@@ -6,7 +6,7 @@ test("admin health shows the real running computer phase and count", { tag: ["@a
   const member = await newDevice(browser);
   await signInBrowser(member.page, w.alice);
   await waitComposer(member.page);
-  await startChat(member.page, 'Health check [[fake:tool shell {"command":"echo health-ready"}]]', "Personal");
+  await startChat(member.page, 'Health check [[fake:tool bash {"command":"echo health-ready"}]]', "Personal");
   await waitAnswer(member.page, /Done: shell=health-ready/);
   expect(computerStatus(w.alice.personal).phase).toBe("ready");
   const admin = await newDevice(browser);

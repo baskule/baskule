@@ -74,19 +74,19 @@ describe("resolveProjectSettings", () => {
   });
 
   it("honours the aggregate's own fields only until the server has folded them", () => {
-    const opencode = ProviderInstanceId.make("opencode");
-    const aggregateModel = createModelSelection(opencode, "openai/gpt-5");
+    const pi = ProviderInstanceId.make("pi");
+    const aggregateModel = createModelSelection(pi, "openai/gpt-5");
     const project = {
       defaultModelSelection: aggregateModel,
       defaultThreadEnvMode: "local" as const,
     };
-    const enabledOpenCode = {
-      [opencode]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+    const enabledPi = {
+      [pi]: { driver: ProviderDriverKind.make("pi"), enabled: true },
     };
     const unfolded = resolveProjectSettings(
       {
         ...DEFAULT_SERVER_SETTINGS,
-        providerInstances: enabledOpenCode,
+        providerInstances: enabledPi,
         projectSettingsFolded: false,
       },
       projectId,
@@ -157,23 +157,23 @@ describe("resolveProjectSettings", () => {
   );
 
   it("moves text generation off an instance the project turned off", () => {
-    const opencode = ProviderInstanceId.make("opencode");
-    const opencodeWork = ProviderInstanceId.make("opencode_work");
-    const driver = ProviderDriverKind.make("opencode");
+    const pi = ProviderInstanceId.make("pi");
+    const piWork = ProviderInstanceId.make("pi_work");
+    const driver = ProviderDriverKind.make("pi");
     const settings = {
       ...DEFAULT_SERVER_SETTINGS,
-      textGenerationModelSelection: createModelSelection(opencode, "openai/gpt-5"),
+      textGenerationModelSelection: createModelSelection(pi, "openai/gpt-5"),
       providerInstances: {
-        [opencode]: { driver, enabled: true },
-        [opencodeWork]: { driver, enabled: true },
+        [pi]: { driver, enabled: true },
+        [piWork]: { driver, enabled: true },
       },
       projectSettingsOverrides: {
-        [projectId]: { providerInstances: { [opencode]: { enabled: false } } },
+        [projectId]: { providerInstances: { [pi]: { enabled: false } } },
       },
     };
     expect(
       resolveProjectSettings(settings, projectId).settings.textGenerationModelSelection.instanceId,
-    ).toBe(opencodeWork);
+    ).toBe(piWork);
     expect(
       resolveProjectSettings(settings, otherProjectId).settings.textGenerationModelSelection,
     ).toEqual(settings.textGenerationModelSelection);

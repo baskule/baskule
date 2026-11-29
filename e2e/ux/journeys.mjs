@@ -216,7 +216,7 @@ const journeys = {
     await step(page, "task-running", async () => {
       await composer(page).click();
       await page.keyboard.press("End");
-      await page.keyboard.insertText('Summarise the budget into a report [[fake:tool shell {"command":"printf \'# Budget\\n\\nTotal: 2000\\n\' > report.md && echo written report.md"}]]');
+      await page.keyboard.insertText('Summarise the budget into a report [[fake:tool bash {"command":"printf \'# Budget\\n\\nTotal: 2000\\n\' > report.md && echo written report.md"}]]');
       await page.keyboard.press("Enter");
       await page.locator('[data-message-role="user"]').last().waitFor();
     });

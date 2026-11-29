@@ -61,7 +61,7 @@ const clientLaunchHarness = (input: {
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
-    instanceId: ProviderInstanceId.make("opencode"),
+    instanceId: ProviderInstanceId.make("pi"),
     model: "claude-opus",
   };
   // The project's own default model, which a test can clear between launches.
@@ -75,11 +75,11 @@ const clientLaunchHarness = (input: {
     }),
     ServerSettings.layerTest({
       providerInstances: {
-        [modelSelection.instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+        [modelSelection.instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: true },
         ...(input.overrideModel
           ? {
               [input.overrideModel.instanceId]: {
-                driver: ProviderDriverKind.make("opencode"),
+                driver: ProviderDriverKind.make("pi"),
                 enabled: true,
               },
             }
@@ -87,7 +87,7 @@ const clientLaunchHarness = (input: {
         ...(input.fallbackModel
           ? {
               [input.fallbackModel.instanceId]: {
-                driver: ProviderDriverKind.make("opencode"),
+                driver: ProviderDriverKind.make("pi"),
                 enabled: true,
               },
             }
@@ -1160,12 +1160,12 @@ it.effect("a client launches with the fallback for an exhausted default", () =>
   Effect.gen(function* () {
     const launched: ThreadLaunch.ThreadLaunchInput[] = [];
     const fallbackModel = {
-      instanceId: ProviderInstanceId.make("opencode_fallback"),
+      instanceId: ProviderInstanceId.make("pi_fallback"),
       model: "gpt-6.1-sol",
     };
-    const providers: ServerProvider[] = ["opencode", "opencode_fallback"].map((instanceId) => ({
+    const providers: ServerProvider[] = ["pi", "pi_fallback"].map((instanceId) => ({
       instanceId: ProviderInstanceId.make(instanceId),
-      driver: ProviderDriverKind.make("opencode"),
+      driver: ProviderDriverKind.make("pi"),
       enabled: true,
       installed: true,
       status: "ready",
@@ -1175,7 +1175,7 @@ it.effect("a client launches with the fallback for an exhausted default", () =>
       models: [],
       slashCommands: [],
       skills: [],
-      ...(instanceId === "opencode"
+      ...(instanceId === "pi"
         ? {
             usageLimits: {
               checkedAt: "2026-01-01T00:00:00Z",

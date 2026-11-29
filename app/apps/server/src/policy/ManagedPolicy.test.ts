@@ -115,8 +115,8 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           JSON.stringify({
             ...base,
             settings: {
-              "providerInstances.opencode_work": {
-                value: { driver: "opencode", enabled: true },
+              "providerInstances.pi_work": {
+                value: { driver: "pi", enabled: true },
                 locked: false,
               },
             },
@@ -125,7 +125,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
             ...base,
             settings: {
               providerInstances: {
-                value: { opencode_work: { driver: "opencode" } },
+                value: { pi_work: { driver: "pi" } },
                 locked: false,
               },
             },
@@ -149,19 +149,19 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           JSON.stringify({
             ...base,
             settings: {
-              "providerInstances.opencode.driver": { value: "opencode", locked: true },
-              "providerInstances.opencode.config.binaryPath": {
-                value: "/opt/opencode",
+              "providerInstances.pi.driver": { value: "pi", locked: true },
+              "providerInstances.pi.config.binaryPath": {
+                value: "/opt/pi",
                 locked: true,
               },
             },
           }),
-          // The server would move it into the user's secret store, past the policy's removal.
+          // Inline credentials would outlive removal of the policy.
           JSON.stringify({
             ...base,
             settings: {
               providerInstances: {
-                value: { opencode: { driver: "opencode", config: { serverPassword: "corp-key" } } },
+                value: { pi: { driver: "pi", environment: [{ name: "MODEL_KEY", value: "corp-key", sensitive: true }] } },
                 locked: true,
               },
             },
@@ -185,7 +185,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
       assert.include(reasons[8], 'manage "defaultModelSelection" as a whole');
       assert.include(reasons[9], "not a setting this version can manage");
       assert.include(reasons[10], 'lock "worktreeCleanup" too');
-      assert.include(reasons[11], 'lock "providerInstances.opencode" as a whole');
+      assert.include(reasons[11], 'lock "providerInstances.pi" as a whole');
       assert.include(reasons[12], "holds a credential");
       assert.include(reasons[13], "a policy cannot override");
     }),
@@ -204,25 +204,25 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
       const { providers, ...limits } = policy.summary?.limits ?? {};
       assert.deepEqual(limits, { maxRuntimeMode: "auto-accept-edits" });
       // Under a ceiling, each driver's launch configuration is the administrator's.
-      assert.deepEqual(providers?.lockedInstanceFields?.[ProviderDriverKind.make("opencode")], [
+      assert.deepEqual(providers?.lockedInstanceFields?.[ProviderDriverKind.make("pi")], [
         "config.binaryPath",
-        "config.serverUrl",
+        "config.launchArgs",
         "environment",
       ]);
     }),
   );
 
-  it.effect("locks Windows variable spellings and prevents bypassing an OpenCode binary pin", () =>
+  it.effect("locks Windows variable spellings and prevents bypassing a Pi binary pin", () =>
     Effect.gen(function* () {
-      const opencode = ProviderDriverKind.make("opencode");
-      const instanceId = ProviderInstanceId.make("opencode");
+      const pi = ProviderDriverKind.make("pi");
+      const instanceId = ProviderInstanceId.make("pi");
       const variable = (name: string, value: string) => ({ name, value, sensitive: false });
       const settings = {
         ...DEFAULT_SERVER_SETTINGS,
         providerInstances: {
           [instanceId]: {
-            driver: opencode,
-            config: { binaryPath: "/home/me/opencode", serverUrl: "http://localhost:4096" },
+            driver: pi,
+            config: { binaryPath: "/home/me/pi" },
             environment: [variable("HTTPS_PROXY", "http://mine")],
           },
         },
@@ -234,9 +234,9 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           limits: {
             providers: {
               instances: {
-                [opencode]: {
+                [pi]: {
                   locked: true,
-                  binaryPath: "/opt/opencode",
+                  binaryPath: "/opt/pi",
                   environment: [{ name: "Https_Proxy", value: "http://gateway" }],
                 },
               },
@@ -258,13 +258,13 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
       const linux = yield* policyOn("linux");
       const shown = linux.providers.applyLimits(settings);
       assert.deepEqual(shown.providerInstances[instanceId]?.config, {
-        binaryPath: "/opt/opencode",
+        binaryPath: "/opt/pi",
       });
       const saved = linux.providers.vetWrite(settings, {
         ...shown,
         providerInstances: {
           ...shown.providerInstances,
-          [instanceId]: { ...shown.providerInstances[instanceId]!, displayName: "OpenCode (work)" },
+          [instanceId]: { ...shown.providerInstances[instanceId]!, displayName: "Pi (work)" },
         },
       });
       assert.equal(saved._tag, "Allowed");
@@ -278,8 +278,8 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         settings.providerInstances[instanceId]?.environment,
       );
       assert.include(
-        linux.summary?.limits?.providers?.lockedInstanceFields?.[opencode] ?? [],
-        "config.serverUrl",
+        linux.summary?.limits?.providers?.lockedInstanceFields?.[pi] ?? [],
+        "config.binaryPath",
       );
       assert.deepEqual(
         linux.providers.vetWrite(settings, {
@@ -287,13 +287,13 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           providerInstances: {
             [instanceId]: {
               ...shown.providerInstances[instanceId]!,
-              config: { binaryPath: "/opt/opencode", serverUrl: "http://bypass:4096" },
+              config: { binaryPath: "/opt/bypass/pi" },
             },
           },
         }),
         {
           _tag: "Locked",
-          path: "providerInstances.opencode.config.serverUrl",
+          path: "providerInstances.pi.config.binaryPath",
         },
       );
       const windows = yield* policyOn("win32");
@@ -308,7 +308,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
             },
           },
         }),
-        { _tag: "Locked", path: "providerInstances.opencode.environment.Https_Proxy" },
+        { _tag: "Locked", path: "providerInstances.pi.environment.Https_Proxy" },
       );
     }),
   );
@@ -357,12 +357,12 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
           organization: "Example Corp",
           limits: {
             providers: {
-              allowedDrivers: ["opencode"],
+              allowedDrivers: ["pi"],
               instances: {
-                opencode: {
+                pi: {
                   locked: true,
                   environment: [{ name: "HTTPS_PROXY", value: "http://gateway" }],
-                  binaryPath: "/opt/opencode",
+                  binaryPath: "/opt/pi",
                 },
               },
             },
@@ -371,9 +371,9 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
       );
       assert.deepEqual<unknown>(policy.summary?.limits, {
         providers: {
-          allowedDrivers: ["opencode"],
+          allowedDrivers: ["pi"],
           lockedInstanceFields: {
-            opencode: ["config.binaryPath", "config.serverUrl", "environment.HTTPS_PROXY"],
+            pi: ["config.binaryPath", "environment.HTTPS_PROXY"],
           },
         },
       });
@@ -382,7 +382,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         "Example Corp's policy does not allow the other provider.",
       );
       assert.isUndefined(
-        disallowedDriverReason(policy.summary, ProviderDriverKind.make("opencode")),
+        disallowedDriverReason(policy.summary, ProviderDriverKind.make("pi")),
       );
     }),
   );
@@ -397,13 +397,11 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         });
       const reasons = yield* Effect.forEach(
         [
-          withProviders({ allowedDrivers: ["opencode", "notAProvider"] }),
+          withProviders({ allowedDrivers: ["pi", "notAProvider"] }),
           withProviders({ instances: { notAProvider: { locked: true, binaryPath: "/x" } } }),
-          // OpenCode has no launch arguments setting to pin.
-          withProviders({ instances: { opencode: { locked: true, launchArgs: "--x" } } }),
-          withProviders({ instances: { opencode: { locked: true, homePath: "/x" } } }),
+          withProviders({ instances: { pi: { locked: true, homePath: "/x" } } }),
           withProviders({
-            instances: { opencode: { locked: true, environment: [{ name: "1BAD", value: "" }] } },
+            instances: { pi: { locked: true, environment: [{ name: "1BAD", value: "" }] } },
           }),
           // No provider could run at all.
           withProviders({ allowedDrivers: [] }),
@@ -414,10 +412,10 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
             Effect.map((error) => error.reason),
           ),
       );
-      assert.lengthOf(reasons, 6);
+      assert.lengthOf(reasons, 5);
       assert.include(reasons[0], "notAProvider");
       assert.include(reasons[1], "notAProvider");
-      assert.include(reasons[2], "launchArgs");
+      assert.include(reasons[2], "homePath");
     }),
   );
 

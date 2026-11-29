@@ -62,9 +62,9 @@ vi.mock(import("../state/server"), async (original) => {
     settings: { providerInstances: {} },
     providers: [
       {
-        instanceId: "opencode",
-        driver: "opencode",
-        displayName: "OpenCode",
+        instanceId: "pi",
+        driver: "pi",
+        displayName: "Pi",
         models: [{ slug: "gpt-6.1", name: "GPT-6.1", isCustom: false, capabilities: {} }],
       },
     ],
@@ -737,7 +737,7 @@ describe("ChatMarkdown skill chips", () => {
   it("names a mentioned model as its provider does, without a thread", async () => {
     setup();
     await using screen = await renderText(
-      "Ask (model:opencode/gpt-6.1), not model:openai/gpt-4o.",
+      "Ask (model:pi/gpt-6.1), not model:openai/gpt-4o.",
       {
         environmentId: EnvironmentId.make("models"),
       },

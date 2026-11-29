@@ -1,3 +1,4 @@
+import { BASKULE_PI_JOB_MESSAGE_PREFIX } from "@t3tools/contracts/baskule";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -579,7 +580,7 @@ export const layerWithOptions = (
         readonly mcpCredentialId: string | undefined;
         readonly issued: boolean;
       }
-      /** ACP and OpenCode consume credentials during openSession; reserve them against revocation until publication. */
+      /** Some adapters consume credentials during openSession; reserve them against revocation until publication. */
       const mcpCredentialReservations = new Map<string, number>();
       const mcpReservationKey = (threadId: ThreadId, mcpCredentialId: string) =>
         `${threadId}\0${mcpCredentialId}`;
@@ -969,8 +970,7 @@ export const layerWithOptions = (
       });
 
       // Read the session's provider threads as soon as it leaves the live map, before a
-      // replacement reports its own tasks. Keep OpenCode's background work: its background
-      // subagents share a server and can outlive the session.
+      // replacement reports its own tasks. Keep tasks whose lifetime is independent of the session.
       const readReleasedProviderThreads = Effect.fn(
         "ProviderSessionManager.readReleasedProviderThreads",
       )(
@@ -1005,15 +1005,16 @@ export const layerWithOptions = (
             for (const providerThread of sessionThreads) {
               const noteLostWork =
                 input.reason === "runtime_error" && providerThread.ownerNodeId === null;
+              const processTasks = (providerThread.pendingBackgroundTasks ?? []).filter(
+                (task) => !task.taskId.startsWith(BASKULE_PI_JOB_MESSAGE_PREFIX),
+              );
               released.push({
                 threadId,
                 providerSessionId,
                 providerThreadId: providerThread.id,
                 driver: providerThread.driver,
-                taskIds: new Set(
-                  (providerThread.pendingBackgroundTasks ?? []).map((task) => task.taskId),
-                ),
-                lostTasks: noteLostWork ? (providerThread.pendingBackgroundTasks ?? []) : [],
+                taskIds: new Set(processTasks.map((task) => task.taskId)),
+                lostTasks: noteLostWork ? processTasks : [],
                 lostItems: noteLostWork
                   ? openItems.filter(
                       (item) =>
@@ -1248,8 +1249,8 @@ export const layerWithOptions = (
         function* (
           released: Pick<
             ReleasedProviderThread,
-            "threadId" | "providerSessionId" | "providerThreadId" | "lostTasks" | "lostItems"
-          >,
+            "threadId" | "providerSessionId" | "providerThreadId" | "lostItems"
+          > & { readonly lostTasks: ReadonlyArray<ReleasedProviderThread["lostTasks"][number]> },
         ) {
           const { threadId, providerSessionId, lostTasks, lostItems } = released;
           if (lostTasks.length === 0 && lostItems.length === 0) return;

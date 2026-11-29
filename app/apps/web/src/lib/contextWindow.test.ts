@@ -273,7 +273,7 @@ describe("latestProviderTurnTokenUsage", () => {
             resolution: {
               strategy: "native_fork",
               providerThreadRef: {
-                driver: ProviderDriverKind.make("opencode"),
+                driver: ProviderDriverKind.make("pi"),
                 nativeId: "fork",
                 strength: "strong",
               },

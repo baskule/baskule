@@ -1,7 +1,7 @@
 # Hosted web mock loop
 
 A mock Baskule front for developing the hosted web client without the platform, plus page
-checks with screenshots. No LLM spend: the T3 servers talk to an OpenCode 2 CLI backed by a mock
+checks with screenshots. No LLM spend: the T3 servers talk to Pi backed by a mock
 model. Ports 47700–47749.
 
 ```sh
@@ -19,7 +19,6 @@ node shots.mjs [scenario…]  # settings login invite voice admin usage plugins 
 | 47700  | mock front (open this): `/auth/*`, `/api/baskule/*`, `/s/<space>/*`, `/version.json`, the web app                         |
 | 47701  | Vite dev server (`MOCK_WEB=dev`)                                                                                         |
 | 47702  | mock OpenAI-compatible model                                                                                             |
-| 47703  | OpenCode 2.2.5 CLI (shared by every mock space)                                                                          |
 | 47710+ | one real T3 server per space, started on the first request like a waking cell (`BASKULE_AUTH_MODE=none` behind the mock) |
 
 - **Accounts** (mock mode): `admin@baskule.test` / `baskule-admin`, `alice@baskule.test` /

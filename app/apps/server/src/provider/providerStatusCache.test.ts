@@ -11,7 +11,7 @@ import { assert, it } from "@effect/vitest";
 import { hydrateCachedProvider, isCachedProviderCorrelated } from "./providerStatusCache.ts";
 
 const emptyCapabilities = createModelCapabilities({ optionDescriptors: [] });
-const OPENCODE_DRIVER = ProviderDriverKind.make("opencode");
+const PI_DRIVER = ProviderDriverKind.make("pi");
 
 const makeProvider = (
   provider: ProviderDriverKind,
@@ -33,7 +33,7 @@ const makeProvider = (
 
 it.layer(NodeServices.layer)("providerStatusCache", (it) => {
   it("hydrates cached provider status while preserving current settings-derived models", () => {
-    const cachedOpenCode = makeProvider(OPENCODE_DRIVER, {
+    const cachedPi = makeProvider(PI_DRIVER, {
       checkedAt: "2026-04-10T12:00:00.000Z",
       models: [
         {
@@ -53,7 +53,7 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
         },
       ],
     });
-    const fallbackOpenCode = makeProvider(OPENCODE_DRIVER, {
+    const fallbackPi = makeProvider(PI_DRIVER, {
       models: [
         {
           slug: "gpt-5.4",
@@ -67,13 +67,13 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
 
     assert.deepStrictEqual(
       hydrateCachedProvider({
-        cachedProvider: cachedOpenCode,
-        fallbackProvider: fallbackOpenCode,
+        cachedProvider: cachedPi,
+        fallbackProvider: fallbackPi,
       }),
       {
-        ...fallbackOpenCode,
+        ...fallbackPi,
         models: [
-          ...fallbackOpenCode.models,
+          ...fallbackPi.models,
           {
             slug: "gpt-5-mini",
             name: "GPT-5 Mini",
@@ -81,14 +81,14 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
             capabilities: emptyCapabilities,
           },
         ],
-        installed: cachedOpenCode.installed,
-        version: cachedOpenCode.version,
-        status: cachedOpenCode.status,
-        auth: cachedOpenCode.auth,
-        checkedAt: cachedOpenCode.checkedAt,
-        slashCommands: cachedOpenCode.slashCommands,
-        skills: cachedOpenCode.skills,
-        message: cachedOpenCode.message,
+        installed: cachedPi.installed,
+        version: cachedPi.version,
+        status: cachedPi.status,
+        auth: cachedPi.auth,
+        checkedAt: cachedPi.checkedAt,
+        slashCommands: cachedPi.slashCommands,
+        skills: cachedPi.skills,
+        message: cachedPi.message,
       },
     );
   });
@@ -100,7 +100,7 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
       isCustom: false,
       capabilities: emptyCapabilities,
     } as const;
-    const cachedOpenCode = makeProvider(OPENCODE_DRIVER, {
+    const cachedPi = makeProvider(PI_DRIVER, {
       models: [
         builtIn,
         {
@@ -111,34 +111,34 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
         },
       ],
     });
-    const fallbackOpenCode = makeProvider(OPENCODE_DRIVER, { models: [builtIn] });
+    const fallbackPi = makeProvider(PI_DRIVER, { models: [builtIn] });
 
     assert.deepStrictEqual(
       hydrateCachedProvider({
-        cachedProvider: cachedOpenCode,
-        fallbackProvider: fallbackOpenCode,
+        cachedProvider: cachedPi,
+        fallbackProvider: fallbackPi,
       }).models,
       [builtIn],
     );
   });
 
   it("ignores stale cached enabled state when the provider is now disabled", () => {
-    const cachedOpenCode = makeProvider(OPENCODE_DRIVER, {
+    const cachedPi = makeProvider(PI_DRIVER, {
       checkedAt: "2026-04-10T12:00:00.000Z",
       message: "Cached ready status",
     });
-    const disabledFallback = makeProvider(OPENCODE_DRIVER, {
+    const disabledFallback = makeProvider(PI_DRIVER, {
       enabled: false,
       installed: false,
       version: null,
       status: "disabled",
       auth: { status: "unknown" },
-      message: "OpenCode is disabled in T3 Code settings.",
+      message: "Pi is disabled in T3 Code settings.",
     });
 
     assert.deepStrictEqual(
       hydrateCachedProvider({
-        cachedProvider: cachedOpenCode,
+        cachedProvider: cachedPi,
         fallbackProvider: disabledFallback,
       }),
       disabledFallback,
@@ -146,7 +146,7 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
   });
 
   it("rejects cached snapshots that are not correlated to the fallback instance", () => {
-    const fallbackOpenCode = makeProvider(OPENCODE_DRIVER, {
+    const fallbackPi = makeProvider(PI_DRIVER, {
       models: [
         {
           slug: "gpt-5.4",
@@ -156,8 +156,8 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
         },
       ],
     });
-    const legacyCachedOpenCode = {
-      provider: ProviderDriverKind.make("opencode"),
+    const legacyCachedPi = {
+      provider: ProviderDriverKind.make("pi"),
       enabled: true,
       installed: true,
       version: "1.0.0",
@@ -175,37 +175,37 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
       slashCommands: [],
       skills: [],
     } as unknown as ServerProvider;
-    const mismatchedCachedOpenCode = makeProvider(OPENCODE_DRIVER, {
-      instanceId: ProviderInstanceId.make("opencode_personal"),
+    const mismatchedCachedPi = makeProvider(PI_DRIVER, {
+      instanceId: ProviderInstanceId.make("pi_personal"),
     });
 
     assert.strictEqual(
       isCachedProviderCorrelated({
-        cachedProvider: legacyCachedOpenCode,
-        fallbackProvider: fallbackOpenCode,
+        cachedProvider: legacyCachedPi,
+        fallbackProvider: fallbackPi,
       }),
       false,
     );
     assert.deepStrictEqual(
       hydrateCachedProvider({
-        cachedProvider: legacyCachedOpenCode,
-        fallbackProvider: fallbackOpenCode,
+        cachedProvider: legacyCachedPi,
+        fallbackProvider: fallbackPi,
       }),
-      fallbackOpenCode,
+      fallbackPi,
     );
     assert.strictEqual(
       isCachedProviderCorrelated({
-        cachedProvider: mismatchedCachedOpenCode,
-        fallbackProvider: fallbackOpenCode,
+        cachedProvider: mismatchedCachedPi,
+        fallbackProvider: fallbackPi,
       }),
       false,
     );
     assert.deepStrictEqual(
       hydrateCachedProvider({
-        cachedProvider: mismatchedCachedOpenCode,
-        fallbackProvider: fallbackOpenCode,
+        cachedProvider: mismatchedCachedPi,
+        fallbackProvider: fallbackPi,
       }),
-      fallbackOpenCode,
+      fallbackPi,
     );
   });
 });

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { builtinModules, createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { nativeEffectContinuations } from "../../app/apps/server/src/baskule/workerd/nativeEffectContinuations.mjs";
-import { embeddedAgent } from "../src/agent/build.mjs";
+import { embeddedPi } from "../src/agent/pi/build.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(root, process.env.BASKULE_OUT ?? "dist");
@@ -32,10 +32,6 @@ rmSync(runtime, { recursive: true, force: true });
 rmSync(webWorker, { recursive: true, force: true });
 rmSync(join(out, "worker.js"), { force: true });
 const t0 = Date.now();
-// Embedded OpenCode: the SDK imports more bare node builtins (net, http, child_process, …) on paths the workerd
-// profile never runs; keep them external like `celld deploy`'s own bundler does (BARE_NODE_BUILTINS). pkce-challenge
-// (MCP client OAuth, unused: oauth is off) only has browser/node exports, and `debug` (proxy agents) calls
-// tty.isatty at load in its node build: take their browser builds, as celld's bundler (platform=browser) would.
 const aliased = ["async_hooks", "crypto", "buffer", "events", "util", "stream", "path", "fs", "os"];
 const bareBuiltins = builtinModules.filter((m) => !m.startsWith("_") && !aliased.includes(m));
 const nodeUrlShim = join(root, "src/agent/node-url.js");
@@ -45,7 +41,6 @@ const celldCompat = {
     b.onResolve({ filter: /^(pkce-challenge|debug)$/ }, (args) => ({
       path: join(dirname(createRequire(args.importer).resolve(args.path)), args.path === "debug" ? "browser.js" : "index.browser.js"),
     }));
-    // node:url without pathToFileURL/fileURLToPath in celld: the SDK imports them by name (src/agent/node-url.js).
     b.onResolve({ filter: /^(node:)?url$/ }, (args) =>
       args.importer === nodeUrlShim ? { path: "node:url", external: true } : { path: nodeUrlShim });
   },
@@ -61,9 +56,9 @@ const result = await build({
   conditions: ["workerd", "worker", "import"],
   mainFields: ["module", "main"],
   external: ["cloudflare:*", "node:*", ...bareBuiltins],
-  plugins: [embeddedAgent, celldCompat, nativeEffectContinuations],
+  plugins: [embeddedPi, celldCompat, nativeEffectContinuations],
   define: { __BASKULE_T3_BUILD__: JSON.stringify(t3Build) ?? "undefined" },
-  loader: { ".sql": "text" },
+  loader: { ".sql": "text", ".wasm": "copy" },
   // Better Auth / deps import bare node builtins in a few places: map them to node: (celld has nodejs_compat).
   alias: Object.fromEntries(aliased.map((m) => [m, `node:${m}`])),
   logLevel: "warning",

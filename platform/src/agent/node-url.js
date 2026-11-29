@@ -1,7 +1,5 @@
-// node:url with the two helpers celld leaves unimplemented ("node:url.pathToFileURL is not implemented in celld").
-// The OpenCode SDK imports them by name (`import { pathToFileURL } from "node:url"`), which a runtime patch of the
-// module object cannot reach, so scripts/build.mjs resolves every `url`/`node:url` import of the bundle to this file
-// (POSIX paths only: the cell never sees Windows paths).
+// celld leaves the file URL helpers unimplemented. Resolve named imports through
+// this POSIX shim so the embedded Pi SDK can load.
 export * from "node:url";
 import * as real from "node:url";
 

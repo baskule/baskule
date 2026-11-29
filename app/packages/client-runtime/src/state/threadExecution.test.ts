@@ -401,7 +401,7 @@ describe("thread execution presentation", () => {
     const openRun = { ...run("run-starting", 1, "running"), activeAttemptId: attemptId };
     const session = {
       id: ProviderSessionId.make("session-starting"),
-      driver: ProviderDriverKind.make("opencode"),
+      driver: ProviderDriverKind.make("pi"),
       providerInstanceId: openRun.providerInstanceId,
       status: "starting" as const,
       cwd: "/repo",
@@ -414,7 +414,7 @@ describe("thread execution presentation", () => {
     };
     const starting = { ...v2Projection, runs: [openRun], providerSessions: [session] };
 
-    expect(deriveThreadActivityRun(starting)?.providerStartingLabel).toBe("Starting OpenCode");
+    expect(deriveThreadActivityRun(starting)?.providerStartingLabel).toBe("Starting Pi");
     expect(deriveThreadActivityRun(starting)?.providerStarting).toEqual({
       instanceId: openRun.providerInstanceId,
       driver: session.driver,
@@ -424,21 +424,21 @@ describe("thread execution presentation", () => {
         ...starting,
         providerSessions: [{ ...session, startupPhase: "plugins" }],
       })?.providerStartingLabel,
-    ).toBe("Loading OpenCode plugins");
+    ).toBe("Loading Pi plugins");
     expect(
       deriveThreadActivityRun({
         ...starting,
         providerSessions: [{ ...session, startupPhase: "a-later-server's-phase" }],
       })?.providerStartingLabel,
-    ).toBe("Starting OpenCode");
+    ).toBe("Starting Pi");
     // A session shared by several threads shows its phase only on the thread it names.
     const sharedPhase = (threadId: ThreadId) =>
       deriveThreadActivityRun({
         ...starting,
         providerSessions: [{ ...session, startupPhase: "mcp", startupPhaseThreadId: threadId }],
       })?.providerStartingLabel;
-    expect(sharedPhase(v2Projection.thread.id)).toBe("Starting OpenCode MCP servers");
-    expect(sharedPhase(ThreadId.make("another-thread"))).toBe("Starting OpenCode");
+    expect(sharedPhase(v2Projection.thread.id)).toBe("Starting Pi MCP servers");
+    expect(sharedPhase(ThreadId.make("another-thread"))).toBe("Starting Pi");
     expect(
       deriveThreadActivityRun({ ...starting, providerSessions: [] })?.providerStartingLabel,
     ).toBe("Starting");
@@ -446,7 +446,7 @@ describe("thread execution presentation", () => {
     const unopened = deriveThreadActivityRun({ ...starting, providerSessions: [] }, [
       { instanceId: openRun.providerInstanceId, driver: session.driver },
     ]);
-    expect(unopened?.providerStartingLabel).toBe("Starting OpenCode");
+    expect(unopened?.providerStartingLabel).toBe("Starting Pi");
     expect(unopened?.providerStarting).toEqual({
       instanceId: openRun.providerInstanceId,
       driver: session.driver,
@@ -476,7 +476,7 @@ describe("thread execution presentation", () => {
       ...turnStarted,
       providerSessions: [{ ...session, startupPhase: "connecting" }],
     };
-    expect(deriveThreadActivityRun(connecting)?.providerStartingLabel).toBe("Connecting to OpenCode");
+    expect(deriveThreadActivityRun(connecting)?.providerStartingLabel).toBe("Connecting to Pi");
     const reasoning = {
       id: TurnItemId.make("first-output"),
       threadId: v2Projection.thread.id,

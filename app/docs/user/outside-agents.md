@@ -98,7 +98,7 @@ devices, and worktree handoff. The server offers thread-only tools to the agent 
 Add the environment's MCP URL to your client and choose OAuth authentication. The client
 can discover the sign-in settings. Approve the resulting sign-in page as described above.
 Clients without OAuth support cannot connect. This grants access to Baskule tools;
-Baskule executes its own agent threads through OpenCode 2.
+Baskule executes its own agent threads through Pi.
 
 ## Host scripts (`t3 thread`)
 

@@ -19,7 +19,7 @@ import {
   spawnAndCollect,
 } from "./snapshotProbe.ts";
 
-const OPENCODE_CUSTOM_MODEL_CAPABILITIES: ModelCapabilities = createModelCapabilities({
+const PI_CUSTOM_MODEL_CAPABILITIES: ModelCapabilities = createModelCapabilities({
   optionDescriptors: [
     {
       id: "variant",
@@ -46,7 +46,7 @@ describe("providerModelsFromSettings", () => {
     const models = providerModelsFromSettings(
       [],
       ["bare", { slug: "named", name: "Named", capabilities }],
-      OPENCODE_CUSTOM_MODEL_CAPABILITIES,
+      PI_CUSTOM_MODEL_CAPABILITIES,
     );
 
     expect(models).toEqual([
@@ -54,7 +54,7 @@ describe("providerModelsFromSettings", () => {
         slug: "bare",
         name: "bare",
         isCustom: true,
-        capabilities: OPENCODE_CUSTOM_MODEL_CAPABILITIES,
+        capabilities: PI_CUSTOM_MODEL_CAPABILITIES,
       },
       { slug: "named", name: "Named", isCustom: true, capabilities },
     ]);
@@ -101,7 +101,7 @@ describe("providerModelsFromSettings", () => {
 
 describe("parseGenericCliVersion", () => {
   it("parses a v-prefixed version", () => {
-    expect(parseGenericCliVersion("opencode v2.0.3")).toBe("2.0.3");
+    expect(parseGenericCliVersion("pi v2.0.3")).toBe("2.0.3");
     expect(parseGenericCliVersion("v22.19.0")).toBe("22.19.0");
   });
 
@@ -174,7 +174,7 @@ describe("resolveProviderProbeTimeoutMs", () => {
     "fx",
     "pi",
     "muse",
-    "opencode",
+    "pi",
     "acp_registry",
   ])("uses only %s's readiness override", (provider) => {
     const key = `T3CODE_${provider.toUpperCase()}_PROBE_TIMEOUT_MS`;

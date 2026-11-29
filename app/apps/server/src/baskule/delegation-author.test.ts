@@ -32,8 +32,8 @@ const runId = RunId.make("delegating-run");
 const originalId = MessageId.make("original");
 const deliveryId = MessageId.make("delivery");
 const providerThreadId = ProviderThreadId.make("provider-thread");
-const instanceId = ProviderInstanceId.make("opencode");
-const driver = ProviderDriverKind.make("opencode");
+const instanceId = ProviderInstanceId.make("pi");
+const driver = ProviderDriverKind.make("pi");
 type Dispatch = Parameters<
   ThreadManagementService.ThreadManagementService["Service"]["dispatch"]
 >[0];

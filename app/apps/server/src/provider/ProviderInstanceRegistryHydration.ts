@@ -1,3 +1,4 @@
+import type * as Digest from "effect/crypto/Digest";
 import type * as SqlClient from "effect/sql/SqlClient";
 import type * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import {
@@ -38,7 +39,8 @@ type ProviderInstanceRegistryHydrationEnv =
   | ServerSecretStore.ServerSecretStore
   | BackgroundPolicy.BackgroundPolicy
   | ServerConfig.ServerConfig
-  | SqlClient.SqlClient;
+  | SqlClient.SqlClient
+  | Digest.Digest;
 
 export const deriveProviderInstanceConfigMap = (
   settings: ServerSettings,

@@ -7,7 +7,7 @@ export function createApi(stack) {
   const BASE = stack.urls.loopback;
   const FRONT = stack.urls.front;
   const ADMIN = stack.admin;
-  const MODEL = { instanceId: "opencode", model: "custom/fake-model" };
+  const MODEL = { instanceId: "pi", model: "custom/fake-model" };
 
   /** A signed-in person: cookie session, JSON API helper, RPC sockets to their spaces. */
   class Person {

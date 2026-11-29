@@ -16,7 +16,7 @@ test("(h) a full stack restart keeps accounts, chats and files", { tag: ["@lifec
   await signInBrowser(a.page, w.alice);
   await waitComposer(a.page);
   const content = `kept across restart ${RUN}`;
-  const id = await startChat(a.page, `Write minutes [[fake:tool shell {"command":"echo '${content}' > minutes.txt && cat minutes.txt"}]]`, w.acme.name);
+  const id = await startChat(a.page, `Write minutes [[fake:tool bash {"command":"echo '${content}' > minutes.txt && cat minutes.txt"}]]`, w.acme.name);
   await waitAnswer(a.page, /Done: shell=kept across restart/, 180_000);
   await a.context.close();
   const aliceApi = await personApi(w.alice);

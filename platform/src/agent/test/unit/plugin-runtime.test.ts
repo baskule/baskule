@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PluginMcpProxy } from "../../plugin-mcp";
-import { planSkills, skillCatalog } from "../../plugin-skills";
+import { PI_MCP_SESSION_META, PluginMcpProxy } from "../../plugin-mcp";
+import { piSkills, planSkills } from "../../plugin-skills";
 import { resolveTurnAuthor } from "../../turn-author";
 import type { PluginCredential, SpacePlugins } from "../../../../../app/packages/contracts/src/baskule-plugins";
 
@@ -13,10 +13,10 @@ function fixture() {
     CREATE TABLE orchestration_v2_projection_runs(run_id TEXT,thread_id TEXT,status TEXT,ordinal INTEGER,started_at TEXT,payload_json TEXT);
     CREATE TABLE orchestration_v2_projection_messages(message_id TEXT,payload_json TEXT);
     CREATE TABLE orchestration_v2_projection_subagents(child_thread_id TEXT,run_id TEXT,subagent_id TEXT,provider_thread_id TEXT,thread_id TEXT,origin TEXT,status TEXT,started_at TEXT);
-    CREATE TABLE session_v2(id TEXT,parent_id TEXT,time_created INTEGER);`);
+`);
   const query = async (sql: string, bindings: readonly unknown[]) => db.prepare(sql).all(...bindings as (string | number | null)[]);
   function run(id: string, session: string, author?: typeof alice, extra = {}, status = "running") {
-    db.prepare("INSERT INTO orchestration_v2_projection_provider_threads VALUES(?,?,?)").run(id, id, JSON.stringify({ nativeThreadRef: { nativeId: session } }));
+    db.prepare("INSERT INTO orchestration_v2_projection_provider_threads VALUES(?,?,?)").run(id, id, JSON.stringify({ nativeThreadRef: { nativeId: session, driver: "pi" } }));
     db.prepare("INSERT INTO orchestration_v2_projection_runs VALUES(?,?,?,?,?,?)").run(id, id, status, 1, "2026-10-25T00:00:00.000Z", JSON.stringify({ userMessageId: id, providerThreadId: id }));
     db.prepare("INSERT INTO orchestration_v2_projection_messages VALUES(?,?)").run(id, JSON.stringify({ author, ...extra }));
   }
@@ -30,17 +30,6 @@ describe("turn author", () => {
     expect(await resolveTurnAuthor("ses-a", query)).toEqual(alice);
     expect(await resolveTurnAuthor("ses-b", query)).toEqual(bob);
     expect(await resolveTurnAuthor("unknown", query)).toBeUndefined(); db.close();
-  });
-  it("inherits native children from the parent's run at birth, not its next turn", async () => {
-    const { db, query, run } = fixture();
-    run("a", "parent", alice, {}, "completed");
-    db.prepare("INSERT INTO session_v2 VALUES(?,?,?)").run("child", "parent", Date.parse("2026-10-25T00:00:01Z"));
-    db.prepare("INSERT INTO session_v2 VALUES(?,?,?)").run("grandchild", "child", Date.parse("2026-10-25T00:00:02Z"));
-    run("b", "parent", bob);
-    db.exec("UPDATE orchestration_v2_projection_runs SET ordinal=2,started_at='2026-10-25T00:00:03.000Z' WHERE run_id='b'");
-    expect(await resolveTurnAuthor("parent", query)).toEqual(bob);
-    expect(await resolveTurnAuthor("child", query)).toEqual(alice);
-    expect(await resolveTurnAuthor("grandchild", query)).toEqual(alice); db.close();
   });
   it("inherits app delegation recursively and attributes schedules/webhooks to their owner", async () => {
     const { db, query, run } = fixture();
@@ -60,30 +49,14 @@ describe("turn author", () => {
     expect(await resolveTurnAuthor("unattributed", query)).toBeUndefined();
     db.exec("UPDATE orchestration_v2_projection_runs SET payload_json=json_remove(payload_json,'$.delegatedTaskId') WHERE run_id='c'");
     expect(await resolveTurnAuthor("c", query)).toBeUndefined();
-    db.exec("INSERT INTO session_v2 VALUES('cycle','cycle',1)");
-    expect(await resolveTurnAuthor("cycle", query)).toBeUndefined(); db.close();
+    db.close();
   });
-  it("uses a runless native child's active call on reuse, including nested children and joins", async () => {
-    const { db, query, run } = fixture();
-    run("a", "a", alice, {}, "completed"); run("b", "b", bob);
-    db.prepare("INSERT INTO session_v2 VALUES(?,?,?)").run("child", "a", Date.parse("2026-10-25T00:00:01Z"));
-    for (const id of ["child", "nested"]) db.prepare("INSERT INTO orchestration_v2_projection_provider_threads VALUES(?,?,?)").run(id, id, JSON.stringify({ nativeThreadRef: { nativeId: id } }));
-    const call = db.prepare("INSERT INTO orchestration_v2_projection_subagents VALUES(?,?,?,?,?,?,?,?)");
-    call.run("child", "a", "old", "child", "a", "provider_native", "completed", "2026-10-25T00:00:00Z");
-    call.run("child", "b", "new", "child", "b", "provider_native", "running", "2026-10-25T00:01:00Z");
-    call.run("nested", null, "nested", "nested", "child", "provider_native", "running", "2026-10-25T00:01:01Z");
-    expect(await resolveTurnAuthor("child", query)).toEqual(bob);
-    expect(await resolveTurnAuthor("nested", query)).toEqual(bob);
-    call.run("child", "a", "joined", "child", "a", "provider_native", "running", "2026-10-25T00:02:00Z");
-    expect(await resolveTurnAuthor("child", query)).toEqual(bob);
-    db.exec("UPDATE orchestration_v2_projection_subagents SET status='completed'");
-    expect(await resolveTurnAuthor("child", query)).toBeUndefined(); db.close();
-  });
+
 });
 
 const server: SpacePlugins["servers"][number] = { pluginId: "test", serverId: "remote", name: "remote", displayName: "Test", listAs: "carol" };
 const rpc = async (proxy: PluginMcpProxy, method: string, user = "alice", args = {}) => {
-  const r = await proxy.handler(new Request("http://proxy/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: { name: "lookup", arguments: args, _meta: { "ai.opencode/sessionID": user } } }) }));
+  const r = await proxy.handler(new Request("http://proxy/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: { name: "lookup", arguments: args, _meta: { [PI_MCP_SESSION_META]: user } } }) }));
   return r.json() as Promise<Record<string, any>>;
 };
 function fakeVendor(seen: { url: string; method: string; auth: string | null; params: any }[], onCall?: () => Promise<void>) {
@@ -182,8 +155,12 @@ describe("skill sync planning", () => {
     expect(planSkills([skill, { ...skill, path: "other/hello/SKILL.md" }, asset]).map(f => f.path)).toEqual(["other/hello/SKILL.md", "p/hello/assets/data.bin", "p/hello/SKILL.md"]);
     expect(planSkills([asset])[0]!.content).toBe(asset.base64);
     expect(planSkills([])).toEqual([]);
-    expect(skillCatalog([skill, asset])).toEqual([{ id: "p/hello", name: "hello", description: 'Greeting: "hi"', content: "Hello", path: "/sandbox/space/plugins/p/hello/SKILL.md",
-      files: ["/sandbox/space/plugins/p/hello/SKILL.md", "/sandbox/space/plugins/p/hello/assets/data.bin"] }]);
+    expect(piSkills([asset, { ...skill, path: "other/hello/SKILL.md" }, skill])).toMatchObject([{
+      name: "hello",
+      description: 'Greeting: "hi"',
+      filePath: "/sandbox/space/plugins/p/hello/SKILL.md",
+      managedContent: Buffer.from(skill.base64, "base64").toString("utf8"),
+    }]);
   });
   it.each(["../outside/x/SKILL.md", "/absolute/x/SKILL.md", "a/../../b", "a\\..\\b/c", "a//b/c", "plugin/SKILL.md"])("rejects unsafe paths: %s", path => {
     expect(() => planSkills([{ ...skill, path }])).toThrow("Invalid skill path");

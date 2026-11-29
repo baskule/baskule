@@ -1,3 +1,4 @@
+import { managedLaunchModelSelection } from "../baskule/rpcPolicy.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
@@ -1433,8 +1434,10 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const selectLaunchModel = yield* managedLaunchModelSelection;
   const launch: ThreadLaunchService["Service"]["launch"] = Effect.fn("ThreadLaunchService.launch")(
-    function* (request) {
+    function* (requested) {
+      const request = { ...requested, modelSelection: selectLaunchModel(requested.modelSelection) };
       // Scratch has no Git repository. Normalize before folder allocation so
       // durable preparation and retries use the thread's own Scratch folder.
       const input: ThreadLaunchInput =

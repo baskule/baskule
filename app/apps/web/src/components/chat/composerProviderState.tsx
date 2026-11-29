@@ -16,7 +16,7 @@ import {
 } from "@t3tools/shared/model";
 
 import type { DraftId } from "../../composerDraftStore";
-import { getProviderModelCapabilities } from "../../providerModels";
+import { getProviderModelCapabilities, hasRuntimeModelCatalog } from "../../providerModels";
 import { getReasoningTraitStep, type TraitsSelectionInput } from "./TraitsPicker";
 type ComposerProviderStateInput = {
   provider: ProviderDriverKind;
@@ -24,7 +24,6 @@ type ComposerProviderStateInput = {
   models: ReadonlyArray<ServerProviderModel>;
 
   modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined;
-  includePlanAgent?: boolean | undefined;
 };
 
 export type ComposerProviderState = {
@@ -43,7 +42,6 @@ type ComposerTraitsTarget = {
   models: ReadonlyArray<ServerProviderModel>;
   modelOptions: ReadonlyArray<ProviderOptionSelection> | undefined;
   reportedModelSelection?: ModelSelection | null | undefined;
-  includePlanAgent?: boolean | undefined;
 };
 
 function resolveComposerOptionSelections(
@@ -51,44 +49,28 @@ function resolveComposerOptionSelections(
   model: string,
   provider: ProviderDriverKind,
   modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined,
-  includePlanAgent: boolean | undefined,
 ): {
   caps: ModelCapabilities;
   selections: ReadonlyArray<ProviderOptionSelection> | undefined;
 } {
-  const caps = getProviderModelCapabilities(models, model, provider, includePlanAgent);
+  const caps = getProviderModelCapabilities(models, model, provider);
   return { caps, selections: withImplicitFastModeDefault(caps, modelOptions) };
 }
 
 export function getComposerProviderState(input: ComposerProviderStateInput): ComposerProviderState {
-  const {
-    provider,
-    model,
-    models,
-    modelOptions,
-
-    includePlanAgent,
-  } = input;
-  if (provider === "opencode") {
-    const modelIsInCatalog = resolveSelectableModel(provider, model, models) !== null;
-    if (!modelIsInCatalog) {
-      const preservedOptions = modelOptions?.filter(
-        (option) => includePlanAgent || option.id !== "agent" || option.value !== "plan",
-      );
-      return {
-        provider,
-        promptEffort: null,
-        modelOptionsForDispatch:
-          preservedOptions && preservedOptions.length > 0 ? preservedOptions : undefined,
-      };
-    }
+  const { provider, model, models, modelOptions } = input;
+  if (hasRuntimeModelCatalog(provider) && resolveSelectableModel(provider, model, models) === null) {
+    return {
+      provider,
+      promptEffort: null,
+      modelOptionsForDispatch: modelOptions?.length ? modelOptions : undefined,
+    };
   }
   const { caps, selections } = resolveComposerOptionSelections(
     models,
     model,
     provider,
     modelOptions,
-    includePlanAgent,
   );
   const descriptors = getProviderOptionDescriptors({ caps, selections });
   const primarySelectDescriptor = descriptors.find(
@@ -117,7 +99,6 @@ export function getComposerReasoningStep(input: {
   reportedModelSelection?: ModelSelection | null | undefined;
   prompt: string;
   cursor: number;
-  includePlanAgent?: boolean | undefined;
   direction: 1 | -1;
 }): {
   prompt: string;
@@ -130,7 +111,6 @@ export function getComposerReasoningStep(input: {
     input.model,
     input.provider,
     input.modelOptions,
-    input.includePlanAgent,
   );
   const step = getReasoningTraitStep({
     provider: input.provider,
@@ -139,7 +119,6 @@ export function getComposerReasoningStep(input: {
     models: input.models,
     modelOptions: selections,
     reportedModelSelection: input.reportedModelSelection,
-    includePlanAgent: input.includePlanAgent,
     direction: input.direction,
   });
   if (!step) return null;
@@ -159,7 +138,6 @@ export function resolveComposerTraitsInput(
     input.model,
     input.provider,
     input.modelOptions,
-    input.includePlanAgent,
   );
   const persistence = threadRef ? { threadRef } : draftId ? { draftId } : null;
   if (!persistence) return null;

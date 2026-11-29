@@ -11,7 +11,7 @@ describe("buildPeriodColumns", () => {
         day: "2026-08-01",
         costUsd: 35,
         totalTokens: 350,
-        byProvider: new Map([["opencode" as const, { costUsd: 35, totalTokens: 350 }]]),
+        byProvider: new Map([["pi" as const, { costUsd: 35, totalTokens: 350 }]]),
       },
     ],
     [
@@ -20,7 +20,7 @@ describe("buildPeriodColumns", () => {
         day: "2026-08-03",
         costUsd: 5,
         totalTokens: 50,
-        byProvider: new Map([["opencode" as const, { costUsd: 5, totalTokens: 50 }]]),
+        byProvider: new Map([["pi" as const, { costUsd: 5, totalTokens: 50 }]]),
       },
     ],
   ]);
@@ -28,6 +28,6 @@ describe("buildPeriodColumns", () => {
   it("keeps band values absolute rather than cumulative", () => {
     const [first] = buildPeriodColumns(days, byDay, "cost");
 
-    expect(first?.bands).toEqual([{ provider: "opencode", value: 35 }]);
+    expect(first?.bands).toEqual([{ provider: "pi", value: 35 }]);
   });
 });

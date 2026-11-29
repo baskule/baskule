@@ -10,7 +10,7 @@ const ENV_EXACT = new Set([
   "PATH", "HOME", "LANG", "LANGUAGE", "TERM", "TZ", "COLUMNS", "LINES", "NO_COLOR", "FORCE_COLOR", "CI", "PAGER",
   "EDITOR", "VISUAL", "TMPDIR", "NODE_ENV", "NODE_OPTIONS", "DEBIAN_FRONTEND", "USER", "SHELL", "VIRTUAL_ENV",
 ]);
-const ENV_PREFIXES = ["LC_", "PYTHON", "PIP_", "NPM_CONFIG_", "npm_config_", "BUN_", "GIT_", "OPENCODE", "BASKULE_", "UV_"];
+const ENV_PREFIXES = ["LC_", "PYTHON", "PIP_", "NPM_CONFIG_", "npm_config_", "BUN_", "GIT_", "BASKULE_", "UV_"];
 // Never allow dynamic loader overrides.
 const ENV_DENY_PREFIXES = ["LD_"];
 

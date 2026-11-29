@@ -60,8 +60,8 @@ describe("isProviderInstancePickerReady", () => {
   it("rejects a disabled instance even while its last probe status is ready", () => {
     const [entry] = deriveProviderInstanceEntries([
       provider({
-        provider: ProviderDriverKind.make("opencode"),
-        instanceId: "opencode",
+        provider: ProviderDriverKind.make("pi"),
+        instanceId: "pi",
         enabled: false,
       }),
     ]);
@@ -134,14 +134,14 @@ describe("isProviderInstancePickerReady", () => {
 describe("applyProviderInstanceSettings", () => {
   it("uses settings when a streamed snapshot still reports a disabled default as enabled", () => {
     const entries = deriveProviderInstanceEntries([
-      provider({ provider: ProviderDriverKind.make("opencode"), instanceId: "opencode" }),
+      provider({ provider: ProviderDriverKind.make("pi"), instanceId: "pi" }),
     ]);
     const [entry] = applyProviderInstanceSettings(
       entries,
       {
         providerInstances: {
-          [ProviderInstanceId.make("opencode")]: {
-            driver: ProviderDriverKind.make("opencode"),
+          [ProviderInstanceId.make("pi")]: {
+            driver: ProviderDriverKind.make("pi"),
             enabled: false,
           },
         },
@@ -158,7 +158,7 @@ describe("applyProviderInstanceSettings", () => {
     (instanceId) => {
       const entries = deriveProviderInstanceEntries([
         provider({
-          provider: ProviderDriverKind.make("opencode"),
+          provider: ProviderDriverKind.make("pi"),
           instanceId,
         }),
       ]);
@@ -180,7 +180,7 @@ describe("applyProviderInstanceSettings", () => {
     const instanceId = ProviderInstanceId.make("constructor");
     const entries = deriveProviderInstanceEntries([
       provider({
-        provider: ProviderDriverKind.make("opencode"),
+        provider: ProviderDriverKind.make("pi"),
         instanceId,
       }),
     ]);
@@ -189,7 +189,7 @@ describe("applyProviderInstanceSettings", () => {
       {
         providerInstances: {
           [instanceId]: {
-            driver: ProviderDriverKind.make("opencode"),
+            driver: ProviderDriverKind.make("pi"),
             enabled: false,
           },
         },
@@ -204,17 +204,17 @@ describe("applyProviderInstanceSettings", () => {
   it("uses the driver default for an unconfigured built-in default instance", () => {
     const entries = deriveProviderInstanceEntries([
       provider({
-        provider: ProviderDriverKind.make("opencode"),
-        instanceId: "opencode",
+        provider: ProviderDriverKind.make("pi"),
+        instanceId: "pi",
         enabled: false,
       }),
       provider({
-        provider: ProviderDriverKind.make("opencode"),
-        instanceId: "opencode_other",
+        provider: ProviderDriverKind.make("pi"),
+        instanceId: "pi_other",
         enabled: true,
       }),
     ]);
-    const [opencode, opencode_other] = applyProviderInstanceSettings(
+    const [pi, pi_other] = applyProviderInstanceSettings(
       entries,
       {
         providerInstances: {},
@@ -223,8 +223,8 @@ describe("applyProviderInstanceSettings", () => {
       null,
     );
 
-    expect(opencode?.enabled).toBe(false);
-    expect(opencode_other?.enabled).toBe(false);
+    expect(pi?.enabled).toBe(false);
+    expect(pi_other?.enabled).toBe(false);
   });
 });
 
@@ -236,9 +236,9 @@ describe("deriveProviderEntriesByEnvironment", () => {
         "local",
         [
           provider({
-            provider: ProviderDriverKind.make("opencode"),
-            instanceId: "opencode",
-            displayName: "OpenCode Local",
+            provider: ProviderDriverKind.make("pi"),
+            instanceId: "pi",
+            displayName: "Pi Local",
             accentColor: "#112233",
           }),
         ],
@@ -247,33 +247,33 @@ describe("deriveProviderEntriesByEnvironment", () => {
         "remote",
         [
           provider({
-            provider: ProviderDriverKind.make("opencode"),
-            instanceId: "opencode",
-            displayName: "OpenCode Remote",
+            provider: ProviderDriverKind.make("pi"),
+            instanceId: "pi",
+            displayName: "Pi Remote",
             accentColor: "#445566",
           }),
         ],
       ],
     ]);
 
-    expect(byEnvironment.get("local")?.get("opencode")?.displayName).toBe("OpenCode Local");
-    expect(byEnvironment.get("local")?.get("opencode")?.accentColor).toBe("#112233");
-    expect(byEnvironment.get("remote")?.get("opencode")?.displayName).toBe("OpenCode Remote");
-    expect(byEnvironment.get("remote")?.get("opencode")?.accentColor).toBe("#445566");
+    expect(byEnvironment.get("local")?.get("pi")?.displayName).toBe("Pi Local");
+    expect(byEnvironment.get("local")?.get("pi")?.accentColor).toBe("#112233");
+    expect(byEnvironment.get("remote")?.get("pi")?.displayName).toBe("Pi Remote");
+    expect(byEnvironment.get("remote")?.get("pi")?.accentColor).toBe("#445566");
   });
 
   it("keeps an instance a project turns on as a sibling for the instance badge", () => {
-    const opencode = ProviderDriverKind.make("opencode");
+    const pi = ProviderDriverKind.make("pi");
     const byEnvironment = deriveProviderEntriesByEnvironment([
       [
         "local",
         [
-          provider({ provider: opencode, instanceId: "opencode" }),
-          provider({ provider: opencode, instanceId: "codex_work" }),
+          provider({ provider: pi, instanceId: "pi" }),
+          provider({ provider: pi, instanceId: "codex_work" }),
         ],
         {
           providerInstances: {
-            [ProviderInstanceId.make("codex_work")]: { driver: opencode, enabled: false },
+            [ProviderInstanceId.make("codex_work")]: { driver: pi, enabled: false },
           },
           projectSettingsOverrides: {
             [ProjectId.make("project-work")]: {
@@ -284,7 +284,7 @@ describe("deriveProviderEntriesByEnvironment", () => {
       ],
     ]);
     const entries = byEnvironment.get("local");
-    const personal = entries?.get("opencode");
+    const personal = entries?.get("pi");
 
     expect(personal && shouldShowInstanceBadge(personal, entries?.values() ?? [])).toBe(true);
   });
@@ -292,44 +292,44 @@ describe("deriveProviderEntriesByEnvironment", () => {
 
 describe("resolveSelectableProviderInstance", () => {
   it("falls back to the first enabled and available instance", () => {
-    const disabled = ProviderInstanceId.make("opencode");
-    const fallback = ProviderInstanceId.make("opencode_team");
+    const disabled = ProviderInstanceId.make("pi");
+    const fallback = ProviderInstanceId.make("pi_team");
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("opencode"),
+        provider: ProviderDriverKind.make("pi"),
         instanceId: disabled,
         enabled: false,
       }),
-      provider({ provider: ProviderDriverKind.make("opencode"), instanceId: fallback }),
+      provider({ provider: ProviderDriverKind.make("pi"), instanceId: fallback }),
     ];
 
     expect(resolveSelectableProviderInstance(providers, disabled)).toBe(fallback);
   });
 
   it("prefers a ready instance over an enabled one whose driver cannot start", () => {
-    const notInstalled = ProviderInstanceId.make("opencode");
-    const ready = ProviderInstanceId.make("opencode_team");
+    const notInstalled = ProviderInstanceId.make("pi");
+    const ready = ProviderInstanceId.make("pi_team");
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("opencode"),
+        provider: ProviderDriverKind.make("pi"),
         instanceId: notInstalled,
         status: "error",
       }),
-      provider({ provider: ProviderDriverKind.make("opencode"), instanceId: ready }),
+      provider({ provider: ProviderDriverKind.make("pi"), instanceId: ready }),
     ];
 
     expect(resolveSelectableProviderInstance(providers, undefined)).toBe(ready);
   });
 
   it("keeps a requested instance even when its probe errored", () => {
-    const requested = ProviderInstanceId.make("opencode");
+    const requested = ProviderInstanceId.make("pi");
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("opencode"),
+        provider: ProviderDriverKind.make("pi"),
         instanceId: requested,
         status: "error",
       }),
-      provider({ provider: ProviderDriverKind.make("opencode"), instanceId: "opencode_team" }),
+      provider({ provider: ProviderDriverKind.make("pi"), instanceId: "pi_team" }),
     ];
 
     expect(resolveSelectableProviderInstance(providers, requested)).toBe(requested);
@@ -337,10 +337,10 @@ describe("resolveSelectableProviderInstance", () => {
 
   // regression: #4117 users without Codex got a broken default provider
   it("does not invent an errored instance as a new-user default", () => {
-    const notInstalled = ProviderInstanceId.make("opencode");
+    const notInstalled = ProviderInstanceId.make("pi");
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("opencode"),
+        provider: ProviderDriverKind.make("pi"),
         instanceId: notInstalled,
         status: "error",
       }),
@@ -350,17 +350,17 @@ describe("resolveSelectableProviderInstance", () => {
   });
 
   it("does not return disabled, unavailable, or unknown instances when none are sendable", () => {
-    const disabled = ProviderInstanceId.make("opencode");
-    const unavailable = ProviderInstanceId.make("opencode_team");
+    const disabled = ProviderInstanceId.make("pi");
+    const unavailable = ProviderInstanceId.make("pi_team");
     const unknown = ProviderInstanceId.make("removed_instance");
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("opencode"),
+        provider: ProviderDriverKind.make("pi"),
         instanceId: disabled,
         enabled: false,
       }),
       provider({
-        provider: ProviderDriverKind.make("opencode"),
+        provider: ProviderDriverKind.make("pi"),
         instanceId: unavailable,
         availability: "unavailable",
       }),
@@ -376,13 +376,13 @@ describe("getDefaultProviderInstanceModel", () => {
   it("uses the instance's own models, not the default instance of the kind", () => {
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("opencode"),
+        provider: ProviderDriverKind.make("pi"),
         instanceId: "claude_openrouter",
         models: [model("openai/gpt-5.5", true), model("claude-opus-4-8")],
       }),
       provider({
-        provider: ProviderDriverKind.make("opencode"),
-        instanceId: "opencode_team",
+        provider: ProviderDriverKind.make("pi"),
+        instanceId: "pi_team",
         models: [model("claude-sonnet-5")],
       }),
     ];
@@ -394,27 +394,27 @@ describe("getDefaultProviderInstanceModel", () => {
 
   it("falls back to the driver default when the instance reports no models", () => {
     const providers = [
-      provider({ provider: ProviderDriverKind.make("opencode"), instanceId: "opencode_team" }),
+      provider({ provider: ProviderDriverKind.make("pi"), instanceId: "pi_team" }),
     ];
 
     const resolved = getDefaultProviderInstanceModel(
       providers,
-      ProviderInstanceId.make("opencode_team"),
+      ProviderInstanceId.make("pi_team"),
     );
-    expect(resolved).toBe(DEFAULT_MODEL_BY_PROVIDER[ProviderDriverKind.make("opencode")]);
+    expect(resolved).toBe(DEFAULT_MODEL_BY_PROVIDER[ProviderDriverKind.make("pi")]);
   });
 
   it("honors the instance's declared default before model-list order", () => {
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("opencode"),
-        instanceId: "opencode_team",
+        provider: ProviderDriverKind.make("pi"),
+        instanceId: "pi_team",
         models: [model("claude-sonnet-5"), model("claude-opus-4-8", false, true)],
       }),
     ];
 
     expect(
-      getDefaultProviderInstanceModel(providers, ProviderInstanceId.make("opencode_team")),
+      getDefaultProviderInstanceModel(providers, ProviderInstanceId.make("pi_team")),
     ).toBe("claude-opus-4-8");
   });
 });
@@ -422,9 +422,9 @@ describe("getDefaultProviderInstanceModel", () => {
 describe("resolveDefaultProviderModelSelection", () => {
   // regression: #4117 users without Codex got a broken default provider
   it.each([
-    ["opencode", "opencode", "gpt-5.6"],
-    ["opencode", "opencode_team", "claude-fable-5"],
-    ["opencode", "opencode_third", "composer-2"],
+    ["pi", "pi", "gpt-5.6"],
+    ["pi", "pi_team", "claude-fable-5"],
+    ["pi", "pi_third", "composer-2"],
   ])("uses the only available %s instance", (driver, instanceId, modelSlug) => {
     const providers = [
       provider({
@@ -443,13 +443,13 @@ describe("resolveDefaultProviderModelSelection", () => {
   it("preserves a valid stored selection including its options", () => {
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("opencode"),
-        instanceId: "opencode_team",
+        provider: ProviderDriverKind.make("pi"),
+        instanceId: "pi_team",
         models: [model("claude-opus-4-8")],
       }),
     ];
     const stored = {
-      instanceId: ProviderInstanceId.make("opencode_team"),
+      instanceId: ProviderInstanceId.make("pi_team"),
       model: "custom-model",
       options: [{ id: "effort", value: "high" }],
     };
@@ -460,14 +460,14 @@ describe("resolveDefaultProviderModelSelection", () => {
   it("replaces a stale stored instance with the first ready instance and its model", () => {
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("opencode"),
-        instanceId: "opencode",
+        provider: ProviderDriverKind.make("pi"),
+        instanceId: "pi",
         status: "warning",
         models: [model("gpt-5.6")],
       }),
       provider({
-        provider: ProviderDriverKind.make("opencode"),
-        instanceId: "opencode_team",
+        provider: ProviderDriverKind.make("pi"),
+        instanceId: "pi_team",
         models: [model("claude-opus-4-8", false, true)],
       }),
     ];
@@ -477,7 +477,7 @@ describe("resolveDefaultProviderModelSelection", () => {
         instanceId: ProviderInstanceId.make("removed-provider"),
         model: "stale-model",
       }),
-    ).toEqual({ instanceId: "opencode_team", model: "claude-opus-4-8" });
+    ).toEqual({ instanceId: "pi_team", model: "claude-opus-4-8" });
   });
 
   // regression: #4117 users without Codex got a broken default provider
@@ -486,24 +486,24 @@ describe("resolveDefaultProviderModelSelection", () => {
     (requestedState) => {
       const providers = [
         provider({
-          provider: ProviderDriverKind.make("opencode"),
-          instanceId: "opencode",
+          provider: ProviderDriverKind.make("pi"),
+          instanceId: "pi",
           models: [model("gpt-5.6")],
           ...requestedState,
         }),
         provider({
-          provider: ProviderDriverKind.make("opencode"),
-          instanceId: "opencode_team",
+          provider: ProviderDriverKind.make("pi"),
+          instanceId: "pi_team",
           models: [model("claude-opus-4-8", false, true)],
         }),
       ];
 
       expect(
         resolveDefaultProviderModelSelection(providers, {
-          instanceId: ProviderInstanceId.make("opencode"),
+          instanceId: ProviderInstanceId.make("pi"),
           model: "gpt-5.6",
         }),
-      ).toEqual({ instanceId: "opencode_team", model: "claude-opus-4-8" });
+      ).toEqual({ instanceId: "pi_team", model: "claude-opus-4-8" });
     },
   );
 
@@ -513,8 +513,8 @@ describe("resolveDefaultProviderModelSelection", () => {
       resolveDefaultProviderModelSelection(
         [
           provider({
-            provider: ProviderDriverKind.make("opencode"),
-            instanceId: "opencode",
+            provider: ProviderDriverKind.make("pi"),
+            instanceId: "pi",
             enabled: false,
           }),
         ],
@@ -525,8 +525,8 @@ describe("resolveDefaultProviderModelSelection", () => {
       resolveDefaultProviderModelSelection(
         [
           provider({
-            provider: ProviderDriverKind.make("opencode"),
-            instanceId: "opencode",
+            provider: ProviderDriverKind.make("pi"),
+            instanceId: "pi",
             availability: "unavailable",
           }),
         ],
@@ -537,8 +537,8 @@ describe("resolveDefaultProviderModelSelection", () => {
       resolveDefaultProviderModelSelection(
         [
           provider({
-            provider: ProviderDriverKind.make("opencode"),
-            instanceId: "opencode",
+            provider: ProviderDriverKind.make("pi"),
+            instanceId: "pi",
             status: "error",
           }),
         ],

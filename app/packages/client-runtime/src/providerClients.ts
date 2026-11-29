@@ -1,7 +1,7 @@
 import { isProviderDriverKind, type ProviderDriverKind } from "@t3tools/contracts";
 import { modelShortName } from "@t3tools/provider-core/modelShortName";
 import { makeProviderClientRegistry, type ProviderIcon } from "@t3tools/provider-core/client";
-import { openCodeClient } from "@t3tools/provider-opencode/client";
+import { piClient } from "@t3tools/provider-pi/client";
 
 // OpenRouter's Ink and Cloud glyphs from https://openrouter.ai/brand.
 export const openRouterIcon: ProviderIcon = {
@@ -14,7 +14,7 @@ export const openRouterIcon: ProviderIcon = {
   ],
 };
 
-export const providerClients = makeProviderClientRegistry([openCodeClient]);
+export const providerClients = makeProviderClientRegistry([piClient]);
 
 export function getProviderClient(driver: string | null | undefined) {
   return isProviderDriverKind(driver) ? providerClients.get(driver) : undefined;

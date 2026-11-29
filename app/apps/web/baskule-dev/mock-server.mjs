@@ -1,6 +1,6 @@
 // baskule: mock front with in-memory Better Auth-shaped /auth and /api/baskule routes.
 // /s/:space proxies real T3 servers; other routes serve Vite or dist.
-// T3 uses one OpenCode CLI backed by the fake LLM. MOCK_PORT/WEB/VITE_PORT/T3_PORT_BASE/OPENCODE_URL
+// T3 runs Pi against the fake LLM. MOCK_PORT/WEB/VITE_PORT/T3_PORT_BASE
 // choose listeners; MOCK_STATE_DIR holds state; MOCK_BACKENDS disables T3; MOCK_INJECT_AUTHOR stamps messages.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
@@ -132,7 +132,7 @@ const PORT = Number(process.env.MOCK_PORT ?? 47700);
 const WEB_MODE = process.env.MOCK_WEB ?? "dist";
 const VITE_PORT = Number(process.env.MOCK_VITE_PORT ?? 47701);
 const T3_PORT_BASE = Number(process.env.MOCK_T3_PORT_BASE ?? 47710);
-const OPENCODE_URL = process.env.MOCK_OPENCODE_URL ?? "http://127.0.0.1:47703";
+const MOCK_PI_BINARY = NodePath.resolve(HERE, "../../../../platform/node_modules/.bin/pi");
 const STATE_DIR = NodePath.resolve(
   process.env.MOCK_STATE_DIR ?? NodePath.join(REPO_ROOT, "../.run/web-mock"),
 );
@@ -1039,18 +1039,30 @@ function ensureBackend(spaceId) {
   const base = NodePath.join(STATE_DIR, "spaces", spaceId);
   NodeFS.mkdirSync(NodePath.join(base, "userdata"), { recursive: true });
   NodeFS.mkdirSync(NodePath.join(base, "cwd"), { recursive: true });
+  const piDirectory = NodePath.join(base, "pi");
+  NodeFS.mkdirSync(piDirectory, { recursive: true });
+  NodeFS.writeFileSync(NodePath.join(piDirectory, "models.json"), JSON.stringify({
+    providers: {
+      llm: {
+        baseUrl: "http://127.0.0.1:47702/v1",
+        api: "openai-completions",
+        apiKey: "mock",
+        models: [{ id: "m", name: "Mock model", input: ["text"], contextWindow: 100_000, maxTokens: 4_000 }],
+      },
+    },
+  }));
   NodeFS.writeFileSync(
     NodePath.join(base, "userdata/settings.json"),
     JSON.stringify({
       providerInstances: {
-        opencode: {
-          driver: "opencode",
+        pi: {
+          driver: "pi",
           enabled: true,
-          config: { serverUrl: OPENCODE_URL, serverPassword: "baskule-mock" },
+          config: { binaryPath: MOCK_PI_BINARY, launchArgs: "--offline" },
         },
       },
-      defaultModelSelection: { instanceId: "opencode", model: "llm/m" },
-      textGenerationModelSelection: { instanceId: "opencode", model: "llm/m" },
+      defaultModelSelection: { instanceId: "pi", model: "llm/m" },
+      textGenerationModelSelection: { instanceId: "pi", model: "llm/m" },
     }),
   );
   const log = NodeFS.openSync(NodePath.join(base, "server.log"), "a");
@@ -1074,6 +1086,7 @@ function ensureBackend(spaceId) {
       cwd: NodePath.join(base, "cwd"),
       env: {
         ...process.env,
+        PI_CODING_AGENT_DIR: piDirectory,
         BASKULE: "1",
         BASKULE_AUTH_MODE: "none",
         T3CODE_TELEMETRY_ENABLED: "false",

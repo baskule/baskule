@@ -45,7 +45,7 @@ const raceTask = {
   schedule: { type: "webhook", signature: null },
   projectId: ProjectId.make("project:test"),
   workspaceStrategy: { type: "root" },
-  modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "test-model" },
+  modelSelection: { instanceId: ProviderInstanceId.make("pi"), model: "test-model" },
   runtimeMode: "full-access",
   interactionMode: "default",
 } as const;

@@ -1,6 +1,6 @@
 import * as NodeAsyncHooks from "node:async_hooks";
 
-// The T3 and OpenCode bundles share an isolate but have separate module graphs.
+// Effect uses this scheduler to run continuations in their owning event.
 const key = Symbol.for("baskule.bootScheduler");
 const owners = (globalThis[key] ??= new NodeAsyncHooks.AsyncLocalStorage());
 
@@ -19,7 +19,7 @@ export function withBootScheduler(run, signal) {
     });
   };
   const schedule = (task) => {
-    if (signal?.aborted) throw new Error("OpenCode boot scheduler is closed");
+    if (signal?.aborted) throw new Error("Space boot scheduler is closed");
     let cancelled = false;
     let cancel;
     pending.push(() => {
@@ -47,6 +47,6 @@ export function withBootScheduler(run, signal) {
 /** Bind once per fiber dispatcher; a foreign request must not take ownership of its next yield. */
 export const bindBootScheduler = () => {
   const owner = owners.getStore();
-  if (!owner) throw new Error("OpenCode boot scheduler context is missing");
+  if (!owner) throw new Error("Space boot scheduler context is missing");
   return owner;
 };

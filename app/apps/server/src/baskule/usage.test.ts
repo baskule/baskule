@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  baskuleLocationFailure,
-  baskuleSetupFailure,
-  baskuleUsageFailure,
-} from "../../../../packages/provider-opencode/src/server/baskuleFailures.ts";
+import { baskulePiRefusal } from "../../../../packages/provider-pi/src/server/baskuleFailures.ts";
 import { usageAuthor } from "./usageAuthor.ts";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 
@@ -17,10 +13,9 @@ describe("usage attribution and errors", () => {
       blocked: true,
     };
     expect(
-      baskuleUsageFailure({
-        _tag: "InvalidRequestError",
+      baskulePiRefusal({
         kind: "usage_limit_reached",
-        field: JSON.stringify(status),
+        status,
       }),
     ).toMatchObject({
       class: "usage_limit",
@@ -30,13 +25,12 @@ describe("usage attribution and errors", () => {
       usageWindowStatus: status,
       message: expect.stringContaining("resets at"),
     });
-    expect(baskuleUsageFailure({ kind: "usage_limit_reached", field: "broken" })).toBeUndefined();
-    expect(baskuleUsageFailure(new Error("other provider error"))).toBeUndefined();
+    expect(baskulePiRefusal({ kind: "usage_limit_reached", field: "broken" })).toBeUndefined();
+    expect(baskulePiRefusal(new Error("other provider error"))).toBeUndefined();
   });
   it("tells members who can choose an AI provider when the installation has none", () => {
     expect(
-      baskuleSetupFailure({
-        _tag: "InvalidRequestError",
+      baskulePiRefusal({
         kind: "ai_not_configured",
         message: "ignored provider text",
       }),
@@ -47,18 +41,14 @@ describe("usage attribution and errors", () => {
       message:
         "No AI model is set up yet. An administrator needs to choose an AI provider in Admin → AI → Models.",
     });
-    expect(baskuleSetupFailure({ kind: "usage_limit_reached" })).toBeUndefined();
-    expect(baskuleSetupFailure(new Error("other provider error"))).toBeUndefined();
+    expect(baskulePiRefusal({ kind: "usage_limit_reached" })).toBeUndefined();
+    expect(baskulePiRefusal(new Error("other provider error"))).toBeUndefined();
   });
-  it("makes location tool failures readable and retryable", () => {
-    expect(baskuleLocationFailure({ _tag: "InvalidRequestError", kind: "location_tools_unavailable" })).toEqual({
-      class: "provider_error", code: "location_tools_unavailable", retryable: true,
-      message: "Chat tools could not finish connecting. Please try again.",
+  it("allows the user to retry when the limit check is unavailable", () => {
+    expect(baskulePiRefusal({ kind: "usage_check_unavailable" })).toMatchObject({
+      code: "usage_check_unavailable",
+      retryable: true,
     });
-    expect(baskuleLocationFailure({ kind: "location_tools_failed" })).toMatchObject({
-      code: "location_tools_failed", retryable: false,
-    });
-    expect(baskuleLocationFailure(new Error("other provider error"))).toBeUndefined();
   });
   it("assigns agent-created schedules to the active turn author, even after someone else queues a message", () => {
     const author = { id: "alice", name: "Alice" };

@@ -28,7 +28,7 @@ Baskule has three parts:
 - **Clients.** Web, desktop and mobile apps built on [T3 Code](https://github.com/pingdotgg/t3code). One account,
   the same conversations on every device.
 - **Agent platform.** People, groups, personal and team spaces, plugins and usage. It runs an
-  [OpenCode](https://github.com/anomalyco/opencode) agent for every conversation. It scales with your usage, from a
+  [Pi](https://pi.dev) agent for every conversation. It scales with your usage, from a
   single computer to a cluster.
 - **Computers.** Each space gets an isolated Linux computer with a shell, Python, Node, a browser and office tools,
   managed by Docker on one machine or agent-sandbox on Kubernetes. It starts when an agent needs it and stops

@@ -10,8 +10,8 @@ import {
 } from "./ProviderStatusBanner";
 
 const provider: ServerProvider = {
-  instanceId: ProviderInstanceId.make("opencode-work"),
-  driver: ProviderDriverKind.make("opencode"),
+  instanceId: ProviderInstanceId.make("pi-work"),
+  driver: ProviderDriverKind.make("pi"),
   enabled: true,
   installed: true,
   version: "1.0.0",
@@ -59,15 +59,15 @@ describe("compatibility banners", () => {
     ).toBeNull();
   });
 
-  it("shows downgrade guidance instead of a broken OpenCode inventory timeout", () => {
+  it("shows downgrade guidance instead of a broken Pi inventory timeout", () => {
     const message = "This provider version is known to be incompatible. Use 1.14.19.";
     const broken: ServerProvider = {
       ...provider,
-      driver: ProviderDriverKind.make("opencode"),
+      driver: ProviderDriverKind.make("pi"),
       version: "2.0.3",
       status: "error",
       auth: { status: "unknown" },
-      message: "Failed to load OpenCode provider inventory: Timed out waiting for server start.",
+      message: "Failed to load Pi provider inventory: Timed out waiting for server start.",
       compatibilityAdvisory: {
         status: "broken",
         message,

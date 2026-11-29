@@ -68,7 +68,7 @@ describe("DoSqlClient", () => {
     withClient((shared) =>
       Effect.gen(function* () {
         const t3 = shared;
-        const openCode = shared;
+        const agent = shared;
         yield* shared`CREATE TABLE t (k TEXT)`;
         const entered = yield* Deferred.make<void>();
         const release = yield* Deferred.make<void>();
@@ -85,7 +85,7 @@ describe("DoSqlClient", () => {
             .pipe(Effect.ignore),
         );
         yield* Deferred.await(entered);
-        const other = yield* Effect.forkChild(openCode`INSERT INTO t VALUES ('preserved')`);
+        const other = yield* Effect.forkChild(agent`INSERT INTO t VALUES ('preserved')`);
         yield* Effect.yieldNow;
         yield* Deferred.succeed(release, undefined);
         yield* Fiber.join(transaction);

@@ -56,8 +56,8 @@ import { RpcSchema } from "effect/rpc";
 
 export const ENVIRONMENT_ID = EnvironmentId.make("environment-render");
 export const PROJECT_ID = ProjectId.make("project-render");
-const OPENCODE = ProviderInstanceId.make("opencode");
-const MODEL = { instanceId: OPENCODE, model: "gpt-5.4" };
+const PI = ProviderInstanceId.make("pi");
+const MODEL = { instanceId: PI, model: "gpt-5.4" };
 const AT = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
 
 const descriptor = {
@@ -97,7 +97,7 @@ const readyProvider = (
   checkedAt: "2026-03-17T19:12:28.000Z",
   models: models.map((model) => ({ ...model, isCustom: false, capabilities: null })),
 });
-export const OPENCODE_PROVIDER = readyProvider(OPENCODE, "opencode", [
+export const PI_PROVIDER = readyProvider(PI, "pi", [
   { slug: "gpt-5.4", name: "GPT-5.4" },
   { slug: "gpt-5.5", name: "GPT-5.5" },
 ]);
@@ -131,14 +131,14 @@ const makeServerConfig = (
       otlpTracesEnabled: false,
       otlpMetricsEnabled: false,
     },
-    settings: { providerInstances: { opencode: { driver: "opencode", enabled: true } } },
+    settings: { providerInstances: { pi: { driver: "pi", enabled: true } } },
     threadSnapshotPagination: true,
     threadResumeCompletionMarker: true,
     shellResumeCompletionMarker: true,
   }),
   keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
 });
-let baseServerConfig = makeServerConfig([OPENCODE_PROVIDER]);
+let baseServerConfig = makeServerConfig([PI_PROVIDER]);
 // A server only leaves threads out of the shell when it serves their families.
 const serverConfig = (): ServerConfig =>
   threads.some((thread) => thread.olderSettled)
@@ -615,7 +615,7 @@ export function installFakeEnvironment(
 ): Disposable {
   threads = fixtures;
   baseServerConfig = {
-    ...makeServerConfig(options?.providers ?? [OPENCODE_PROVIDER]),
+    ...makeServerConfig(options?.providers ?? [PI_PROVIDER]),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
   };
   dispatched = [];
@@ -650,7 +650,7 @@ export function installFakeEnvironment(
     [Symbol.dispose]: () => {
       globalThis.fetch = realFetch;
       threads = [];
-      baseServerConfig = makeServerConfig([OPENCODE_PROVIDER]);
+      baseServerConfig = makeServerConfig([PI_PROVIDER]);
       dispatched = [];
       acceptCommands = false;
       projects = [project];

@@ -1,8 +1,6 @@
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as Deferred from "effect/Deferred";
-import * as OpenCodeRuntime from "@t3tools/provider-opencode/server/OpenCodeRuntime";
-import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCodeServerLedger";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { describe, expect, it } from "@effect/vitest";
@@ -22,7 +20,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { OpenCodeDriver, type OpenCodeDriverEnv } from "@t3tools/provider-opencode/server";
+import { PiDriver, type PiDriverEnv } from "@t3tools/provider-pi/server";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ResetCreditCoordinator from "./resetCreditCoordinator.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -68,9 +66,8 @@ const layerBackgroundPolicyAlwaysRun = Layer.mock(BackgroundPolicy.BackgroundPol
   shouldRunOpportunisticWork: Effect.succeed(true),
 });
 
-describe("ProviderInstanceRegistry — OpenCode instances", () => {
-  const layerInfra = OpenCodeRuntime.layer.pipe(
-    Layer.provide(OpenCodeServerLedger.layerTest),
+describe("ProviderInstanceRegistry — Pi instances", () => {
+  const layerInfra = Layer.empty.pipe(
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     Layer.provideMerge(Layer.empty),
     Layer.provideMerge(
@@ -119,10 +116,10 @@ describe("ProviderInstanceRegistry — OpenCode instances", () => {
         const homePath = yield* fileSystem.makeTempDirectoryScoped();
         let creates = 0;
         let closes = 0;
-        const driver: typeof OpenCodeDriver = {
-          ...OpenCodeDriver,
+        const driver: typeof PiDriver = {
+          ...PiDriver,
           create: Effect.fn("ProviderInstanceRegistry.test.create")(function* (
-            input: Parameters<typeof OpenCodeDriver.create>[0],
+            input: Parameters<typeof PiDriver.create>[0],
           ) {
             creates++;
             yield* Effect.addFinalizer(() =>
@@ -132,18 +129,18 @@ describe("ProviderInstanceRegistry — OpenCode instances", () => {
             );
             if (input.config.binaryPath === "creation-failure") {
               return yield* new ProviderDriverError({
-                driver: OpenCodeDriver.driverKind,
+                driver: PiDriver.driverKind,
                 instanceId: input.instanceId,
                 detail: "fixture creation failed",
               });
             }
-            return yield* OpenCodeDriver.create(input);
+            return yield* PiDriver.create(input);
           }),
         };
         const siblingId = ProviderInstanceId.make("sibling");
         const retiredId = ProviderInstanceId.make("retired");
         const entry = {
-          driver: OpenCodeDriver.driverKind,
+          driver: PiDriver.driverKind,
           enabled: false,
           config: Object.assign({}, { homePath }),
         };
@@ -168,7 +165,7 @@ describe("ProviderInstanceRegistry — OpenCode instances", () => {
                   {
                     homePath,
                     binaryPath:
-                      scenario === "creation failure" ? "creation-failure" : "unused-opencode",
+                      scenario === "creation failure" ? "creation-failure" : "unused-pi",
                     customModels: [`revision-${index}`],
                   },
                 ),
@@ -196,15 +193,15 @@ describe("ProviderInstanceRegistry — OpenCode instances", () => {
         let closed = 0;
         const replacementStarted = yield* Deferred.make<void>();
         const releaseReplacement = yield* Deferred.make<void>();
-        const driver: typeof OpenCodeDriver = {
-          ...OpenCodeDriver,
+        const driver: typeof PiDriver = {
+          ...PiDriver,
           create: (input) =>
             Effect.gen(function* () {
               if (input.displayName === "Second") {
                 yield* Deferred.succeed(replacementStarted, undefined);
                 yield* Deferred.await(releaseReplacement);
               }
-              const instance = yield* OpenCodeDriver.create(input);
+              const instance = yield* PiDriver.create(input);
               yield* Effect.addFinalizer(() => Effect.sync(() => closed++));
               return instance;
             }),
@@ -213,7 +210,7 @@ describe("ProviderInstanceRegistry — OpenCode instances", () => {
         const siblingId = ProviderInstanceId.make("sibling");
         const nextId = scenario === "replacement" ? retiredId : ProviderInstanceId.make("new");
         const entry = {
-          driver: OpenCodeDriver.driverKind,
+          driver: PiDriver.driverKind,
           enabled: false,
           config: Object.assign({}, {}),
         };
@@ -244,13 +241,13 @@ describe("ProviderInstanceRegistry — OpenCode instances", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
-  it.live("keeps two OpenCode instances independent with no provider probes while disabled", () =>
+  it.live("keeps two Pi instances independent with no provider probes while disabled", () =>
     Effect.gen(function* () {
-      const first = ProviderInstanceId.make("opencode_first");
-      const second = ProviderInstanceId.make("opencode_second");
-      const driver = ProviderDriverKind.make("opencode");
-      const { registry } = yield* makeProviderInstanceRegistry<OpenCodeDriverEnv>({
-        drivers: [OpenCodeDriver],
+      const first = ProviderInstanceId.make("pi_first");
+      const second = ProviderInstanceId.make("pi_second");
+      const driver = ProviderDriverKind.make("pi");
+      const { registry } = yield* makeProviderInstanceRegistry<PiDriverEnv>({
+        drivers: [PiDriver],
         configMap: {
           [first]: { driver, enabled: false, config: {} },
           [second]: { driver, enabled: false, config: {} },

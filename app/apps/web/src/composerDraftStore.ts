@@ -1069,7 +1069,7 @@ function coerceProviderOptionSelections(
 function normalizeProviderModelOptions(value: unknown): ProviderOptionSelectionsByProvider | null {
   const candidate = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
   const result: ProviderOptionSelectionsByProvider = {};
-  for (const providerKey of ["opencode"] as const) {
+  for (const providerKey of ["pi"] as const) {
     const selections = coerceProviderOptionSelections(candidate?.[providerKey]);
     if (selections) {
       result[providerKey] = selections;
@@ -1100,7 +1100,7 @@ function normalizeModelSelection(
   }
   const driverKindHint =
     normalizeProviderDriverKind(candidate?.provider ?? legacy?.provider) ??
-    ProviderDriverKind.make("opencode");
+    ProviderDriverKind.make("pi");
   // Instance-scoped picks are already resolved slugs; a custom slug can match a static alias.
   const model =
     candidate?.instanceId === undefined
@@ -1181,7 +1181,7 @@ function legacyToModelSelectionByProvider(
 ): Partial<Record<ProviderInstanceId, ModelSelection>> {
   const result: Partial<Record<ProviderInstanceId, ModelSelection>> = {};
   if (modelOptions) {
-    for (const provider of ["opencode"] as const) {
+    for (const provider of ["pi"] as const) {
       const options = modelOptions[provider];
       if (options && options.length > 0) {
         const driverKind = ProviderDriverKind.make(provider);

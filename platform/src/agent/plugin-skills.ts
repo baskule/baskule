@@ -1,7 +1,7 @@
 import type { PluginFile } from "../../../app/packages/contracts/src/baskule-plugins";
 import type { Computerd } from "./computerd";
 
-export const PLUGIN_SKILLS_PATH = "/sandbox/space/plugins";
+const PLUGIN_SKILLS_PATH = "/sandbox/space/plugins";
 
 /** Paths are `<plugin>/<skill>/<file>`; whole-set replacement also removes retired skills and the old system's files. */
 export function planSkills(files: PluginFile[]) {
@@ -56,23 +56,34 @@ function front(markdown: string) {
     const line = match?.[1]!.split("\n").find(l => l.startsWith(`${key}: `));
     try { return line ? JSON.parse(line.slice(key.length + 2)) as unknown : undefined; } catch { return undefined; }
   };
-  return { name: field("name"), description: field("description"), body: match ? markdown.slice(match[0].length) : markdown };
+  return { name: field("name"), description: field("description") };
 }
 
-/** Workerd disables disk config plugins; supply the same skill catalog directly to its location service. */
-export function skillCatalog(files: PluginFile[]) {
+export function piSkills(files: PluginFile[]): (import("@earendil-works/pi-coding-agent").Skill & { managedContent: string })[] {
   planSkills(files);
   const folders = new Map<string, PluginFile[]>();
   for (const file of files) {
     const folder = file.path.split("/").slice(0, 2).join("/");
     folders.set(folder, [...(folders.get(folder) ?? []), file]);
   }
+  const names = new Set<string>();
   return [...folders].flatMap(([folder, entries]) => {
     const skill = entries.find(f => f.path === `${folder}/SKILL.md`);
     if (!skill) return [];
-    const { name, description, body } = front(Buffer.from(skill.base64, "base64").toString("utf8"));
-    if (typeof name !== "string" || typeof description !== "string") return [];
-    const directory = `${PLUGIN_SKILLS_PATH}/${folder}`;
-    return [{ files: entries.map(f => `${PLUGIN_SKILLS_PATH}/${f.path}`), id: folder, name, description, path: `${directory}/SKILL.md`, content: body }];
+    const managedContent = Buffer.from(skill.base64, "base64").toString("utf8");
+    const { name, description } = front(managedContent);
+    if (typeof name !== "string" || typeof description !== "string" || names.has(name)) return [];
+    names.add(name);
+    const baseDir = `${PLUGIN_SKILLS_PATH}/${folder}`;
+    const filePath = `${baseDir}/SKILL.md`;
+    return [{
+      name,
+      description,
+      filePath,
+      baseDir,
+      sourceInfo: { path: filePath, source: folder, scope: "project", origin: "package", baseDir },
+      disableModelInvocation: false,
+      managedContent,
+    }];
   });
 }

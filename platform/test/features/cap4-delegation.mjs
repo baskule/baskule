@@ -1,6 +1,3 @@
-// Capability 4: delegated work and its lifecycle. T3's agent tools reach OpenCode (embedded in the SpaceCell) through the
-// platform's space bridge (src/agent/space-bridge.ts) and the fork's BASKULE_MCP_ENDPOINT; T3 registers only the tools
-// its policy allows (fork: BASKULE_ALLOWED_MCP_TOOLS, whose content policy.test.ts checks).
 import {
   adminSession, assert, restartCelld, warm, disconnect, fakeRequests, launch, log, projection, reconnect, send, sleep, spaceStatus, waitFor,
   watchShell, watchThread, world,
@@ -8,6 +5,7 @@ import {
 import { BASKULE_ALLOWED_MCP_TOOLS } from "../../../app/apps/server/src/baskule/rpcPolicy.ts";
 
 const ALLOWED = [...BASKULE_ALLOWED_MCP_TOOLS].sort();
+const T3_TOOL_PREFIX = /^(?:mcp__t3[-_]code__|t3-code-[^_]+_)/;
 
 const delegate = (task, title) =>
   `Please delegate [[fake:tool *_delegate_task ${JSON.stringify({ task, title, mode: "async" })}]]`;
@@ -57,15 +55,13 @@ export const delegationChecks = [
       const t = watchThread(s.ca, threadId);
       await waitFor("turn settled", () => t.settled(), 90_000);
       t.stop();
-      const req = (await fakeRequests()).reverse().find((r) => JSON.stringify(r.messages).includes(marker));
+      const req = (await fakeRequests()).find((r) => r.tools?.length && JSON.stringify(r.messages).includes(marker));
       assert(req, "the turn's model request was not captured");
       const names = (req.tools ?? []).map((x) => x.function?.name ?? "");
-      const t3 = names.filter((n) => n.startsWith("t3-code-"));
-      const server = t3[0]?.replace(/_[a-z0-9_]+$/, "").replace(/_(orchestrator|delegate|task|t3|schedule|list|update|delete|request).*$/, "");
-      const suffixes = t3.map((n) => n.slice(n.indexOf("_") + 1)).sort();
+      const suffixes = names.filter((name) => T3_TOOL_PREFIX.test(name)).map((name) => name.replace(T3_TOOL_PREFIX, "")).sort();
       assert(JSON.stringify(suffixes) === JSON.stringify(ALLOWED), `T3 tools offered to the model: ${JSON.stringify(suffixes)} (expected exactly ${JSON.stringify(ALLOWED)})`);
       assert(!names.some((n) => /device_/.test(n)), `unexpected tools: ${names.join(",")}`);
-      return `model offered exactly the ${t3.length} allowed T3 tools from server ${server} (no device tools), ${names.length} tools in all`;
+      return `model offered exactly the ${suffixes.length} allowed T3 tools (no device tools), ${names.length} tools in all`;
     },
   },
   {
@@ -113,7 +109,6 @@ export const delegationChecks = [
       disconnect(ctx);
       log("  restarting celld while the child runs");
       restartCelld();
-      // No client: the cells come back by their alarms (T3: active runs; OpenCode: active sessions).
       await idle(s.team, 240_000);
       await reconnect(ctx);
       await waitFor("delivery after restart", async () => {

@@ -259,7 +259,7 @@ beforeEach(() => {
   state.thread.latestRun = null;
   state.projection = null;
   state.serverConfig = {
-    providers: [{ instanceId: "codex", driver: "opencode", enabled: true }],
+    providers: [{ instanceId: "codex", driver: "pi", enabled: true }],
     environment: { capabilities: {} },
   } as unknown as ServerConfig;
   state.pendingRequests = {
@@ -612,7 +612,7 @@ describe("mobile handoff preview and submission", () => {
     const selection = { instanceId, model: "gemini" };
     const provider = {
       instanceId,
-      driver: ProviderDriverKind.make("opencode"),
+      driver: ProviderDriverKind.make("pi"),
       enabled: false,
       installed: true,
       auth: { status: "authenticated" as const },

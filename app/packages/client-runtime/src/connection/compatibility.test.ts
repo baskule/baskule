@@ -61,7 +61,7 @@ describe("orchestration protocol compatibility", () => {
     expect(
       orchestrationProtocolCompatibilityError({
         ...descriptor(ORCHESTRATION_PROTOCOL_VERSION),
-        minClient: "0.6.0",
+        minClient: "9.0.0",
       })?.message,
     ).toContain("must update Baskule");
     const error = orchestrationProtocolCompatibilityError({

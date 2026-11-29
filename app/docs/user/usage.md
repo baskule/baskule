@@ -7,18 +7,13 @@ Track token usage, cache hit rates, estimated API-equivalent costs, and pooled s
 
 ## Understand your usage
 
-**Usage** combines OpenCode 2 history from your connected environments. It shows token use,
+**Usage** combines Pi history from your connected environments. It shows token use,
 cache savings, model breakdowns, and estimated API-equivalent cost. These estimates are not
 your subscription bill. Select a model under **Breakdown** to inspect its trend and pricing.
 
 The server persists its first hostname in `<T3 home>/usage-host-id`. Set `T3CODE_HOST_ID` to choose an explicit identity.
 
-OpenCode reads its SQLite session-message database. Set `OPENCODE_DATA_DIR` on the server to
-read another data directory; comma-separated paths read multiple directories. Configured
-instances sharing a history directory count once, including disabled instances.
-
-On web and desktop, use the environment dropdown to filter costs, tokens, and limits. All
-environments are selected by default. Refresh to rescan history and update model pricing.
+Pi reads its native session files. Hosted Pi stores those files in the space database.
 
 ## Set custom model prices
 
@@ -62,26 +57,13 @@ To count only some models, or to leave some out, add `usageModelFilter` to the s
 ```
 
 `include` keeps only the listed models and `exclude` leaves the listed models out. `provider` is
-one of `claude`, `codex`, `cursor`, `grok`, `opencode`, `antigravity`, `pi`, or `muse`; omit it
-to match a model ID from any provider. Use the model ID that Usage shows without **Map to**, such
-as a provider-prefixed ID for Pi. Filters apply before **Map to**, so a model you leave out is not
+`pi`. Omit it to match a model ID across providers. Use the model ID that appears in Usage
+without **Map to**. Filters apply before **Map to**, so a model you leave out is not
 counted under its mapped name. Usage applies each environment's own filter. Remove the setting to
 show every model again.
 
 If the setting is invalid, Usage ignores it and shows every model, and the next save of any other
 setting removes it from `settings.json`.
-
-## Track subscription limits
-
-**Usage → Limits** shows the allowance reported by OpenCode Go. It requires OpenCode running
-locally with a Go API key or an OpenCode Console API-key connection. External OpenCode servers
-and Console browser sign-in alone do not expose these limits. You can configure
-`OPENCODE_API_KEY` in the instance's **Environment variables**, then refresh provider status.
-
-Opening Limits checks connected environments automatically. Refresh for a new reading. The
-`/usage-limits` composer command opens the same saved snapshot without running the agent.
-
-Turn on **Usage limits** and **Context window** in **Settings → Appearance → Thread details** to see allowance and context use.
 
 ## Keyboard shortcuts
 

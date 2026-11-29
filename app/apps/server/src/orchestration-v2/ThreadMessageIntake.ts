@@ -10,6 +10,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import { rpcAuthorizationError } from "../auth/RpcAuthorization.ts";
+import { BaskuleRpcPolicy } from "../baskule/rpcPolicy.ts";
 import * as ServerConfig from "../config.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 
@@ -131,13 +132,26 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
   incoming: OrchestrationV2Command,
   sender: { readonly managesProviders: boolean },
 ) {
-  const command =
-    incoming.type === "message.dispatch"
-      ? yield* withGuestAttachments(incoming)
-      : incoming.type === "queued-run.edit" && !sender.managesProviders
-        ? yield* withQueuedAttachmentsOnSignOutText(incoming)
-        : incoming;
   const threads = yield* ThreadManagement.ThreadManagementService;
+  const managedSelection = (yield* BaskuleRpcPolicy)?.modelSelection;
+  let command = incoming;
+  if (incoming.type === "message.dispatch") {
+    const message = yield* withGuestAttachments(incoming);
+    command = message;
+    if (managedSelection) {
+      const current =
+        message.modelSelection ??
+        (yield* threads.getThreadRecords(message.threadId, [])).thread.modelSelection;
+      if (
+        current.instanceId !== managedSelection.instanceId ||
+        current.model !== managedSelection.model
+      ) {
+        command = { ...message, modelSelection: managedSelection };
+      }
+    }
+  } else if (incoming.type === "queued-run.edit" && !sender.managesProviders) {
+    command = yield* withQueuedAttachmentsOnSignOutText(incoming);
+  }
   if (command.type === "runtime-request.respond" && command.attachmentsByQuestionId) {
     const config = yield* ServerConfig.ServerConfig;
     const incomingByQuestionId = command.attachmentsByQuestionId;

@@ -20,7 +20,6 @@ import { CustomModelEditor } from "./CustomModelEditor";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const CUSTOM_MODEL_PLACEHOLDER_BY_KIND: Partial<Record<ProviderDriverKind, string>> = {
-  [ProviderDriverKind.make("opencode")]: "openai/gpt-5",
 };
 
 const FILTER_THRESHOLD = 8;

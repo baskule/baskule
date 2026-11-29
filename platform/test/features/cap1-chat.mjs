@@ -171,13 +171,17 @@ export const chatChecks = [
     capability: "1-chat",
     fn: async (ctx) => {
       const s = await world(ctx);
-      const q = (text) => JSON.stringify({ questions: [{ question: text, header: "Pick", options: [{ label: "Red", description: "warm" }, { label: "Blue", description: "cold" }] }] });
+      const q = (question) => JSON.stringify({ question, options: [{ label: "Red" }, { label: "Blue" }] });
       const id = await launch(s.ca, s.projectId, `Ask [[fake:tool question ${q("Pick a color")}]]`, "Questions");
       const a = watchThread(s.ca, id);
       const b = watchThread(s.cb, id);
       const req = await requestOf(s.cb, id, "user_input");
       // Alice answers on her device; Bob's device shows it resolved, and the model gets the answer.
-      await dispatch(s.ca, { type: "runtime-request.respond", threadId: id, requestId: req.id, answers: { q0: "Blue" } });
+      const questionId = await waitFor("Pi question form published", async () => {
+        const p = await projection(s.ca, id);
+        return p.turnItems.find((item) => item.type === "user_input_request" && item.requestId === req.id)?.questions[0]?.id;
+      }, 30_000);
+      await dispatch(s.ca, { type: "runtime-request.respond", threadId: id, requestId: req.id, answers: { [questionId]: "Blue" } });
       await waitFor("Bob sees it answered", () => b.requests.get(req.id)?.status && b.requests.get(req.id).status !== "pending", 30_000);
       await waitFor("model got the answer", () => a.assistantText().includes("Blue"), 60_000);
       const answered = await resolved(s.cb, id, req.id);
@@ -202,14 +206,14 @@ export const chatChecks = [
     fn: async (ctx) => {
       const s = await world(ctx);
       const args = (word) => JSON.stringify({ command: `echo ${word}`, description: "print a word" });
-      const id = await launch(s.ca, s.projectId, `Run [[fake:tool shell ${args(`approved-${ctx.run}`)}]]`, "Approvals", { runtimeMode: "approval-required" });
+      const id = await launch(s.ca, s.projectId, `Run [[fake:tool bash ${args(`approved-${ctx.run}`)}]]`, "Approvals", { runtimeMode: "approval-required" });
       const a = watchThread(s.ca, id);
       const b = watchThread(s.cb, id);
       const req = await requestOf(s.ca, id, "approval");
       await dispatch(s.cb, { type: "runtime-request.respond", threadId: id, requestId: req.id, decision: "accept" });
       await waitFor("Alice sees it approved", () => a.requests.get(req.id)?.status && a.requests.get(req.id).status !== "pending", 30_000);
       await waitFor("command ran", () => a.assistantText().includes(`approved-${ctx.run}`), 90_000);
-      await send(s.ca, id, `Run again [[fake:tool shell ${args(`declined-${ctx.run}`)}]]`);
+      await send(s.ca, id, `Run again [[fake:tool bash ${args(`declined-${ctx.run}`)}]]`);
       const req2 = await waitFor("second approval", async () => {
         const p = await projection(s.ca, id);
         return pending(p).find((r) => r.kind !== "user_input" && r.id !== req.id) ?? null;

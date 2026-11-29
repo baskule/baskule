@@ -1,6 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off -- integration fixtures use native Node I/O.
 import * as NodeFSP from "node:fs/promises";
-import * as NodeSqlite from "node:sqlite";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { assert, describe, it } from "@effect/vitest";
@@ -129,8 +128,6 @@ const layerService = (input: {
       Layer.succeed(HostProcess.Environment, {
         HOME: input.home,
 
-        OPENCODE_DATA_DIR: NodePath.join(input.home, "opencode"),
-
         XDG_CONFIG_HOME: NodePath.join(input.home, "config"),
         APPDATA: NodePath.join(input.home, "config"),
         ...input.environment,
@@ -143,67 +140,65 @@ const layerService = (input: {
  */
 
 describe("UsageService", () => {
-  it.live("includes host and merged OpenCode instance histories once across list aliases", () =>
+  it.live("includes host and configured Pi session histories once across directory aliases", () =>
     Effect.gen(function* () {
       const { settings, home } = yield* setup;
-      const hostRoot = NodePath.join(home, "opencode");
-      const instanceRoot = NodePath.join(home, "opencode-work");
-      const alias = NodePath.join(home, "opencode-alias");
-      const dataHome = NodePath.join(home, "data");
-      const xdgRoot = NodePath.join(dataHome, "opencode");
+      const hostRoot = NodePath.join(home, ".pi", "agent", "sessions");
+      const instanceRoot = NodePath.join(home, "pi-work");
+      const alias = NodePath.join(home, "pi-alias");
+      const agentDir = NodePath.join(home, "pi-other");
       const histories = [
         { root: hostRoot, id: "host", output: 5 },
         { root: instanceRoot, id: "work", output: 7 },
-        { root: xdgRoot, id: "xdg", output: 11 },
+        { root: NodePath.join(agentDir, "sessions"), id: "other", output: 11 },
       ];
       yield* Effect.promise(async () => {
         for (const { root, id, output } of histories) {
           await NodeFSP.mkdir(root, { recursive: true });
-          const db = new NodeSqlite.DatabaseSync(NodePath.join(root, "opencode.db"));
-          try {
-            db.exec(
-              "CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT, data TEXT, time_created INTEGER)",
-            );
-            const created = Date.parse("2026-08-01T10:00:00Z");
-            db.prepare("INSERT INTO session_message VALUES (?, ?, ?, ?, ?)").run(
+          const entries = [
+            { type: "session", id: `session-${id}` },
+            {
+              type: "message",
               id,
-              "session-1",
-              "assistant",
-              encodeUnknownJsonString({
-                model: { modelID: "example-model" },
-                tokens: { input: 10, output },
-              }),
-              created,
-            );
-          } finally {
-            db.close();
-          }
+              timestamp: "2026-08-01T10:00:00Z",
+              message: {
+                role: "assistant",
+                provider: "example",
+                model: "example-model",
+                usage: { input: 10, output },
+              },
+            },
+          ];
+          await NodeFSP.writeFile(
+            NodePath.join(root, "session.jsonl"),
+            `${entries.map((entry) => encodeUnknownJsonString(entry)).join("\n")}\n`,
+          );
         }
         await NodeFSP.symlink(instanceRoot, alias, "junction");
       });
       const service = yield* UsageService.make.pipe(
         Effect.provide(
           layerService({
-            prefix: "usage-service-opencode-instances",
+            prefix: "usage-service-pi-instances",
             home,
-            environment: { XDG_DATA_HOME: dataHome },
             settings: {
               ...settings,
               providerInstances: {
                 ...settings.providerInstances,
-                [ProviderInstanceId.make("opencode-work")]: {
-                  driver: ProviderDriverKind.make("opencode"),
+                [ProviderInstanceId.make("pi-work")]: {
+                  driver: ProviderDriverKind.make("pi"),
+                  config: { launchArgs: `--session-dir "${instanceRoot}"` },
                   environment: [
                     {
-                      name: "OPENCODE_DATA_DIR",
-                      value: ` ${instanceRoot}, ${alias} `,
+                      name: "PI_CODING_AGENT_SESSION_DIR",
+                      value: alias,
                       sensitive: false,
                     },
                   ],
                 },
-                [ProviderInstanceId.make("opencode-xdg")]: {
-                  driver: ProviderDriverKind.make("opencode"),
-                  environment: [{ name: "OPENCODE_DATA_DIR", value: "", sensitive: false }],
+                [ProviderInstanceId.make("pi-other")]: {
+                  driver: ProviderDriverKind.make("pi"),
+                  environment: [{ name: "PI_CODING_AGENT_DIR", value: agentDir, sensitive: false }],
                 },
               },
             },
@@ -211,9 +206,7 @@ describe("UsageService", () => {
         ),
       );
       const summary = yield* service.readSummary(WINDOW);
-      const sources = summary.sources.filter(
-        (source) => source.fingerprint.provider === "opencode",
-      );
+      const sources = summary.sources.filter((source) => source.fingerprint.provider === "pi");
       const expectedRoots = yield* Effect.promise(() =>
         Promise.all(histories.map(({ root }) => NodeFSP.realpath(root))),
       );
@@ -223,7 +216,7 @@ describe("UsageService", () => {
       );
       assert.deepStrictEqual(
         summary.buckets
-          .filter((bucket) => bucket.provider === "opencode")
+          .filter((bucket) => bucket.provider === "pi")
           .map((bucket) => bucket.totals.outputTokens)
           .sort((a, b) => a - b),
         [5, 7, 11],

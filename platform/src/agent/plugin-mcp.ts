@@ -6,6 +6,7 @@ import type { TurnAuthor } from "./turn-author";
 type Server = SpacePlugins["servers"][number];
 type Connection = { key: string; client: Promise<Client>; uses: number; retired: boolean };
 const MAX_IDLE_CLIENTS = 8;
+export const PI_MCP_SESSION_META = "baskule/session-file";
 const json = (id: unknown, result: unknown) => Response.json({ jsonrpc: "2.0", id, result });
 
 /** One remote MCP server for the agent. ControlCell decides every call and returns the author's own URL and headers. */
@@ -60,7 +61,7 @@ export class PluginMcpProxy {
 
   readonly handler = async (req: Request): Promise<Response> => {
     if (req.method !== "POST") return new Response(null, { status: req.method === "DELETE" ? 200 : 405 });
-    const body = await req.json().catch(() => null) as { id?: string | number; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; _meta?: Record<string, unknown> } } | null;
+    const body = await req.json().catch(() => null) as { id?: string | number; method?: string; params?: { cursor?: string; name?: string; arguments?: Record<string, unknown>; _meta?: Record<string, unknown> } } | null;
     if (!body?.method) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } });
     const { id, method, params } = body;
     if (id === undefined) return new Response(null, { status: 202 });
@@ -72,14 +73,14 @@ export class PluginMcpProxy {
     let connection: Connection | undefined;
     try {
       // Discovery runs as a member whose connection works; calls always run as the turn's author.
-      const nativeId = params?._meta?.["ai.opencode/sessionID"];
+      const nativeId = params?._meta?.[PI_MCP_SESSION_META];
       const userId = method === "tools/call" ? typeof nativeId === "string" ? (await this.author(nativeId))?.id : undefined : this.server.listAs ?? undefined;
       if (!userId) return fail("This plugin is not available to you here.");
       const credential = await this.credential(userId);
       if (!credential.ok) return fail(credential.message);
       connection = this.connection(userId, credential);
       const client = await connection.client;
-      if (method === "tools/list") return json(id, await client.listTools(undefined, { timeout: 15_000 }));
+      if (method === "tools/list") return json(id, await client.listTools(params?.cursor ? { cursor: params.cursor } : undefined, { timeout: 15_000, signal: req.signal }));
       if (!params?.name) return fail("Plugin error: missing tool name.");
       return json(id, await client.callTool({ name: params.name, arguments: params.arguments ?? {} }, { timeout: 120_000, signal: req.signal }));
     } catch {

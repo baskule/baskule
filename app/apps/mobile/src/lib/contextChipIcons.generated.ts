@@ -57,10 +57,6 @@ export const PROVIDER_CHIP_ICONS: Readonly<
     tintsIcon: false,
     accent: "#0081fb",
   },
-  opencode: {
-    source: require("../../assets/context-chip-icons/provider-opencode.png"),
-    tintsIcon: true,
-  },
   pi: {
     source: require("../../assets/context-chip-icons/provider-pi.png"),
     tintsIcon: true,

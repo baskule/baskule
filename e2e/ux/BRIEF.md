@@ -20,7 +20,7 @@ snapshots to record findings that a person or automated reviewer can reproduce.
   6. `phone-layout` — the same key screens at 390×844.
 - Product scope: `README.md` (current product scope), `docs/development-workflow.md` (verification).
 - Users are non-technical knowledge workers. The product must not leak developer concepts (git, worktree, branch,
-  ref, thread, provider, OpenCode, T3 Code, environment, checkout).
+  ref, thread, provider, Pi, T3 Code, environment, checkout).
 
 ## What to look at
 

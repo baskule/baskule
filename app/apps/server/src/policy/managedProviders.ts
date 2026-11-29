@@ -12,7 +12,7 @@ import {
   type RuntimeMode,
   type ServerSettings,
 } from "@t3tools/contracts";
-import { openCodeClient } from "@t3tools/provider-opencode/client";
+import { piClient } from "@t3tools/provider-pi/client";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 
 interface KnownDriver {
@@ -32,20 +32,7 @@ const known = (
     { label, configFields: new Set(Object.keys(settingsSchema.fields)), hasDefaultInstance },
   ] as const;
 
-const PACKAGED_CLIENTS: ReadonlyArray<ProviderClientDefinition> = [openCodeClient];
-
-/**
- * Fields that make an instance launch without the settings a pin sets: managed Codex runs T3's own
- * runtime against OpenAI, and a server URL points OpenCode at a server it does not start. A policy
- * that owns a pin owns these too, holding each at the value given here, which clients still send
- * when they add an instance.
- */
-const PIN_BYPASS_FIELDS: ReadonlyMap<
-  ProviderDriverKind,
-  Readonly<Record<string, unknown>>
-> = new Map<ProviderDriverKind, Readonly<Record<string, unknown>>>([
-  [ProviderDriverKind.make("opencode"), { serverUrl: "" }],
-]);
+const PACKAGED_CLIENTS: ReadonlyArray<ProviderClientDefinition> = [piClient];
 
 /** Drivers this build knows, by the names users see; a policy naming any other is refused. */
 const KNOWN_DRIVERS: ReadonlyMap<ProviderDriverKind, KnownDriver> = new Map(
@@ -73,7 +60,6 @@ const LAUNCH_CONFIG_FIELDS = [
   "shadowHomePath",
   "commandPath",
   "commandArgs",
-  "serverUrl",
 ] as const;
 
 export type ProviderWriteVerdict =
@@ -316,14 +302,10 @@ export function makeManagedProviders(
   const rules = new Map<ProviderDriverKind, DriverRule>();
   for (const [driver, known] of KNOWN_DRIVERS) {
     const pin = pins.get(driver);
-    const bypasses = pin === undefined ? [] : Object.keys(PIN_BYPASS_FIELDS.get(driver) ?? {});
     if (maxRuntimeMode !== undefined) {
       rules.set(driver, {
         pin,
-        config: [
-          ...LAUNCH_CONFIG_FIELDS.filter((field) => known.configFields.has(field)),
-          ...bypasses,
-        ],
+        config: LAUNCH_CONFIG_FIELDS.filter((field) => known.configFields.has(field)),
         fill: [],
         environment: "all",
       });
@@ -339,7 +321,7 @@ export function makeManagedProviders(
       rules.set(driver, {
         pin,
         config: pin.locked
-          ? [...pinnedFields(pin), ...bypasses, ...(homeLocked ? home.fields : [])]
+          ? [...pinnedFields(pin), ...(homeLocked ? home.fields : [])]
           : [],
         fill: pin.locked ? [] : pinnedFields(pin),
         environment: pin.locked ? "locked" : "fill",
@@ -477,14 +459,12 @@ export function makeManagedProviders(
     rule: DriverRule,
   ): Locked | { readonly _tag: "Kept"; readonly instance: ProviderInstanceConfig | undefined } => {
     const config = { ...configRecord(next) };
-    const harmless = PIN_BYPASS_FIELDS.get(next.driver) ?? {};
     for (const field of [...rule.config, ...rule.fill]) {
       const value = configValue(next, field);
       const storedValue = configValue(stored, field);
       if (
         sameValue(value, pinnedValue(rule.pin, field)) ||
-        sameValue(value, storedValue) ||
-        (field in harmless && sameValue(value, harmless[field]))
+        sameValue(value, storedValue)
       ) {
         if (storedValue === undefined) delete config[field];
         else config[field] = configRecord(stored)[field];

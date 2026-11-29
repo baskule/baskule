@@ -38,7 +38,7 @@ import { currentPushNotification, BaskulePushHost } from "./push.ts";
 const threadId = ThreadId.make("push-thread"),
   runId = RunId.make("push-run"),
   messageId = MessageId.make("push-message");
-const instanceId = ProviderInstanceId.make("opencode");
+const instanceId = ProviderInstanceId.make("pi");
 const now = DateTime.makeUnsafe("2026-10-01T12:00:00Z");
 const thread: OrchestrationV2AppThread = {
   id: threadId,
@@ -264,7 +264,7 @@ it.effect("waits for committed background work to finish before enqueuing comple
     );
     const providerThread: OrchestrationV2ProviderThread = {
       id: providerThreadId,
-      driver: ProviderDriverKind.make("opencode"),
+      driver: ProviderDriverKind.make("pi"),
       providerInstanceId: instanceId,
       providerSessionId: null,
       appThreadId: threadId,

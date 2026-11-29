@@ -19,7 +19,7 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import {
   CLAUDE_PROVIDER,
-  OPENCODE_PROVIDER,
+  PI_PROVIDER,
   ENVIRONMENT_ID,
   dispatchedCommands,
   emitThreadEvent,
@@ -82,7 +82,7 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   const thread = coldClaudeThread();
   using _environment = installFakeEnvironment([thread], {
     acceptCommands: true,
-    providers: [CLAUDE_PROVIDER, OPENCODE_PROVIDER],
+    providers: [CLAUDE_PROVIDER, PI_PROVIDER],
   });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
@@ -120,7 +120,7 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
         ? [{ text: command.text, instanceId: command.modelSelection?.instanceId }]
         : [],
     );
-  const sent = { text: "keep going", instanceId: OPENCODE_PROVIDER.instanceId };
+  const sent = { text: "keep going", instanceId: PI_PROVIDER.instanceId };
   await vi.waitFor(() => expect(messages()).toContainEqual(sent));
   expect(messages()).toEqual([sent]);
 });

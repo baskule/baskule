@@ -99,7 +99,7 @@ and `SpaceCell` classes, and cell names. No storage identity or database schema
 changes. HTTP requests and WebSocket upgrades retain their original URL, body,
 headers, and authentication checks through the service binding.
 
-The web Worker does not import either cell implementation, T3, or OpenCode.
+The web Worker does not import either cell implementation, T3, or Pi.
 The backend still includes those dependencies. This separates static-page
 startup from backend compilation; it does not remove backend cold-start costs.
 celld also warms every reachable service during generation adoption, so total
@@ -121,12 +121,8 @@ previous web Worker with the new backend. Keep the forwarding interface
 compatible across releases. The backend is never temporarily made public by
 the service publication step.
 
-Baskule's build also excludes OpenCode's disabled models.dev snapshot and provider
-adapter loaders outside `BASKULE_AI_PROVIDERS`. It retains supported provider
-families and their subpaths, registry keys, tools, plugins, and upstream source
-packages. Build guards reject incompatible SDK layouts or catalog settings.
-Unused provider callbacks reject explicitly. The real-SDK build tests verify the
-retained imports and that accepted admin provider IDs match the package mapping.
+The embedded agent build uses the installation's model catalog. Its shims
+and same-cell request boundary are described in the [embedded runtime guide](../platform/src/agent/README.md).
 
 ## Build and verify
 
@@ -166,7 +162,7 @@ BASKULE_MINIFY=1 BASKULE_METAFILE="$PWD/.run/evidence/bundle/meta.json" node pla
 
 Measure each self-contained Worker separately. Report raw and compressed bytes
 and measured request latency; bundle size is not boot latency. Backend T3 and
-OpenCode initialization must be measured separately from static asset responses.
+Pi initialization must be measured separately from static asset responses.
 
 Keep performance samples separate from compilation and other CPU-heavy checks.
 Compare direct-node HTML, health checks, and edge responses across several

@@ -28,7 +28,7 @@ import {
 const { values } = NodeUtil.parseArgs({
   options: {
     model: { type: "string", default: "claude-sonnet-4-6" },
-    provider: { type: "string", default: "opencode" },
+    provider: { type: "string", default: "pi" },
     timeout: { type: "string", default: "240" },
     scenario: { type: "string", default: "all" },
     repeat: { type: "string", default: "1" },

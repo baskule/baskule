@@ -27,7 +27,6 @@ export const BASKULE_AI_PROVIDERS: Record<
   BaskuleAIProviderId,
   {
     name: string;
-    package: string;
     baseUrl: string;
     /** Served without an API key (OpenCode's public token); the admin enters none. */
     keyless?: boolean;
@@ -36,7 +35,6 @@ export const BASKULE_AI_PROVIDERS: Record<
 > = {
   mistral: {
     name: "Mistral",
-    package: "@opencode/ai/providers/mistral",
     baseUrl: "https://api.mistral.ai/v1",
     models: [
       {
@@ -62,7 +60,6 @@ export const BASKULE_AI_PROVIDERS: Record<
   },
   openai: {
     name: "OpenAI",
-    package: "@opencode/ai/providers/openai",
     baseUrl: "https://api.openai.com/v1",
     models: [
       {
@@ -87,7 +84,6 @@ export const BASKULE_AI_PROVIDERS: Record<
   },
   anthropic: {
     name: "Anthropic",
-    package: "@opencode/ai/providers/anthropic",
     baseUrl: "https://api.anthropic.com/v1",
     models: [
       {
@@ -113,7 +109,6 @@ export const BASKULE_AI_PROVIDERS: Record<
   // OpenCode Zen's free tier: keyless, prompts go to OpenCode's servers under its terms.
   opencode: {
     name: "OpenCode (free)",
-    package: "@opencode/ai/providers/openai-compatible",
     baseUrl: "https://opencode.ai/inference/openai/v1",
     keyless: true,
     models: [
@@ -130,7 +125,6 @@ export const BASKULE_AI_PROVIDERS: Record<
   },
   custom: {
     name: "Custom",
-    package: "@opencode/ai/providers/openai-compatible",
     baseUrl: "",
     models: [],
   },
@@ -223,6 +217,9 @@ export interface BaskuleAISettings {
   baseUrl: string;
   model: BaskuleAIModel;
 }
+export const BASKULE_PI_JOB_MESSAGE_PREFIX = "baskule-pi-job:";
+export const BASKULE_PI_MCP_APP_PATH = "/api/baskule/mcp-app";
+
 /** A chat turn refused because no administrator has chosen an AI provider yet. */
 export const BASKULE_AI_NOT_CONFIGURED = {
   kind: "ai_not_configured",

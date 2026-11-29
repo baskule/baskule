@@ -1,17 +1,17 @@
 import type { UsageProviderKind } from "@t3tools/contracts";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
-export const PROVIDER_ORDER: readonly UsageProviderKind[] = ["opencode"];
+export const PROVIDER_ORDER: readonly UsageProviderKind[] = ["pi"];
 
 export function usageProviderKind(driver: string): UsageProviderKind | null {
   return PROVIDER_ORDER.find((kind) => kind === driver) ?? null;
 }
 
 export const PROVIDER_LABEL: Record<UsageProviderKind, string> = {
-  opencode: "OpenCode",
+  pi: "Pi",
 };
 
-export const PROVIDER_COLORS: Record<UsageProviderKind, string> = { opencode: "#5b9bbd" };
+export const PROVIDER_COLORS: Record<UsageProviderKind, string> = { pi: "#8b72bd" };
 
 export function useUsageMixColors() {
   const { themeAppearance: scheme } = useAppearancePreferences();

@@ -1,3 +1,4 @@
+import { BASKULE_PI_JOB_MESSAGE_PREFIX } from "@t3tools/contracts/baskule";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
@@ -118,12 +119,6 @@ function isAppOwnedDelegationItem(
   item: OrchestrationV2ThreadProjection["turnItems"][number],
 ): boolean {
   return item.type === "subagent" && isAppOwnedDelegation(item);
-}
-
-function providerThreadHasPendingBackgroundTasks(
-  providerThread: OrchestrationV2ThreadProjection["providerThreads"][number],
-): boolean {
-  return (providerThread.pendingBackgroundTasks?.length ?? 0) > 0;
 }
 
 function resolveStaleBackgroundItemProviderInstanceId(
@@ -901,12 +896,14 @@ export const make = Effect.gen(function* () {
       );
       for (const providerThread of projection.providerThreads ?? []) {
         const needsIdle = providerThread.status === "active";
-        const needsRosterClear = providerThreadHasPendingBackgroundTasks(providerThread);
-        if (!needsIdle && !needsRosterClear) {
+        const processTasks = (providerThread.pendingBackgroundTasks ?? []).filter(
+          (task) => !task.taskId.startsWith(BASKULE_PI_JOB_MESSAGE_PREFIX),
+        );
+        if (!needsIdle && processTasks.length === 0) {
           continue;
         }
         if (providerThread.ownerNodeId === null) {
-          for (const task of providerThread.pendingBackgroundTasks ?? []) {
+          for (const task of processTasks) {
             // A subagent already recorded covers the shells it started.
             if (
               cancelledBackgroundNativeIds.has(task.taskId) ||
@@ -928,7 +925,9 @@ export const make = Effect.gen(function* () {
           payload: {
             ...providerThread,
             status: needsIdle ? "idle" : providerThread.status,
-            pendingBackgroundTasks: [],
+            pendingBackgroundTasks: (providerThread.pendingBackgroundTasks ?? []).filter((task) =>
+              task.taskId.startsWith(BASKULE_PI_JOB_MESSAGE_PREFIX),
+            ),
             updatedAt: now,
           },
         });

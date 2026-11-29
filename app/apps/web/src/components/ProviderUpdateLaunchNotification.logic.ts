@@ -99,18 +99,6 @@ function getProviderUpdatedTitle(
     : resolve(msg("{provider} updated", { provider: providerName }));
 }
 
-// Only OpenCode reports an installed CLI apart from a running external server.
-export function getProviderRestartNotice(
-  provider: Pick<ServerProvider, "version" | "installedVersion" | "updateState">,
-): string | null {
-  return provider.updateState?.status === "succeeded" &&
-    provider.installedVersion != null &&
-    provider.version != null &&
-    provider.installedVersion !== provider.version
-    ? provider.updateState.message
-    : null;
-}
-
 function getProviderUpdatedDescription(providerCount: number, resolve: MessageResolver): string {
   return providerCount === 1
     ? resolve(msg("New sessions will use the updated provider."))
@@ -243,7 +231,7 @@ export function getProviderUpdateRunOutcome(
   resolve: MessageResolver = m,
 ):
   | { readonly status: "interrupted" }
-  | { readonly status: "updated"; readonly message: string | null }
+  | { readonly status: "updated" }
   | { readonly status: "failed"; readonly line: string } {
   if (isAtomCommandInterrupted(run.result)) return { status: "interrupted" };
   const label = `${run.machineLabel} · ${PROVIDER_DISPLAY_NAMES[run.driver] ?? run.driver}`;
@@ -258,9 +246,8 @@ export function getProviderUpdateRunOutcome(
     (candidate) => candidate.instanceId === run.instanceId,
   );
   const updateState = provider?.updateState;
-  const restartNotice = provider ? getProviderRestartNotice(provider) : null;
   return updateState?.status === "succeeded"
-    ? { status: "updated", message: restartNotice ? `${label}: ${restartNotice}` : null }
+    ? { status: "updated" }
     : {
         status: "failed",
         line: `${label}: ${updateState?.message ?? resolve(msg("Provider update did not finish."))}`,
@@ -284,13 +271,6 @@ export function getProviderUpdateRunToastView(
   const failureLines = settled.flatMap((outcome) =>
     outcome.status === "failed" ? [outcome.line] : [],
   );
-  const successMessages = [
-    ...new Set(
-      settled.flatMap((outcome) =>
-        outcome.status === "updated" && outcome.message ? [outcome.message] : [],
-      ),
-    ),
-  ];
   if (failureLines.length === 0) {
     return {
       type: "success",
@@ -303,8 +283,7 @@ export function getProviderUpdateRunToastView(
                 { count: settled.length },
               ),
             ),
-      description:
-        successMessages.join("\n") || getProviderUpdatedDescription(settled.length, resolve),
+      description: getProviderUpdatedDescription(settled.length, resolve),
     };
   }
   return {
@@ -323,7 +302,7 @@ export function getProviderUpdateRunToastView(
         : settled.length === 1
           ? resolve(msg("Provider update failed"))
           : resolve(msg("Provider updates failed")),
-    description: [...failureLines, ...successMessages].join("\n"),
+    description: failureLines.join("\n"),
   };
 }
 
@@ -499,9 +478,7 @@ export function getProviderUpdateSidebarPillView(
                 { count: succeededProviders.length },
               ),
             ),
-      description:
-        [...new Set(succeededProviders.map(getProviderRestartNotice).filter(Boolean))].join("\n") ||
-        getProviderUpdatedDescription(succeededProviders.length, resolve),
+      description: getProviderUpdatedDescription(succeededProviders.length, resolve),
       dismissAfterVisibleMs: PROVIDER_UPDATE_SUCCESS_VISIBLE_MS,
     });
   }

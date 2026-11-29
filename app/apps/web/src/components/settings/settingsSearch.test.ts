@@ -28,7 +28,7 @@ const ITEMS: ReadonlyArray<SettingsSearchItem> = [
     id: "providers",
     title: "Providers",
     to: "/settings/providers",
-    searchTerms: ["opencode agents"],
+    searchTerms: ["pi agents"],
   },
   {
     id: "provider-updates",
@@ -47,7 +47,7 @@ describe("searchSettings", () => {
     expect(searchSettings("word", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     expect(searchSettings("network", ITEMS).map((item) => item.id)).toEqual(["network-access"]);
     expect(searchSettings("sharing", ITEMS).map((item) => item.id)).toEqual(["network-access"]);
-    expect(searchSettings("opencode", ITEMS).map((item) => item.id)).toEqual(["providers"]);
+    expect(searchSettings("pi", ITEMS).map((item) => item.id)).toEqual(["providers"]);
     expect(searchSettings("long lines", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     const spanish = (message: string) => (message === "Word wrap" ? "Ajuste de línea" : message);
     expect(searchSettings("ajuste", ITEMS, spanish).map((item) => item.id)).toEqual(["word-wrap"]);

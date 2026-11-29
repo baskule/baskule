@@ -31,10 +31,8 @@ function lastAgentRequest(): { names: string[] } {
 }
 
 function expectToolset({ names }: { names: string[] }, when: string): void {
-  for (const t of ["shell", "read", "glob", "grep"]) expect(names, `${when}: ${t}`).toContain(t);
-  // OpenCode offers `patch` instead of write/edit on gpt-* model ids.
-  expect(names.some((n) => n === "patch" || n === "write"), `${when}: a file-writing tool`).toBe(true);
-  expect(names.some((n) => /^t3-code-.+_preview_open$/.test(n)), `${when}: the shared browser (preview_*)`).toBe(true);
+  for (const t of ["bash", "read", "find", "grep", "write", "edit"]) expect(names, `${when}: ${t}`).toContain(t);
+  expect(names.some((n) => /^mcp__t3[-_]code__preview_open$/.test(n)), `${when}: the shared browser (preview_*)`).toBe(true);
 }
 
 /** celld CPU time (µs, both nodes) from their cgroups. */
@@ -61,7 +59,7 @@ test("(a) a chat resumed after a celld restart keeps the Baskule toolset", { tag
   await signInBrowser(a.page, w.alice);
   await waitComposer(a.page);
   const marker = crypto.randomUUID().slice(0, 8);
-  const before = `Restart drill [[fake:tool shell ${JSON.stringify({ command: `echo one > one.txt && echo before-${marker} && cat one.txt` })}]]`;
+  const before = `Restart drill [[fake:tool bash ${JSON.stringify({ command: `echo one > one.txt && echo before-${marker} && cat one.txt` })}]]`;
   const existing = process.env.E2E_RESTART_THREAD_ID;
   let id: string;
   if (existing) {
@@ -77,7 +75,7 @@ test("(a) a chat resumed after a celld restart keeps the Baskule toolset", { tag
   await openChat(a.page, id);
   // While the tab's socket reconnects the composer ignores Enter (the text stays): send again until accepted, as a
   // user would (same as 09-failover).
-  await a.page.locator('[contenteditable="true"]').first().fill(`After the restart ${marker} [[fake:tool shell ${JSON.stringify({ command: `echo two > two.txt && echo after-${marker} && cat one.txt two.txt` })}]]`);
+  await a.page.locator('[contenteditable="true"]').first().fill(`After the restart ${marker} [[fake:tool bash ${JSON.stringify({ command: `echo two > two.txt && echo after-${marker} && cat one.txt two.txt` })}]]`);
   const accepted = a.page.locator('[data-message-role="user"]').filter({ hasText: `After the restart ${marker}` });
   for (let i = 0; i < 90 && !(await accepted.isVisible().catch(() => false)); i++) {
     await a.page.locator('[contenteditable="true"]').first().click();
@@ -103,7 +101,7 @@ test("(b) a plain chat and its deletion never start a computer", { tag: ["@chat"
   const project = await spaceRpc(bob, w.bob.personal, "projects.ensureScratch", {});
   const launched = await spaceRpc(bob, w.bob.personal, "orchestration.launchThread", {
     commandId: crypto.randomUUID(), projectId: project.value.projectId, title: "Plain", runtimeMode: "full-access", interactionMode: "default",
-    modelSelection: { instanceId: "opencode", model: `custom/${process.env.E2E_MODEL ?? "fake-model"}` }, workspaceStrategy: { type: "root" },
+    modelSelection: { instanceId: "pi", model: `custom/${process.env.E2E_MODEL ?? "fake-model"}` }, workspaceStrategy: { type: "root" },
     initialMessage: { text: "bonjour [[fake:text Bonjour !]]", attachments: [] },
   });
   expect(launched._tag, JSON.stringify(launched).slice(0, 300)).toBe("Success");

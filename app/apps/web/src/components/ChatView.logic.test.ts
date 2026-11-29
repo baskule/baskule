@@ -76,7 +76,7 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
     projectId,
     title: "Thread",
     modelSelection: {
-      instanceId: ProviderInstanceId.make("opencode"),
+      instanceId: ProviderInstanceId.make("pi"),
       model: "gpt-5.4",
     },
     runtimeMode: "full-access",
@@ -106,8 +106,8 @@ const completedTurn = {
 
 const readySession = {
   status: "completed" as const,
-  providerName: "opencode",
-  providerInstanceId: ProviderInstanceId.make("opencode"),
+  providerName: "pi",
+  providerInstanceId: ProviderInstanceId.make("pi"),
   activeRunId: null,
   lastError: null,
   updatedAt: "2026-03-29T00:00:10.000Z",
@@ -628,12 +628,12 @@ describe("resolveComposerProviderSelection", () => {
   }
 
   it.each([
-    ["opencode", "opencode_work"],
-    ["opencode", "opencode_work"],
-    ["opencode", "local_models"],
+    ["pi", "pi_work"],
+    ["pi", "pi_work"],
+    ["pi", "local_models"],
   ])("keeps imported %s history selectable through its custom instance", (driver, instanceId) => {
     const importedEntry = entry(driver, instanceId);
-    const entries = [entry(driver === "opencode" ? "opencode" : "opencode"), importedEntry];
+    const entries = [entry(driver === "pi" ? "pi" : "pi"), importedEntry];
     const thread = importedThread(importedEntry.instanceId);
     const lockedProvider = deriveLockedProvider({
       thread,
@@ -655,8 +655,8 @@ describe("resolveComposerProviderSelection", () => {
   });
 
   it("keeps the session driver authoritative over instance and draft selections", () => {
-    const selected = entry("opencode", "opencode_work");
-    const sessionEntry = entry("opencode", "local_models");
+    const selected = entry("pi", "pi_work");
+    const sessionEntry = entry("pi", "local_models");
     const thread = importedThread(selected.instanceId);
 
     expect(
@@ -677,17 +677,17 @@ describe("resolveComposerProviderSelection", () => {
   });
 
   it("keeps the session's continuation group when another instance was selected", () => {
-    const sessionEntry = entry("opencode", "google_work", {
+    const sessionEntry = entry("pi", "google_work", {
       enabled: false,
       continuation: { groupKey: "work-profile" },
     });
-    const anotherEntry = entry("opencode", "google_personal", {
+    const anotherEntry = entry("pi", "google_personal", {
       continuation: { groupKey: "personal-profile" },
     });
     const selection = resolveComposerProviderSelection({
       entries: [sessionEntry, anotherEntry],
       candidateInstanceIds: [anotherEntry.instanceId, sessionEntry.instanceId],
-      lockedProvider: ProviderDriverKind.make("opencode"),
+      lockedProvider: ProviderDriverKind.make("pi"),
       lockedInstanceId: sessionEntry.instanceId,
     });
 
@@ -766,7 +766,7 @@ describe("waitForRevertedMessage", () => {
       providerThreads: [
         {
           id: providerThreadId,
-          driver: "opencode",
+          driver: "pi",
           providerInstanceId: base.thread.providerInstanceId,
           providerSessionId: ProviderSessionId.make("provider-session"),
           appThreadId: base.thread.id,
