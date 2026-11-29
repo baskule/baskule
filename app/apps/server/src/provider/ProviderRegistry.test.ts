@@ -856,31 +856,25 @@ it.layer(
       },
     );
 
-    it("drops a Claude gateway model the same gateway no longer lists (#43603)", () => {
-      const auth = {
-        status: "authenticated",
-        type: "customEndpoint",
-        label: "Custom API endpoint",
-        endpoint: "http://127.0.0.1:15721",
-      } as const;
+    it("drops a delisted OpenCode model even when a listed model has the same name", () => {
       const previousProvider = {
-        instanceId: ProviderInstanceId.make("claudeAgent"),
-        driver: ProviderDriverKind.make("claudeAgent"),
+        instanceId: ProviderInstanceId.make("opencode"),
+        driver: ProviderDriverKind.make("opencode"),
         status: "ready",
         enabled: true,
         installed: true,
-        auth,
+        auth: { status: "authenticated" },
         checkedAt: "2026-11-25T00:00:00.000Z",
-        version: "2.1.332",
+        version: "2.2.5",
         models: [
-          { slug: "claude-sonnet-5-5", name: "Sonnet 5.5", isCustom: false, capabilities: null },
+          { slug: "github/gpt-5", name: "GPT-5", isCustom: false, capabilities: null },
           {
-            slug: "gw--model:free[1m]",
-            name: "gw--model:free",
+            slug: "gateway/model-long-context",
+            name: "Gateway model",
             isCustom: false,
             capabilities: null,
           },
-          { slug: "gw--model:free", name: "gw--model:free", isCustom: false, capabilities: null },
+          { slug: "gateway/model", name: "Gateway model", isCustom: false, capabilities: null },
         ],
         slashCommands: [],
         skills: [],
@@ -895,7 +889,7 @@ it.layer(
         ProviderRegistry.mergeProviderSnapshot(previousProvider, refreshedProvider).models.map(
           (model) => model.slug,
         ),
-        ["claude-sonnet-5-5", "gw--model:free[1m]"],
+        ["github/gpt-5", "gateway/model-long-context"],
       );
     });
 

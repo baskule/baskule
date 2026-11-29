@@ -15,6 +15,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
+import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { installDesktopIpcHandlers } from "../ipc/DesktopIpcHandlers.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
@@ -23,6 +24,7 @@ import * as DesktopClerk from "./DesktopClerk.ts";
 import * as DesktopCliCommand from "./DesktopCliCommand.ts";
 import * as DesktopApplicationMenu from "../window/DesktopApplicationMenu.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
+import { stripDesktopOriginHeaders } from "../window/RemoteRequestHeaders.ts";
 import * as PreviewPasskeys from "../preview/Passkeys.ts";
 import * as DesktopBackendManager from "../backend/DesktopBackendManager.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
@@ -206,18 +208,26 @@ const startLocalBackend = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const desktopWindow = yield* DesktopWindow.DesktopWindow;
+  const electronWindow = yield* ElectronWindow.ElectronWindow;
   yield* logBootstrapInfo("bootstrap start");
 
   const settings = yield* desktopSettings.get;
   const electronProtocol = yield* ElectronProtocol.ElectronProtocol;
   // baskule: reuse T3's bundled scheme and lifecycle, with the native cookie jar
   // for the hosted account and spaces. Preview guests have their own partitions.
-  const appOrigin = ElectronProtocol.getDesktopUrl(environment.isDevelopment).slice(0, -1);
+  const appOrigin = ElectronProtocol.getDesktopOrigin(environment.isDevelopment);
+  const remoteHeaderPolicy = {
+    desktopOrigin: appOrigin,
+    clerkFrontendApiHostname: DesktopClerk.desktopClerkFrontendApiHostname,
+    devServerOrigin: Option.getOrUndefined(environment.devServerUrl)?.origin,
+    isDevelopment: environment.isDevelopment,
+  };
   const updates = yield* DesktopUpdates.DesktopUpdates;
-  const updateContext = yield* Effect.context<never>();
+  const context = yield* Effect.context<never>();
+  const runSync = Effect.runSyncWith(context);
   const connection = yield* Effect.promise(() =>
     baskuleConnection(environment.stateDir, NativeElectron.session.defaultSession, (descriptor) =>
-      Effect.runPromiseWith(updateContext)(updates.setInstallation(descriptor)),
+      Effect.runPromiseWith(context)(updates.setInstallation(descriptor)),
     ),
   );
   yield* Effect.acquireRelease(
@@ -235,21 +245,37 @@ const startLocalBackend = Effect.gen(function* () {
           await connection.connect(address);
         },
       );
+      // Electron keeps only one listener per webRequest event on a session.
       NativeElectron.session.defaultSession.webRequest.onBeforeSendHeaders(
-        { urls: ["ws://*/*", "wss://*/*"] },
-        (details, callback) => {
-          void connection.socketHeaders(details.url, details.frame?.url ?? "", appOrigin).then(
-            (headers) => {
-              const requestHeaders = { ...details.requestHeaders };
-              if (headers) {
-                for (const key of Object.keys(requestHeaders))
-                  if (["origin", "cookie"].includes(key.toLowerCase())) delete requestHeaders[key];
-                Object.assign(requestHeaders, headers);
-              }
-              callback({ requestHeaders });
-            },
-            () => callback({ cancel: true }),
-          );
+        { urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] },
+        async (details, callback) => {
+          try {
+            const mainWebContentsId = Option.getOrUndefined(runSync(electronWindow.main))
+              ?.webContents.id;
+            if (mainWebContentsId === undefined || details.webContentsId !== mainWebContentsId) {
+              callback({});
+              return;
+            }
+            const socketHeaders =
+              details.url.startsWith("ws:") || details.url.startsWith("wss:")
+                ? await connection.socketHeaders(details.url, details.frame?.url ?? "", appOrigin)
+                : null;
+            if (socketHeaders === null) {
+              const remoteHeaders = stripDesktopOriginHeaders(
+                { ...remoteHeaderPolicy, mainWebContentsId },
+                details,
+              );
+              callback(remoteHeaders === undefined ? {} : { requestHeaders: remoteHeaders });
+              return;
+            }
+            const requestHeaders = { ...details.requestHeaders };
+            for (const key of Object.keys(requestHeaders)) {
+              if (["origin", "cookie"].includes(key.toLowerCase())) delete requestHeaders[key];
+            }
+            callback({ requestHeaders: { ...requestHeaders, ...socketHeaders } });
+          } catch {
+            callback({ cancel: true });
+          }
         },
       );
     }),

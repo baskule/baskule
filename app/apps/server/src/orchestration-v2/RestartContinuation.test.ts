@@ -12,6 +12,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  TurnItemId,
   type OrchestrationV2Command,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
@@ -1480,8 +1481,9 @@ it.effect("skips restart discovery when no project enables continuation", () =>
   }),
 );
 
-it("does not continue a settled run whose only open subagent is a remote delegated task", () => {
+it("does not continue a settled run whose only open subagent has its own thread", () => {
   const base = makeProjection();
+  const taskId = NodeId.make("task:delegated");
   for (const status of ["completed", "waiting"] as const) {
     const projection = {
       ...base,
@@ -1489,29 +1491,31 @@ it("does not continue a settled run whose only open subagent is a remote delegat
       providerTurns: [{ ...base.providerTurns[0]!, status: "completed" }],
       turnItems: [
         {
-          id: "item:remote-delegated",
+          id: TurnItemId.make("item:delegated"),
           threadId,
           runId,
-          nodeId: NodeId.make("task:remote"),
+          nodeId: taskId,
           providerThreadId,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
           type: "subagent",
-          subagentId: NodeId.make("task:remote"),
+          subagentId: taskId,
           origin: "app_owned",
           driver,
           providerInstanceId: instanceId,
-          childThreadId: null,
-          remoteChild: {
-            environmentId: "env:box",
-            threadId: ThreadId.make("thread:remote-child"),
-            label: "Box",
-          },
+          childThreadId: ThreadId.make("thread:delegated-child"),
           status: "running",
-          title: "Remote task",
-          prompt: "Check remote tests",
+          title: "Delegated task",
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+          prompt: "Check tests",
           result: null,
         },
       ],
-    } as unknown as OrchestrationV2ThreadProjection;
+    } satisfies OrchestrationV2ThreadProjection;
     assert.isUndefined(restartContinuationRun(projection, now), status);
   }
 });

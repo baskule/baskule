@@ -577,13 +577,17 @@ describe("orchestrator MCP toolkit", () => {
               take: Effect.never,
             },
           );
-          const waitForContinuationOffers = (count: number) =>
+          const waitForContinuationOffers = (
+            ready: (
+              offers: ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>,
+            ) => boolean,
+          ) =>
             Effect.scoped(
               Effect.gen(function* () {
                 const subscription = yield* PubSub.subscribe(continuationOfferEvents);
                 while (true) {
                   const current = yield* Ref.get(continuationOffers);
-                  if (current.length >= count) return current;
+                  if (ready(current)) return current;
                   yield* PubSub.take(subscription);
                 }
               }),
@@ -979,7 +983,7 @@ describe("orchestrator MCP toolkit", () => {
               expect.arrayContaining(coalescedTaskIds),
             );
             expect(coalescedCohort?.delivery?.taskIds).toHaveLength(2);
-            const coalescedOffers = yield* waitForContinuationOffers(1);
+            const coalescedOffers = yield* waitForContinuationOffers((offers) => offers.length > 0);
             expect(coalescedOffers).toEqual(
               expect.arrayContaining([
                 expect.objectContaining({
@@ -1959,7 +1963,7 @@ describe("orchestrator MCP toolkit", () => {
 
             expect(childFollowup.taskId).toBeDefined();
             expect(activeChildFollowup.taskId).toBeDefined();
-            const followupOffers = yield* waitForContinuationOffers(3);
+            const followupOffers = yield* waitForContinuationOffers((offers) => offers.length >= 3);
             yield* expectOffersToStay(3);
             expect(followupOffers).toEqual(followupOffers.map(() => followupOffers[0]));
             expect(followupOffers[0]).toMatchObject({
@@ -3265,6 +3269,34 @@ describe("orchestrator MCP toolkit", () => {
             if (lateParentRun?.rootNodeId === null || lateParentRun === undefined) {
               return yield* Effect.die(new Error("Late completion parent run missing."));
             }
+            // Checkpoint recovery can reoffer the current reservation while live updates advance the cohort.
+            const expectLateOffers = (
+              deliveries: readonly OrchestrationV2DelegatedCompletionDelivery[],
+            ) =>
+              Effect.gen(function* () {
+                const expected = new Map(
+                  deliveries.map(({ generation, messageId }) => [
+                    messageId,
+                    { parentRunId: lateParentRun.id, generation, messageId },
+                  ]),
+                );
+                const offers = yield* waitForContinuationOffers((offers) =>
+                  offers.some(
+                    (offer) =>
+                      offer.delegatedCompletion?.messageId === deliveries.at(-1)?.messageId,
+                  ),
+                );
+                const seen = new Set<MessageId>();
+                for (const offer of offers) {
+                  const completion = offer.delegatedCompletion;
+                  expect(offer.threadId).toBe(lateParentThreadId);
+                  if (completion === undefined)
+                    throw new Error("Expected a delegated completion offer.");
+                  expect(completion).toEqual(expected.get(completion.messageId));
+                  seen.add(completion.messageId);
+                }
+                expect([...seen]).toEqual([...expected.keys()]);
+              });
             const earlyLateDelivery = yield* orchestrator.dispatch({
               type: "delegated_task.request",
               createdBy: "agent",
@@ -3363,6 +3395,7 @@ describe("orchestrator MCP toolkit", () => {
             if (firstLateDelivery === undefined || firstLateDelivery === null) {
               return yield* Effect.die(new Error("First late completion delivery missing."));
             }
+            yield* expectLateOffers([firstLateDelivery]);
             yield* orchestrator.dispatch({
               type: "message.dispatch",
               createdBy: "agent",
@@ -3440,17 +3473,6 @@ describe("orchestrator MCP toolkit", () => {
               generation: firstLateDelivery.generation + 1,
               taskIds: [lateTask.id],
             });
-            const lateOffers = yield* waitForContinuationOffers(4);
-            expect(lateOffers).toHaveLength(4);
-            expect(lateOffers.map((offer) => offer.delegatedCompletion)).toEqual(
-              [firstLateDelivery, firstLateDelivery, successorDelivery, successorDelivery].map(
-                (delivery) => ({
-                  parentRunId: lateParentRun.id,
-                  generation: delivery?.generation,
-                  messageId: delivery?.messageId,
-                }),
-              ),
-            );
             expect(
               successorReserved.runs.filter((run) => {
                 const message = successorReserved.messages.find(
@@ -3462,6 +3484,7 @@ describe("orchestrator MCP toolkit", () => {
             if (successorDelivery === undefined || successorDelivery === null) {
               return yield* Effect.die(new Error("Late completion successor delivery missing."));
             }
+            yield* expectLateOffers([firstLateDelivery, successorDelivery]);
 
             const successorGate = yield* Deferred.make<void>();
             deliveryTerminalGates.set(lateParentThreadId, successorGate);
@@ -3558,8 +3581,8 @@ describe("orchestrator MCP toolkit", () => {
               generation: successorDelivery.generation,
               taskIds: successorDelivery.taskIds,
             });
-            yield* expectOffersToStay(4);
-            expect(yield* Ref.get(continuationOffers)).toEqual(lateOffers);
+            yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+            yield* expectLateOffers([firstLateDelivery, successorDelivery]);
             yield* Deferred.succeed(successorGate, undefined);
             const batchedReserved = yield* waitForProjection(
               orchestrator,
@@ -3591,25 +3614,7 @@ describe("orchestrator MCP toolkit", () => {
                     ?.state,
               ),
             ).toEqual(["delivered", "claimed", "claimed"]);
-            const batchedOffers = yield* waitForContinuationOffers(6);
-            yield* expectOffersToStay(6);
-            expect(batchedOffers.slice(0, 4)).toEqual(lateOffers);
-            expect(batchedOffers.slice(4)).toEqual([
-              expect.objectContaining({
-                delegatedCompletion: {
-                  parentRunId: lateParentRun.id,
-                  generation: batchedDelivery.generation,
-                  messageId: batchedDelivery.messageId,
-                },
-              }),
-              expect.objectContaining({
-                delegatedCompletion: {
-                  parentRunId: lateParentRun.id,
-                  generation: batchedDelivery.generation,
-                  messageId: batchedDelivery.messageId,
-                },
-              }),
-            ]);
+            yield* expectLateOffers([firstLateDelivery, successorDelivery, batchedDelivery]);
             expect(
               batchedReserved.runs.filter((run) => {
                 const message = batchedReserved.messages.find(
@@ -3656,7 +3661,23 @@ describe("orchestrator MCP toolkit", () => {
                     ?.state,
               ),
             ).toEqual(["delivered", "delivered", "delivered", "delivered"]);
-            yield* expectOffersToStay(6);
+            expect(
+              drainedCohort.runs.flatMap((run) => {
+                const input = drainedCohort.messages.find(
+                  (message) => message.id === run.userMessageId,
+                );
+                return input?.delegatedCompletion?.parentRunId === lateParentRun.id
+                  ? [{ messageId: run.userMessageId, status: run.status }]
+                  : [];
+              }),
+            ).toEqual(
+              [firstLateDelivery, successorDelivery, batchedDelivery].map(({ messageId }) => ({
+                messageId,
+                status: "completed",
+              })),
+            );
+            yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+            yield* expectLateOffers([firstLateDelivery, successorDelivery, batchedDelivery]);
 
             const removeParentGate = yield* Deferred.make<void>();
             parentTerminalGates.set(lateParentThreadId, removeParentGate);
@@ -4342,7 +4363,7 @@ describe("orchestrator MCP toolkit", () => {
             const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
             yield* Deferred.await(approvalOffered);
             yield* worker.drain();
-            yield* waitForContinuationOffers(2);
+            yield* waitForContinuationOffers((offers) => offers.length >= 2);
             const approvalCompletedTask = (yield* orchestrator.getThreadProjection(
               approvalParentId,
             )).subagents[0]!;

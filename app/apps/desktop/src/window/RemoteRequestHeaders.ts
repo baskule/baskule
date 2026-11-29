@@ -1,9 +1,5 @@
 import * as NetAddress from "effect/net/NetAddress";
 import * as Result from "effect/Result";
-import type * as Electron from "electron";
-
-// `*://` matches only http and https, so WebSocket schemes are listed separately.
-const REMOTE_REQUEST_URL_PATTERNS = ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"];
 
 export interface MainWindowRequestHeaderPolicy {
   readonly desktopOrigin: string;
@@ -110,20 +106,4 @@ export function stripDesktopOriginHeaders(
     nextHeaders[name] = value;
   }
   return nextHeaders;
-}
-
-export function installMainWindowRemoteRequestHeaderPolicy(
-  session: Pick<Electron.Session, "webRequest">,
-  policy: MainWindowRequestHeaderPolicy,
-): () => void {
-  session.webRequest.onBeforeSendHeaders(
-    { urls: REMOTE_REQUEST_URL_PATTERNS },
-    (details, callback) => {
-      const requestHeaders = stripDesktopOriginHeaders(policy, details);
-      callback(requestHeaders === undefined ? {} : { requestHeaders });
-    },
-  );
-  return () => {
-    session.webRequest.onBeforeSendHeaders(null);
-  };
 }
