@@ -174,7 +174,7 @@ jobs:
       version: ${{ needs.version.outputs.version }}
       platform: all
       sign: false
-      sign_macos: ${{ github.event_name == 'push' }}
+      sign_macos: ${{ github.event_name == 'push' && vars.MACOS_NOTARIZATION != 'off' }}
     secrets: inherit
 
   verified:
