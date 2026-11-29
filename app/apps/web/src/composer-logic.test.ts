@@ -270,7 +270,6 @@ describe("detectComposerTrigger", () => {
   it.each(["\u3000", "\u00a0"])("detects completion after Unicode space %j", (space) => {
     for (const [token, kind, query] of [
       ["@src", "path", "src"],
-      ["#123", "pull-request", "123"],
       ["$review", "skill", "review"],
       ["/model", "slash-command", "model"],
     ]) {
@@ -328,10 +327,10 @@ describe("detectComposerTrigger", () => {
     expect(detectComposerTrigger(text, text.length)).toBeNull();
   });
 
-  it("does not keep pull request completion active for headings or embedded hashes", () => {
-    expect(detectComposerTrigger("# Heading", "# Heading".length)).toBeNull();
-    expect(detectComposerTrigger("issue#123", "issue#123".length)).toBeNull();
-  });
+  it.each(["# Heading", "issue#123", "日本語\u3000#123", "日本語\u00a0#123"])(
+    "keeps hashes in %j as plain text",
+    (text) => expect(detectComposerTrigger(text, text.length)).toBeNull(),
+  );
 
   // regression: #936 @file autocomplete used the wrong cursor when typing mid-text
   it("detects @path trigger in the middle of existing text", () => {

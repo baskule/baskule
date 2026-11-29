@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off -- the launcher fast path requires a Node IPC channel.
+import * as NodeChildProcess from "node:child_process";
+import { once } from "node:events";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ProviderDriverKind } from "@t3tools/contracts";
@@ -6,9 +9,6 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -47,32 +47,36 @@ it.effect("subagent threads stored under a legacy id keep it when re-derived", (
   }),
 );
 
-it.live("spawns the __cursor-sdk-worker CLI fast path and shuts down cleanly on close", () =>
+it.live("starts the process launcher CLI fast path and exits when its IPC channel closes", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const path = yield* Path.Path;
       const executable = yield* HostProcess.ExecutablePath;
       const entry = yield* path.fromFileUrl(new URL("../bin.ts", import.meta.url));
-      const handle = yield* spawner.spawn(
-        ChildProcess.make(executable, [entry, "__cursor-sdk-worker"], {
-          stdin: { stream: "pipe", endOnDone: false },
-          stdout: "pipe",
-          stderr: "pipe",
-        }),
+      const child = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          NodeChildProcess.fork(entry, ["__process-launcher"], {
+            execPath: executable,
+            execArgv: [],
+            stdio: ["ignore", "ignore", "inherit", "ipc"],
+          }),
+        ),
+        (child) =>
+          Effect.sync(() => {
+            if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+          }),
       );
-      yield* Stream.run(
-        Stream.encodeText(Stream.make(`${JSON.stringify({ id: 1, type: "close" })}\n`)),
-        handle.stdin,
-      );
-      const stdout = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString);
-      const exitCode = Number(yield* handle.exitCode);
-      assert.strictEqual(exitCode, 0);
-      assert.deepStrictEqual(JSON.parse(stdout.trim()), {
-        type: "response",
-        id: 1,
-        ok: true,
-        result: null,
+      yield* Effect.promise(async (signal) => {
+        const exited = once(child, "exit", { signal });
+        const [ready] = await Promise.race([
+          once(child, "message", { signal }),
+          exited.then(([code, exitSignal]) => {
+            throw new Error(`Process launcher exited before ready (${code ?? exitSignal})`);
+          }),
+        ]);
+        assert.deepStrictEqual(ready, { type: "ready" });
+        child.disconnect();
+        assert.deepStrictEqual(await exited, [0, null]);
       });
     }),
   ).pipe(Effect.provide(NodeServices.layer)),

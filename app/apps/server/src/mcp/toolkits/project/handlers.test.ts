@@ -598,6 +598,7 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
                         id: "_t3/session-mode",
                         label: "Mode",
                         type: "select",
+                        role: "mode",
                         options: [
                           { id: "default", label: "Default" },
                           { id: "yolo", label: "YOLO" },

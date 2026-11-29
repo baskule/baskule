@@ -19,9 +19,6 @@ export interface TelemetryOwner {
   readonly ownerId: string;
 }
 
-export const TelemetryIdentitySource = Schema.Literals(["anonymous"]);
-export type TelemetryIdentitySource = typeof TelemetryIdentitySource.Type;
-
 class TelemetryIdentityReadError extends Schema.TaggedError<TelemetryIdentityReadError>()(
   "TelemetryIdentityReadError",
   {

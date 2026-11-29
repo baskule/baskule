@@ -1,6 +1,7 @@
 import { CheckpointRef } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import { CheckpointScopeId, RunId, ThreadId } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -62,31 +63,46 @@ const finalizationLayer = (
         }),
         Layer.succeed(RunFinalization.RunFinalizationObserver, {
           refresh,
-          refreshRepositories: () => Effect.void,
+          refreshRepositories: ({ cwds }) =>
+            Effect.sync(() => {
+              steps.push(`repositories:${cwds.join(",")}`);
+            }),
         }),
       ),
     ),
   );
 };
 
-it.effect("completes finalization when the post-checkpoint workspace refresh fails", () => {
-  const threadId = ThreadId.make("thread_refresh_failure");
-  const runId = RunId.make("run_refresh_failure");
-  const scopeId = CheckpointScopeId.make("scope_refresh_failure");
-  const captured: string[] = [];
-  const layer = finalizationLayer(scopeId, runId, captured, () =>
-    Effect.gen(function* () {
-      captured.push("refresh");
-      return yield* new RunFinalization.RunFinalizationRefreshError({
-        cwd: "/repo",
-        cause: new Error("Git command timed out"),
-      });
-    }),
-  );
-  return Effect.gen(function* () {
-    const service = yield* RunFinalization.RunFinalizationService;
-    yield* service.finalize({ threadId, runId, scopeId });
-    // Only the tracked repository this run checkpointed is refreshed.
-    assert.deepEqual(captured, ["checkpoint", "refresh", "repositories:/api"]);
-  }).pipe(Effect.provide(layer));
-});
+it.effect("completes finalization when the post-checkpoint workspace refresh fails", () =>
+  Effect.gen(function* () {
+    const threadId = ThreadId.make("thread_refresh_failure");
+    const runId = RunId.make("run_refresh_failure");
+    const scopeId = CheckpointScopeId.make("scope_refresh_failure");
+    const failRefresh = yield* Deferred.make<void, RunFinalization.RunFinalizationRefreshError>();
+    const refreshFinished = yield* Deferred.make<void>();
+    const captured: string[] = [];
+    const layer = finalizationLayer(scopeId, runId, captured, () =>
+      Deferred.await(failRefresh).pipe(
+        Effect.ensuring(
+          Effect.sync(() => captured.push("refresh")).pipe(
+            Effect.andThen(Deferred.succeed(refreshFinished, undefined)),
+          ),
+        ),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* RunFinalization.RunFinalizationService;
+      yield* service.finalize({ threadId, runId, scopeId });
+      assert.deepEqual(captured, ["checkpoint", "repositories:/api"]);
+      yield* Deferred.fail(
+        failRefresh,
+        new RunFinalization.RunFinalizationRefreshError({
+          cwd: "/repo",
+          cause: new Error("Git command timed out"),
+        }),
+      );
+      yield* Deferred.await(refreshFinished);
+      assert.deepEqual(captured, ["checkpoint", "repositories:/api", "refresh"]);
+    }).pipe(Effect.provide(layer));
+  }),
+);

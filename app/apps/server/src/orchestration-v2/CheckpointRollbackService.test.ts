@@ -960,8 +960,13 @@ it.layer(ProjectionStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMe
 
         yield* history.rollback(2, false);
 
-        assert.deepEqual(history.rollbackCounts, [4]);
+        assert.deepEqual(history.rollbackCounts, [2]);
         assert.deepEqual(history.restored, []);
+        const { runs } = yield* history.store.getThreadRecords(history.threadId, ["runs"], {
+          runIds: [history.runId(2), history.runId(3)],
+        });
+        assert.equal(runs.find((run) => run.id === history.runId(2))?.status, "completed");
+        assert.equal(runs.find((run) => run.id === history.runId(3))?.status, "rolled_back");
       }),
     );
 

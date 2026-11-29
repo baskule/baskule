@@ -4,19 +4,24 @@ import { createServer } from "node:http";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { createRequire } from "node:module";
 import { globSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
 const requireWeb = createRequire(new URL("../app/apps/web/package.json", import.meta.url));
 const requireServer = createRequire(new URL("../app/apps/server/package.json", import.meta.url));
-const { _electron: electron } = requireWeb("playwright");
+const { chromium } = requireWeb("playwright");
 const { WebSocketServer } = requireServer("ws");
+const runFile = promisify(execFile);
+const startupTimeout = 60_000;
 const directory = await mkdtemp(join(tmpdir(), "baskule-package-"));
 const home = join(directory, "home");
 const evidence = resolve(".run/desktop-verification");
 await mkdir(evidence, { recursive: true });
 await mkdir(home);
-let app;
 const server = createServer(async (request, response) => {
   response.setHeader("content-type", "application/json");
   const authenticated = request.headers.cookie?.includes("baskule.session_token=desktop-test");
@@ -52,15 +57,73 @@ if (sourceMode) {
   executablePath = join(directory, "squashfs-root/baskule");
   launchArgs = ["--no-sandbox"];
 }
+const env = { ...process.env, HOME: home, BASKULE_HOME: join(directory, "state"), XDG_CONFIG_HOME: join(directory, "config"), XDG_DATA_HOME: join(directory, "data"), T3CODE_TELEMETRY_ENABLED: "false", LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8", LANGUAGE: "en_US:en" };
+delete env.ELECTRON_RUN_AS_NODE;
+delete env.VITE_DEV_SERVER_URL;
+
+// Packaged Electron disables the Node inspector, so attach to Chromium DevTools.
+function waitForDevToolsEndpoint(child) {
+  return new Promise((resolve, reject) => {
+    child.stderr.pipe(process.stderr, { end: false });
+    const lines = createInterface({ input: child.stderr });
+    const timer = setTimeout(() => fail(new Error("Desktop DevTools did not open")), startupTimeout);
+    const cleanUp = () => {
+      clearTimeout(timer);
+      lines.close();
+      child.off("error", fail);
+      child.off("exit", onExit);
+    };
+    const fail = (error) => {
+      cleanUp();
+      reject(error);
+    };
+    const onExit = (code, signal) => fail(new Error(`Desktop exited before DevTools opened (${code ?? signal})`));
+    child.once("error", fail);
+    child.once("exit", onExit);
+    lines.on("line", (line) => {
+      const endpoint = /^DevTools listening on (ws:\/\/\S+)$/.exec(line)?.[1];
+      if (!endpoint) return;
+      cleanUp();
+      resolve(endpoint);
+    });
+  });
+}
+
+let child;
+let browser;
 const launch = async () => {
-  const env = { ...process.env, HOME: home, BASKULE_HOME: join(directory, "state"), XDG_CONFIG_HOME: join(directory, "config"), XDG_DATA_HOME: join(directory, "data"), T3CODE_TELEMETRY_ENABLED: "false", LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8", LANGUAGE: "en_US:en" };
-  delete env.ELECTRON_RUN_AS_NODE;
-  delete env.VITE_DEV_SERVER_URL;
-  app = await electron.launch({ executablePath, args: launchArgs, env, timeout: 60_000 });
-  const page = await app.firstWindow();
+  child = spawn(executablePath, [...launchArgs, "--remote-debugging-port=0"], {
+    env,
+    stdio: ["ignore", "inherit", "pipe"],
+  });
+  const endpoint = await waitForDevToolsEndpoint(child);
+  browser = await chromium.connectOverCDP(endpoint, { timeout: startupTimeout });
+  const [context] = browser.contexts();
+  assert.ok(context, "Desktop exposed no browser context");
+  const page = context.pages()[0] ?? await context.waitForEvent("page", { timeout: startupTimeout });
   page.setDefaultTimeout(30_000);
   return page;
 };
+
+const stop = async () => {
+  try {
+    await browser?.close();
+  } finally {
+    browser = undefined;
+    const running = child;
+    child = undefined;
+    if (running?.pid && running.exitCode === null && running.signalCode === null) {
+      const exited = once(running, "exit");
+      running.kill("SIGTERM");
+      if (!(await Promise.race([exited, delay(10_000, null, { ref: false })]))) {
+        running.kill("SIGKILL");
+        await exited;
+        throw new Error("Desktop did not exit after SIGTERM");
+      }
+    }
+  }
+};
+
 try {
   let page = await launch();
   await page.getByRole("textbox", { name: "Server address or connection link" }).fill(origin);
@@ -85,14 +148,16 @@ try {
     socket.onerror = () => { clearTimeout(timeout); reject(new Error("Socket upgrade failed")); };
   }), origin);
   assert.equal(socketMessage, "native-cookie-ok");
-  await app.close(); app = null;
+  await stop();
   page = await launch();
   await page.waitForURL((url) => url.pathname === "/");
   assert.equal(await page.evaluate(async () => (await (await fetch("/api/baskule/me")).json()).user.id), "desktop-user");
   assert.equal(await page.evaluate(() => window.desktopBridge.getBaskuleServer()), origin);
-  await app.evaluate(({ app }, link) => {
-    app.emit("second-instance", {}, ["baskule", link]);
-  }, `baskule://connect?server=${encodeURIComponent(origin)}`);
+  const link = `baskule://connect?server=${encodeURIComponent(origin)}`;
+  await runFile(executablePath, [...launchArgs, link], { env, timeout: startupTimeout }).catch((error) => {
+    // The second process interrupts startup after handing the link to the running app.
+    if (error.code !== 130) throw error;
+  });
   const connectionDialog = page.getByRole("dialog");
   await connectionDialog.getByRole("button", { name: "Review connection", exact: true }).click();
   await connectionDialog.getByText(origin, { exact: true }).waitFor();
@@ -103,9 +168,12 @@ try {
   assert.equal(await page.evaluate(() => window.desktopBridge.getBaskuleServer()), origin);
   console.log(`${sourceMode ? "Source" : "Packaged"} desktop: bundled renderer, native IPC, server discovery, sign-in, space WebSocket cookies, and restart persistence passed.`);
 } finally {
-  await app?.close();
-  sockets.close();
-  server.closeAllConnections();
-  await new Promise((resolve) => server.close(resolve));
-  await rm(directory, { recursive: true, force: true });
+  try {
+    await stop();
+  } finally {
+    sockets.close();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    await rm(directory, { recursive: true, force: true });
+  }
 }

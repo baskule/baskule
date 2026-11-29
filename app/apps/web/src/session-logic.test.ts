@@ -1412,11 +1412,11 @@ describe("HTML renders in the timeline", () => {
   const rowsFor = (
     entries: TimelineEntry[],
     expanded: boolean,
-    toolCallVisibility?: ToolCallVisibility,
+    toolCallVisibility: ToolCallVisibility = "hideAll",
   ) =>
     deriveMessagesTimelineRows({
       timelineEntries: entries,
-      ...(toolCallVisibility === undefined ? {} : { toolCallVisibility }),
+      toolCallVisibility,
       latestRun: {
         runId,
         status: "completed",

@@ -3945,15 +3945,31 @@ it.effect("a side chat that opens with /goal gets its context on the next questi
 it.effect("an agent's auto send steers past its own explicitly queued message", () =>
   Effect.gen(function* () {
     const name = "agent-auto-after-explicit-queue";
-    const { started, steered, layer, startFirstTurn } = yield* nextTurnSelectionHarness(name);
+    const { cwd, started, steered, layer, startFirstTurn } = yield* nextTurnSelectionHarness(name);
     yield* Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
       const manager = yield* ThreadManagementService.ThreadManagementService;
       const threadId = yield* startFirstTurn;
+      const projectId = ProjectId.make(`project:${name}`);
+      const senderThreadId = ThreadId.make("thread:sender");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create-sender"),
+        threadId: senderThreadId,
+        projectId,
+        title: "Sender",
+        modelSelection: runSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: cwd,
+        createdBy: "user",
+        creationSource: "web",
+      });
       const send = (text: string, mode: "auto" | "queue") =>
         manager.sendToThread({
-          projectId: ProjectId.make(`project:${name}`),
+          projectId,
           threadId,
           commandId: CommandId.make(text),
           messageId: MessageId.make(text),
@@ -3962,7 +3978,7 @@ it.effect("an agent's auto send steers past its own explicitly queued message", 
           mode,
           createdBy: "agent",
           creationSource: "mcp",
-          senderThreadId: ThreadId.make("thread:sender"),
+          senderThreadId,
         });
       const later = yield* send("later", "queue");
       const now = yield* send("now", "auto");
@@ -3991,7 +4007,13 @@ it.effect("an agent's auto send steers past its own explicitly queued message", 
       Effect.provide(
         ThreadManagementService.layer.pipe(
           Layer.provideMerge(layer),
-          Layer.provide(ServerSettings.layerTest()),
+          Layer.provide(
+            ServerSettings.layerTest({
+              providerInstances: {
+                [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+              },
+            }),
+          ),
           Layer.provide(
             CommandReceiptStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
           ),
