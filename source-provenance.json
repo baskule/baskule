@@ -22,6 +22,15 @@
       "upstreamCommit": "4651bfd502bae6ba56625a952bd5f87de3625a8d"
     }
   ],
+  "dependencies": [
+    {
+      "packages": ["@earendil-works/pi-agent-core", "@earendil-works/pi-ai", "@earendil-works/pi-codemode", "@earendil-works/pi-coding-agent"],
+      "upstream": "https://github.com/earendil-works/pi",
+      "license": "MIT",
+      "upstreamTag": "v1.7.0",
+      "upstreamCommit": "fb0fe823539f6d04850f6e34748c01f01f212e1f"
+    }
+  ],
   "notes": [
     "Baskule includes fork modifications. Upstream licences and third-party notices are retained in their source directories."
   ]

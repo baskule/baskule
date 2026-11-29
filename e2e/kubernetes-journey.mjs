@@ -102,7 +102,7 @@ try {
     pass("fake chat streams through the platform WebSocket");
     const coldNodeImages = objects("get", "nodes").items.flatMap(node => node.status.images ?? []).flatMap(image => image.names);
     const cold = !coldNodeImages.some(name => name.includes("/baskule-computer:"));
-    const toolThread = await api.launch(client, projectId, '[[fake:tool shell {"command":"printf KUBERNETES_DISK_OK > /sandbox/space/kubernetes-proof.txt; cat /sandbox/space/kubernetes-proof.txt"}]]');
+    const toolThread = await api.launch(client, projectId, '[[fake:tool bash {"command":"printf KUBERNETES_DISK_OK > /sandbox/space/kubernetes-proof.txt; cat /sandbox/space/kubernetes-proof.txt"}]]');
     const tool = api.watchThread(client, toolThread);
     await api.waitFor("computer exec", () => tool.settled() && tool.assistantText().includes("KUBERNETES_DISK_OK"), 300_000);
     tool.stop();

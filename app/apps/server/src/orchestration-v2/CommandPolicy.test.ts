@@ -602,7 +602,7 @@ layer("CommandPolicyV2", (it) => {
           threadId,
           sourceBusy: false,
           hasNativeTurnBoundary: false,
-          providerInstanceId: ProviderInstanceId.make("opencode"),
+          providerInstanceId: ProviderInstanceId.make("pi"),
           capabilities: capabilities((current) => ({
             ...current,
             threads: {

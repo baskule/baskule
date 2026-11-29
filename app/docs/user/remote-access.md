@@ -51,7 +51,7 @@ Provider CLIs must be on the `PATH` of a non-interactive login shell there;
 check with:
 
 ```bash
-ssh user@example.com 'sh -lc "command -v opencode"'
+ssh user@example.com 'sh -lc "command -v pi"'
 ```
 
 T3 Code cannot answer a second sign-in prompt such as a Duo code. On macOS and

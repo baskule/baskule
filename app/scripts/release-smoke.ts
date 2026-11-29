@@ -30,7 +30,7 @@ const workspaceFiles = [
   "packages/tailscale/package.json",
   "packages/provider-core/package.json",
   "packages/provider-testing/package.json",
-  "packages/provider-opencode/package.json",
+  "packages/provider-pi/package.json",
   "scripts/package.json",
 ] as const;
 

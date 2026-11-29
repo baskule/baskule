@@ -103,7 +103,7 @@ const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
 });
 
 const modelSelection = {
-  instanceId: ProviderInstanceId.make("opencode"),
+  instanceId: ProviderInstanceId.make("pi"),
   model: "gpt-5.4",
 } satisfies ModelSelection;
 const alternateInstanceId = ProviderInstanceId.make("codex_alternate");
@@ -131,7 +131,7 @@ const layerProjectServiceTest = Layer.mock(ProjectService.ProjectService)({
   getById: () => Effect.succeedNone,
 });
 
-const driver = ProviderDriverKind.make("opencode");
+const driver = ProviderDriverKind.make("pi");
 const orchestrationAdapter = {
   instanceId: modelSelection.instanceId,
   driver,
@@ -165,15 +165,15 @@ const alternateProviderInstance = {
     instanceId: alternateInstanceId,
   },
 } satisfies ProviderInstance;
-const legacyOpenCodeInstanceId = ProviderInstanceId.make("opencode_pre_2_2_5");
-const legacyOpenCodeProviderInstance = {
+const legacyPiInstanceId = ProviderInstanceId.make("pi_pre_2_2_5");
+const legacyPiProviderInstance = {
   ...providerInstance,
-  instanceId: legacyOpenCodeInstanceId,
-  continuationIdentity: { driverKind: driver, continuationKey: "opencode:pre-2.2.5" },
-  displayName: "OpenCode before 2.2.5",
+  instanceId: legacyPiInstanceId,
+  continuationIdentity: { driverKind: driver, continuationKey: "pi:pre-2.2.5" },
+  displayName: "Pi before 2.2.5",
   orchestrationAdapter: {
     ...orchestrationAdapter,
-    instanceId: legacyOpenCodeInstanceId,
+    instanceId: legacyPiInstanceId,
     getCapabilities: () =>
       Effect.succeed({
         ...FULL_TEST_PROVIDER_CAPABILITIES,
@@ -187,14 +187,14 @@ const layerTestProviderInstanceRegistry = Layer.merge(
   Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
     getInstance: (instanceId) =>
       Effect.succeed(
-        [providerInstance, alternateProviderInstance, legacyOpenCodeProviderInstance].find(
+        [providerInstance, alternateProviderInstance, legacyPiProviderInstance].find(
           (instance) => instanceId === instance.instanceId,
         ),
       ),
     listInstances: Effect.succeed([
       providerInstance,
       alternateProviderInstance,
-      legacyOpenCodeProviderInstance,
+      legacyPiProviderInstance,
     ]),
     listUnavailable: Effect.succeed([]),
     streamChanges: Stream.empty,

@@ -32,10 +32,10 @@ import {
 
 const CODEX_DRIVER = ProviderDriverKind.make("codex");
 const NATIVE_CLI_DRIVER = ProviderDriverKind.make("nativeCli");
-const OPENCODE_DRIVER = ProviderDriverKind.make("opencode");
+const PI_DRIVER = ProviderDriverKind.make("pi");
 const CODEX_INSTANCE_ID = ProviderInstanceId.make("codex");
 const NATIVE_CLI_INSTANCE_ID = ProviderInstanceId.make("nativeCli");
-const OPENCODE_INSTANCE_ID = ProviderInstanceId.make("opencode");
+const PI_INSTANCE_ID = ProviderInstanceId.make("pi");
 const encoder = new TextEncoder();
 
 // Pin Linux so raw command/args assertions bypass Windows shim resolution.
@@ -53,11 +53,11 @@ function lifecycleFor(provider: ProviderDriverKind): ProviderMaintenanceCapabili
   }
   return makeProviderMaintenanceCapabilities({
     provider,
-    packageName: provider === OPENCODE_DRIVER ? "opencode-ai" : "@openai/codex",
+    packageName: provider === PI_DRIVER ? "@earendil-works/pi-coding-agent" : "@openai/codex",
     updateExecutable: "npm",
     updateArgs:
-      provider === OPENCODE_DRIVER
-        ? ["install", "-g", "opencode-ai@latest"]
+      provider === PI_DRIVER
+        ? ["install", "-g", "@earendil-works/pi-coding-agent@latest"]
         : ["install", "-g", "@openai/codex@latest"],
     updateLockKey: "npm-global",
   });
@@ -83,10 +83,10 @@ const baseNativeCliProvider: ServerProvider = {
   driver: NATIVE_CLI_DRIVER,
 };
 
-const baseOpenCodeProvider: ServerProvider = {
+const basePiProvider: ServerProvider = {
   ...baseProvider,
-  instanceId: OPENCODE_INSTANCE_ID,
-  driver: OPENCODE_DRIVER,
+  instanceId: PI_INSTANCE_ID,
+  driver: PI_DRIVER,
 };
 
 const layerLatestVersionHttpClient = (version: string) =>
@@ -230,7 +230,7 @@ const makeTestRunner = (
   manifest: ModelManifest.ModelManifestData = {
     version: 1,
     currentModels: {},
-    compatibility: [CODEX_DRIVER, OPENCODE_DRIVER].map((driver) => ({
+    compatibility: [CODEX_DRIVER, PI_DRIVER].map((driver) => ({
       driver,
       t3CodeRange: ">=0.0.42",
       ranges: [],
@@ -554,10 +554,10 @@ it.effect.each([
   },
   { mode: "legacy", version: "1.14.20", installation: {}, status: "succeeded" },
 ] as const)(
-  "verifies the $mode OpenCode update using the refreshed installation",
+  "verifies the $mode Pi update using the refreshed installation",
   ({ mode, version, installation, status }) => {
     const calls: string[] = [];
-    const capabilities = lifecycleFor(OPENCODE_DRIVER);
+    const capabilities = lifecycleFor(PI_DRIVER);
     const pinnedCapabilities = {
       ...capabilities,
       update: { ...capabilities.update!, lockKey: "npm-global:/fixture" },
@@ -567,7 +567,7 @@ it.effect.each([
       currentModels: {},
       compatibility: [
         {
-          driver: OPENCODE_DRIVER,
+          driver: PI_DRIVER,
           t3CodeRange: ">=0.0.42",
           recommendedVersion: "1.14.20",
           ranges: [{ range: "=1.14.20", status: "supported" }],
@@ -575,7 +575,7 @@ it.effect.each([
       ],
     };
     return Effect.gen(function* () {
-      const { registry, providersRef } = yield* makeRegistry({ ...baseOpenCodeProvider, version });
+      const { registry, providersRef } = yield* makeRegistry({ ...basePiProvider, version });
       const httpClient = yield* HttpClient.HttpClient;
       const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
       const updater = yield* makeTestRunner(
@@ -594,7 +594,7 @@ it.effect.each([
             Effect.gen(function* () {
               assert.strictEqual(calls.length, 1);
               const refreshed = yield* enrichProviderSnapshotWithVersionAdvisory(
-                { ...baseOpenCodeProvider, version, ...installation },
+                { ...basePiProvider, version, ...installation },
                 pinnedCapabilities,
               ).pipe(
                 Effect.provideService(HttpClient.HttpClient, httpClient),
@@ -612,7 +612,7 @@ it.effect.each([
       );
 
       const result = yield* updater.updateProvider({
-        provider: OPENCODE_DRIVER,
+        provider: PI_DRIVER,
         ...(mode.startsWith("default") ? {} : { targetVersion: "1.14.20" }),
       });
 
@@ -620,17 +620,11 @@ it.effect.each([
         calls,
         mode === "default-precurrent"
           ? []
-          : [`npm install -g opencode-ai@${mode.startsWith("default") ? "latest" : "1.14.20"}`],
+          : [`npm install -g @earendil-works/pi-coding-agent@${mode.startsWith("default") ? "latest" : "1.14.20"}`],
       );
       const provider = result.providers[0];
       assert.ok(provider);
       assert.strictEqual(provider.updateState?.status, status);
-      if (mode === "default" || mode === "default-precurrent" || mode === "targeted") {
-        assert.strictEqual(
-          provider.updateState?.message,
-          "OpenCode CLI updated. Restart the configured local OpenCode server to use the new version.",
-        );
-      }
       assert.strictEqual(provider.version, version);
       assert.strictEqual("installedVersion" in provider, mode !== "legacy");
       if (mode === "default-precurrent") return;

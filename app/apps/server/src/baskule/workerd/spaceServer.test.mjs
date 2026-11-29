@@ -8,7 +8,7 @@ import * as NodeSqlite from "node:sqlite";
 import * as NodeChildProcess from "node:child_process";
 
 // Bundle the real hosted composition and expose its attachment registry only inside this fixture.
-test("the real Space server unregisters routes and attachments across release boundaries", async () => {
+test("the real Space server unregisters attachments across release boundaries without wrapping fetch", async () => {
   const here = NodeURL.fileURLToPath(new URL(".", import.meta.url));
   const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "space-server-release-"));
   const suffix = crypto.randomUUID();
@@ -16,6 +16,7 @@ test("the real Space server unregisters routes and attachments across release bo
   const builder = NodePath.join(here, `.release-${suffix}.mjs`);
   const outfile = NodePath.join(dir, "fixture.mjs");
   const previousRequire = globalThis.require;
+  const previousFetch = globalThis.fetch;
   const databases = [];
   const makeStorage = (onQuery = () => {}) => {
     const db = new NodeSqlite.DatabaseSync(":memory:");
@@ -84,12 +85,10 @@ test("the real Space server unregisters routes and attachments across release bo
       },
     });
     const attachments = "/baskule/spaces/release-after-build/userdata/attachments";
-    expect(await (await fetch("http://agent/release-after-build/oc/api/model")).text()).toBe(
-      "agent route",
-    );
+    expect(globalThis.fetch).toBe(previousFetch);
     expect(attachmentFs.readdirSync(attachments)).toEqual([]);
     release();
-    expect((await fetch("http://agent/release-after-build/oc/api/model")).status).toBe(502);
+    expect(globalThis.fetch).toBe(previousFetch);
     expect(() => attachmentFs.readdirSync(attachments)).toThrow(/ENOENT/);
     await server.dispose();
     server = undefined;
@@ -103,7 +102,7 @@ test("the real Space server unregisters routes and attachments across release bo
         },
       }),
     ).rejects.toThrow("Space cell is released");
-    expect((await fetch("http://agent/release-before-router/oc/api/model")).status).toBe(502);
+    expect(globalThis.fetch).toBe(previousFetch);
     expect(() =>
       attachmentFs.readdirSync("/baskule/spaces/release-before-router/userdata/attachments"),
     ).toThrow(/ENOENT/);
@@ -126,7 +125,7 @@ test("the real Space server unregisters routes and attachments across release bo
       }),
     ).rejects.toThrow("cell released");
     expect(releasedDuringBuild).toBe(true);
-    expect((await fetch("http://agent/release-during-build/oc/api/model")).status).toBe(502);
+    expect(globalThis.fetch).toBe(previousFetch);
     expect(() =>
       attachmentFs.readdirSync("/baskule/spaces/release-during-build/userdata/attachments"),
     ).toThrow(/ENOENT/);

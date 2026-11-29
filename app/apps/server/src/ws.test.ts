@@ -2,7 +2,6 @@ import { assert, it } from "@effect/vitest";
 import {
   EventId,
   MessageId,
-  mcpClientScopes,
   ProjectId,
   ThreadId,
   TurnItemId,

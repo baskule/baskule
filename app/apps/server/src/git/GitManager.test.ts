@@ -524,15 +524,15 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const { manager } = yield* makeManager({
         serverSettings: {
           providerInstances: {
-            [ProviderInstanceId.make("opencode")]: {
-              driver: ProviderDriverKind.make("opencode"),
+            [ProviderInstanceId.make("pi")]: {
+              driver: ProviderDriverKind.make("pi"),
               enabled: true,
             },
           },
           projectSettingsOverrides: {
             [projectId]: {
               textGenerationModelSelection: {
-                instanceId: ProviderInstanceId.make("opencode"),
+                instanceId: ProviderInstanceId.make("pi"),
                 model: "project-writer",
               },
             },
@@ -565,10 +565,10 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const projectId = ProjectId.make("project:git-settings");
       const threadId = ThreadId.make("thread:git-settings");
       const projectModel: ModelSelection = {
-        instanceId: ProviderInstanceId.make("opencode"),
+        instanceId: ProviderInstanceId.make("pi"),
         model: "gpt-project-writer",
       };
-      const providerInstanceId = ProviderInstanceId.make("opencode");
+      const providerInstanceId = ProviderInstanceId.make("pi");
       const createdAt = DateTime.makeUnsafe("2026-09-27T00:00:00.000Z");
       let generatedModelSelection:
         | TextGeneration.CommitMessageGenerationInput["modelSelection"]
@@ -576,7 +576,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
 
       const { manager } = yield* makeManager({
         serverSettings: {
-          providerInstances: { [providerInstanceId]: { driver: "opencode", enabled: true } },
+          providerInstances: { [providerInstanceId]: { driver: "pi", enabled: true } },
           projectSettingsOverrides: { [projectId]: { textGenerationModelSelection: projectModel } },
         },
         textGeneration: {

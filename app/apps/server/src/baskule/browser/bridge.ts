@@ -199,7 +199,7 @@ const server = NodeHttp.createServer(async (req, res) => {
             thread: {
               threadId: ThreadId.make(input.threadId),
               providerSessionId: input.agentSessionId ?? "baskule-agent",
-              providerInstanceId: ProviderInstanceId.make("opencode"),
+              providerInstanceId: ProviderInstanceId.make("pi"),
             },
             client: undefined,
             requestNamespace: "baskule",

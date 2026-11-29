@@ -71,7 +71,7 @@ it("a model picked for an existing thread reaches the server before any message 
     expect(modelSets()).toEqual([
       expect.objectContaining({
         threadId: thread.id,
-        modelSelection: expect.objectContaining({ instanceId: "opencode", model: "gpt-5.5" }),
+        modelSelection: expect.objectContaining({ instanceId: "pi", model: "gpt-5.5" }),
       }),
     ]),
   );

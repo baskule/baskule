@@ -42,16 +42,16 @@ import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { FULL_TEST_PROVIDER_CAPABILITIES } from "./testProviderCapabilities.ts";
 const PRIMARY_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("opencode_primary"),
+  instanceId: ProviderInstanceId.make("pi_primary"),
   model: "openai/gpt-6-luna",
 };
 const SECONDARY_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("opencode_secondary"),
+  instanceId: ProviderInstanceId.make("pi_secondary"),
   model: "anthropic/claude-sonnet-4-6",
 };
 
-const PRIMARY_DRIVER = ProviderDriverKind.make("opencode");
-const SECONDARY_DRIVER = ProviderDriverKind.make("opencode");
+const PRIMARY_DRIVER = ProviderDriverKind.make("pi");
+const SECONDARY_DRIVER = ProviderDriverKind.make("pi");
 
 interface CapturedTurn {
   readonly driver: ProviderDriverKind;
@@ -625,7 +625,7 @@ describe("orchestration v2 provider switching", () => {
           ${importedProjectId},
           'Imported provider switch project',
           ${cwd},
-          '{"instanceId":"opencode_primary","model":"gpt-5.4"}',
+          '{"instanceId":"pi_primary","model":"gpt-5.4"}',
           '[]',
           '2026-01-01T00:00:00.000Z',
           '2026-01-01T00:00:00.000Z',
@@ -653,7 +653,7 @@ describe("orchestration v2 provider switching", () => {
           ${importedThreadId},
           ${importedProjectId},
           'Imported provider switch thread',
-          '{"instanceId":"opencode_primary","model":"gpt-5.4"}',
+          '{"instanceId":"pi_primary","model":"gpt-5.4"}',
           'full-access',
           'default',
           'main',
@@ -780,8 +780,8 @@ describe("orchestration v2 provider switching", () => {
         assert.deepEqual(
           projection.runs.map((run) => [run.providerInstanceId, run.status]),
           [
-            ["opencode_primary", "failed"],
-            ["opencode_secondary", "completed"],
+            ["pi_primary", "failed"],
+            ["pi_secondary", "completed"],
           ],
         );
         assert.sameDeepMembers(

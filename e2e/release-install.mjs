@@ -382,7 +382,7 @@ async function exercise(w, base, endpoint) {
     await api.waitFor("fake chat answered", () => state.settled() && state.assistantText().includes("RELEASE_INSTALL_CHAT_OK"), 180_000);
     state.stop();
     // Drive a real computer through the platform's configured computerd endpoint.
-    const toolThread = await api.launch(client, projectId, '[[fake:tool shell {"command":"printf RELEASE_INSTALL_DISK_OK > /sandbox/space/release-proof.txt; cat /sandbox/space/release-proof.txt"}]]');
+    const toolThread = await api.launch(client, projectId, '[[fake:tool bash {"command":"printf RELEASE_INSTALL_DISK_OK > /sandbox/space/release-proof.txt; cat /sandbox/space/release-proof.txt"}]]');
     const tool = api.watchThread(client, toolThread);
     await api.waitFor("computer command answered", () => tool.settled() && tool.assistantText().includes("RELEASE_INSTALL_DISK_OK"), 240_000);
     tool.stop();

@@ -6,8 +6,10 @@ import {
   ORCHESTRATION_V2_WS_METHODS as O,
   WS_METHODS as W,
   type AuthEnvironmentScope,
+  type ModelSelection,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
 
 /** Selected features → methods. */
 export const BASKULE_ALLOWED_METHODS: ReadonlySet<string> = new Set<string>([
@@ -123,9 +125,7 @@ export const BASKULE_ALLOWED_COMMANDS: ReadonlySet<string> = new Set<string>([
   // title regeneration (server-produced).
 ]);
 
-// The embedded OpenCode agent gets chat/delegation, queue/questions, attachments, scheduling,
-// secrets, inline HTML and shared-browser tools through the platform bridge.
-// Host Chrome (html_preview), project/worktree, pull-request, device and environment tools stay off.
+// Browser tools must target the space's shared browser. html_preview requires a desktop connection.
 export const BASKULE_ALLOWED_MCP_TOOLS: ReadonlySet<string> = new Set<string>([
   "orchestrator_capabilities",
   "delegate_task",
@@ -174,6 +174,7 @@ export const BASKULE_ALLOWED_MCP_TOOLS: ReadonlySet<string> = new Set<string>([
 export interface BaskuleRpcPolicyService {
   readonly methods: ReadonlySet<string>;
   readonly commands: ReadonlySet<string>;
+  readonly modelSelection?: ModelSelection;
   /** MCP tools T3 registers on `/mcp`; the others are not registered at all. */
   readonly mcpTools?: ReadonlySet<string>;
 }
@@ -182,6 +183,13 @@ export class BaskuleRpcPolicy extends Context.Reference<BaskuleRpcPolicyService 
   "baskule/BaskuleRpcPolicy",
   { defaultValue: () => undefined },
 ) {}
+
+export const managedLaunchModelSelection = Effect.map(
+  BaskuleRpcPolicy,
+  (policy) =>
+    <A extends ModelSelection | undefined>(saved: A): ModelSelection | A =>
+      policy?.modelSelection ?? saved,
+);
 
 export const BASKULE_POLICY: BaskuleRpcPolicyService = {
   methods: BASKULE_ALLOWED_METHODS,

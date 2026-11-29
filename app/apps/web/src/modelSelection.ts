@@ -39,7 +39,7 @@ import {
 } from "./providerInstances";
 import { sortModelsForProviderInstance } from "./modelOrdering";
 export const MAX_CUSTOM_MODEL_LENGTH = 256;
-const DEFAULT_TEXT_GENERATION_INSTANCE_ID = ProviderInstanceId.make("opencode");
+const DEFAULT_TEXT_GENERATION_INSTANCE_ID = ProviderInstanceId.make("pi");
 
 // Legacy per-driver buckets would leak custom-instance models into stock instances.
 export function readInstanceCustomModels(
@@ -394,10 +394,6 @@ export function getTextGenerationModelOptionsByInstance(
   );
 }
 
-export function selectsPlanAgent(options: ModelSelection["options"]): boolean {
-  return options?.some((option) => option.id === "agent" && option.value === "plan") ?? false;
-}
-
 export function resolveAppModelSelectionState(
   settings: UnifiedSettings,
   providers: ReadonlyArray<ServerProvider>,
@@ -439,7 +435,6 @@ export function resolveAppModelSelectionState(
       model,
       models: entry.models,
       modelOptions: selectedEntry ? selection.options : undefined,
-      includePlanAgent: selectsPlanAgent(selection.options),
     });
 
     return createModelSelection(entry.instanceId, model, modelOptionsForDispatch);

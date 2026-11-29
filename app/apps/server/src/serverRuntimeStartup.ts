@@ -185,7 +185,7 @@ const recordStartupHeartbeat = Effect.gen(function* () {
 });
 
 export const getAutoBootstrapThreadModelSelection = (): ModelSelection => ({
-  instanceId: ProviderInstanceId.make("opencode"),
+  instanceId: ProviderInstanceId.make("pi"),
   model: DEFAULT_MODEL,
 });
 

@@ -176,7 +176,7 @@ describe("threadHtmlRenderAttachmentIds", () => {
     ).toEqual([own]);
   });
 
-  it("includes pages an OpenCode Code Mode execute script returned", () => {
+  it("includes pages an Pi Code Mode execute script returned", () => {
     const own = createAttachmentId("thread-a", "html")!;
     expect(
       threadHtmlRenderAttachmentIds("thread-a", [

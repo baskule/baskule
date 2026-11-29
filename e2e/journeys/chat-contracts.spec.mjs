@@ -1,5 +1,4 @@
 import { test, expect } from "./fixtures.mjs";
-import { readFileSync } from "node:fs";
 
 test("configured model replaces retired selections and streams a server-stamped author", { tag: ["@feature:personal-chat"] }, async ({ people, api, fakeLlm }) => {
   const c = await people.alice.rpc(api.personalSpace(people.alice));
@@ -8,7 +7,7 @@ test("configured model replaces retired selections and streams a server-stamped 
     const marker = `start-${crypto.randomUUID().slice(0, 8)}`;
     const launched = await c.ok("orchestration.launchThread", {
       commandId: crypto.randomUUID(), projectId, title: `Order ${marker}`, generateTitle: false,
-      modelSelection: { instanceId: "opencode", model: "custom/retired-model" },
+      modelSelection: { instanceId: "pi", model: "custom/retired-model" },
       runtimeMode: "full-access", interactionMode: "default", workspaceStrategy: { type: "root" },
       initialMessage: { text: `Order ${marker} [[fake:long 80]] [[fake:delay 40]]`, attachments: [], author: { id: "forged", name: "Mallory" } },
     });
@@ -25,13 +24,13 @@ test("configured model replaces retired selections and streams a server-stamped 
     await expect.poll(async () => {
       const config = await c.ok("server.getConfig", {});
       return config.providers.map((p) => ({ instanceId: p.instanceId, models: p.models.map((m) => m.slug) }));
-    }, { message: "configured model catalog hydrated", timeout: 60_000 }).toEqual([{ instanceId: "opencode", models: ["custom/fake-model"] }]);
+    }, { message: "configured model catalog hydrated", timeout: 60_000 }).toEqual([{ instanceId: "pi", models: ["default", "custom/fake-model"] }]);
     state.stop();
   } finally { c.close(); await c.closed; }
 });
 
 
-test("a new chat generates its title after starting exactly one session", { tag: ["@feature:personal-chat"] }, async ({ people, api, stack }) => {
+test("a new chat generates its title without replacing the chat session", { tag: ["@feature:personal-chat"] }, async ({ people, api, fakeLlm }) => {
   const c = await people.alice.rpc(api.personalSpace(people.alice));
   try {
     const projectId = (await c.ok("projects.ensureScratch", {})).projectId;
@@ -48,14 +47,12 @@ test("a new chat generates its title after starting exactly one session", { tag:
     expect(run.workStartedAt).toBe(run.requestedAt);
     const projection = await c.ok("orchestration.getThreadProjection", { threadId: id });
     const chatSession = projection.providerThreads.find((p) => p.id === run.providerThreadId)?.nativeThreadRef?.nativeId;
-    expect(chatSession).toMatch(/^ses_\w+$/);
-    // The chat and temporary title session share a directory. Compare their creation
-    // order and persisted identity, rather than clocks from V8 and the log collector.
-    const sessions = () => [...readFileSync(stack.logs.celld, "utf8").matchAll(/\[agent [^\]]+\] session (ses_\w+) at (\S+)/g)]
-      .filter((m) => m[2].includes(marker)).map((m) => m[1]);
-    await expect.poll(sessions, { message: "chat and title sessions are recorded" }).toHaveLength(2);
-    expect(sessions()[0]).toBe(chatSession);
-    expect(sessions()[1]).not.toBe(chatSession);
+    expect(chatSession).toMatch(/\.jsonl$/);
+    const requests = await fakeLlm.requests();
+    const calls = (Array.isArray(requests) ? requests : requests.requests)
+      .filter((request) => JSON.stringify(request).includes(marker));
+    expect(calls.filter((request) => JSON.stringify(request).includes("Generate a title that will help"))).toHaveLength(1);
+    expect(projection.providerThreads.filter((thread) => thread.nativeThreadRef?.nativeId === chatSession)).toHaveLength(1);
     state.stop(); shell.stop();
   } finally { c.close(); await c.closed; }
 });

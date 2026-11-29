@@ -51,8 +51,8 @@ import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
-const driver = ProviderDriverKind.make("opencode");
-const instanceId = ProviderInstanceId.make("opencode");
+const driver = ProviderDriverKind.make("pi");
+const instanceId = ProviderInstanceId.make("pi");
 const modelSelection = { instanceId, model: "test-model" };
 
 it.effect.each(
@@ -515,19 +515,27 @@ const composerSelection = {
 
 const supervised = { runtimeMode: "approval-required", interactionMode: "default" } as const;
 
+const piGoalProvider = { driver, supportsNativeGoals: false };
+const nativeGoalProvider = {
+  driver: ProviderDriverKind.make("antigravity"),
+  supportsNativeGoals: true,
+};
+
 const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function* (
   name: string,
   canRestart = false,
   canSteer = true,
   interruptTurn: Effect.Effect<void> = Effect.void,
   steeringAcceptsAttachments = true,
-  nativeGoals?: boolean,
+  provider?: typeof nativeGoalProvider,
   onSteer: (
     turn: ProviderAdapter.ProviderAdapterV2SteerInput,
   ) => Effect.Effect<void, ProviderAdapter.ProviderAdapterV2Error> = () => Effect.void,
   extraAdapters: ReadonlyArray<ProviderAdapter.ProviderAdapterV2["Service"]> = [],
 ) {
-  const driver = ProviderDriverKind.make("opencode");
+  const driver = provider?.driver ?? ProviderDriverKind.make("pi");
+  const instanceId = ProviderInstanceId.make(driver);
+  const selection = { ...runSelection, instanceId };
   const cwd = yield* checkpointWorkspace(name);
   const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
   const started: ProviderAdapter.ProviderAdapterV2TurnInput[] = [];
@@ -541,7 +549,7 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
       supportsActiveSteering: canSteer,
       supportsSteeringByInterruptRestart: canRestart,
       activeSteeringAcceptsAttachments: steeringAcceptsAttachments,
-      ...(nativeGoals === undefined ? {} : { supportsNativeGoals: nativeGoals }),
+      ...(provider === undefined ? {} : { supportsNativeGoals: provider.supportsNativeGoals }),
     },
   };
   const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
@@ -674,7 +682,7 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
       threadId,
       projectId: ProjectId.make(`project:${name}`),
       title: "Steer with changed options",
-      modelSelection: runSelection,
+      modelSelection: selection,
       runtimeMode: "full-access",
       interactionMode: "default",
       branch: null,
@@ -697,7 +705,7 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
       messageId: MessageId.make("message:first"),
       text: "first",
       attachments: [],
-      modelSelection: runSelection,
+      modelSelection: selection,
       dispatchMode: { type: "start_immediately" },
       createdBy: "user",
       creationSource: "web",
@@ -708,7 +716,17 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
     yield* (yield* ThreadCommandExecutor.ThreadCommandExecutor).withLock(threadId, Effect.void);
     return threadId;
   });
-  return { cwd, events, started, steered, steeredSelections, interrupted, layer, startFirstTurn };
+  return {
+    cwd,
+    events,
+    started,
+    steered,
+    steeredSelections,
+    interrupted,
+    layer,
+    startFirstTurn,
+    selection,
+  };
 });
 
 it.effect.each([
@@ -3196,15 +3214,8 @@ it.effect(
     }),
 );
 
-const goalHarness = Effect.fn("goalHarness")(function* (name: string, nativeGoals?: boolean) {
-  const harness = yield* nextTurnSelectionHarness(
-    name,
-    false,
-    true,
-    Effect.void,
-    true,
-    nativeGoals,
-  );
+const goalHarness = Effect.fn("goalHarness")(function* (name: string, provider = piGoalProvider) {
+  const harness = yield* nextTurnSelectionHarness(name, false, true, Effect.void, true, provider);
   const send = (id: string, text: string, delivery: "queue" | "auto", freshContext = false) =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -3215,7 +3226,7 @@ const goalHarness = Effect.fn("goalHarness")(function* (name: string, nativeGoal
         messageId: MessageId.make(`message:${id}`),
         text,
         attachments: [],
-        modelSelection: runSelection,
+        modelSelection: harness.selection,
         ...(freshContext ? { freshContext } : {}),
         ...(delivery === "queue"
           ? { dispatchMode: { type: "queue_after_active" } }
@@ -3244,13 +3255,17 @@ const goalHarness = Effect.fn("goalHarness")(function* (name: string, nativeGoal
   return { ...harness, send, read };
 });
 
-it.effect.each([undefined, false, true])(
-  "goal dispatch stops the active turn only with native support: %s",
-  (nativeGoals) =>
+it.effect.each([
+  piGoalProvider,
+  { ...nativeGoalProvider, supportsNativeGoals: false },
+  nativeGoalProvider,
+])(
+  "$driver goal dispatch stops the active turn only with native support: $supportsNativeGoals",
+  (provider) =>
     Effect.gen(function* () {
       const { steered, layer, startFirstTurn, send, read } = yield* goalHarness(
         "goal-steer",
-        nativeGoals,
+        provider,
       );
       yield* Effect.gen(function* () {
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
@@ -3261,9 +3276,9 @@ it.effect.each([undefined, false, true])(
 
         assert.deepEqual(steered, []);
         assert.deepEqual(yield* read(threadId), {
-          queue: nativeGoals === false ? ["queued", "/goal all tests pass"] : ["queued"],
-          started: nativeGoals === false ? ["first"] : ["first", "/goal all tests pass"],
-          stopRequested: nativeGoals !== false,
+          queue: provider.supportsNativeGoals ? ["queued"] : ["queued", "/goal all tests pass"],
+          started: provider.supportsNativeGoals ? ["first", "/goal all tests pass"] : ["first"],
+          stopRequested: provider.supportsNativeGoals,
         });
       }).pipe(Effect.provide(layer));
     }),
@@ -3271,13 +3286,16 @@ it.effect.each([undefined, false, true])(
 
 it.effect("starts a goal that names no model on the thread's model ahead of a queued pick", () =>
   Effect.gen(function* () {
-    const { started, layer, startFirstTurn, read } = yield* goalHarness("goal-ahead-of-pick");
+    const { started, layer, startFirstTurn, read, selection } = yield* goalHarness(
+      "goal-ahead-of-pick",
+      nativeGoalProvider,
+    );
     yield* Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
       const threadId = yield* startFirstTurn;
       for (const [id, text, modelSelection] of [
-        ["picked", "picked", composerSelection],
+        ["picked", "picked", { ...composerSelection, instanceId: selection.instanceId }],
         ["goal", "/goal all tests pass", undefined],
       ] as const) {
         yield* orchestrator.dispatch({
@@ -3302,7 +3320,7 @@ it.effect("starts a goal that names no model on the thread's model ahead of a qu
         started: ["first", "/goal all tests pass"],
         stopRequested: true,
       });
-      assert.deepEqual(started[1]?.modelSelection, runSelection);
+      assert.deepEqual(started[1]?.modelSelection, selection);
     }).pipe(Effect.provide(layer));
   }),
 );
@@ -3634,8 +3652,10 @@ it.effect("restarts the turn for a slash command sent as an explicit restart", (
 
 it.effect("promotes a queued goal by stopping the running turn", () =>
   Effect.gen(function* () {
-    const { started, steered, layer, startFirstTurn, send, read } =
-      yield* goalHarness("goal-promote");
+    const { started, steered, layer, startFirstTurn, send, read } = yield* goalHarness(
+      "goal-promote",
+      nativeGoalProvider,
+    );
     yield* Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
@@ -3670,6 +3690,7 @@ it.effect.each(["next", "/goal ship it", "fresh next"])(
     Effect.gen(function* () {
       const { events, layer, send, read, started, steered, startFirstTurn } = yield* goalHarness(
         `compaction-promote-${promoted.length}`,
+        nativeGoalProvider,
       );
       yield* Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -3703,12 +3724,12 @@ it.effect.each(["next", "/goal ship it", "fresh next"])(
         const turn = (yield* orchestrator.getThreadProjection(threadId)).providerTurns[0]!;
         yield* Queue.offer(events, {
           type: "provider_turn.updated",
-          driver,
+          driver: nativeGoalProvider.driver,
           providerTurn: { ...turn, status: "completed", completedAt: yield* DateTime.now },
         });
         yield* Queue.offer(events, {
           type: "turn.terminal",
-          driver,
+          driver: nativeGoalProvider.driver,
           providerThreadId: turn.providerThreadId,
           providerTurnId: turn.id,
           runOrdinal: started[0]!.runOrdinal,
@@ -3775,7 +3796,10 @@ it.effect.each(["next", "/goal ship it", "fresh next"])(
 
 it.effect("stops a turn that is still starting when a goal is sent into it", () =>
   Effect.gen(function* () {
-    const { cwd, layer, send, started } = yield* goalHarness("goal-during-start");
+    const { cwd, layer, send, started, selection } = yield* goalHarness(
+      "goal-during-start",
+      nativeGoalProvider,
+    );
     yield* Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
@@ -3786,7 +3810,7 @@ it.effect("stops a turn that is still starting when a goal is sent into it", () 
         threadId,
         projectId: ProjectId.make("project:goal-during-start"),
         title: "Goal during start",
-        modelSelection: runSelection,
+        modelSelection: selection,
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: null,
@@ -3826,8 +3850,10 @@ it.effect("stops a turn that is still starting when a goal is sent into it", () 
 
 it.effect("stops the running turn when a goal clear ends the goal driving it", () =>
   Effect.gen(function* () {
-    const { events, layer, startFirstTurn, send, read, steered } =
-      yield* goalHarness("goal-clear-active");
+    const { events, layer, startFirstTurn, send, read, steered } = yield* goalHarness(
+      "goal-clear-active",
+      { driver: ProviderDriverKind.make("codex"), supportsNativeGoals: true },
+    );
     yield* Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
@@ -3845,7 +3871,7 @@ it.effect("stops the running turn when a goal clear ends the goal driving it", (
       );
       yield* Queue.offer(events, {
         type: "provider_thread.updated",
-        driver,
+        driver: providerThread.driver,
         providerThread: {
           ...providerThread,
           goal: { objective: "all tests pass", status: "active" },
@@ -4010,7 +4036,7 @@ it.effect("an agent's auto send steers past its own explicitly queued message", 
           Layer.provide(
             ServerSettings.layerTest({
               providerInstances: {
-                [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+                [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: true },
               },
             }),
           ),

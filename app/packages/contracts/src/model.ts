@@ -120,28 +120,28 @@ export type CustomModelEntry = typeof CustomModelEntry.Type;
 export const CustomModelSetting = Schema.Union([Schema.String, CustomModelEntry]);
 export type CustomModelSetting = typeof CustomModelSetting.Type;
 
-const OPENCODE_DRIVER_KIND = ProviderDriverKind.make("opencode");
+const PI_DRIVER_KIND = ProviderDriverKind.make("pi");
 
-/** An OpenCode `<providerID>/<modelID>` slug; deployments pick their own in settings. */
-export const DEFAULT_MODEL = "openai/gpt-5";
+/** Pi resolves this slug to the session’s active model. */
+export const DEFAULT_MODEL = "default";
 export const DEFAULT_TEXT_GENERATION_MODEL = DEFAULT_MODEL;
 
 export const DEFAULT_MODEL_BY_PROVIDER: Partial<Record<ProviderDriverKind, string>> = {
-  [OPENCODE_DRIVER_KIND]: DEFAULT_MODEL,
+  [PI_DRIVER_KIND]: DEFAULT_MODEL,
 };
 
 export const DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER: Partial<
   Record<ProviderDriverKind, string>
 > = {
-  [OPENCODE_DRIVER_KIND]: DEFAULT_TEXT_GENERATION_MODEL,
+  [PI_DRIVER_KIND]: DEFAULT_TEXT_GENERATION_MODEL,
 };
 
 export const MODEL_SLUG_ALIASES_BY_PROVIDER: Partial<
   Record<ProviderDriverKind, Record<string, string>>
 > = {
-  [OPENCODE_DRIVER_KIND]: {},
+  [PI_DRIVER_KIND]: {},
 };
 
 export const PROVIDER_DISPLAY_NAMES: Partial<Record<ProviderDriverKind, string>> = {
-  [OPENCODE_DRIVER_KIND]: "OpenCode",
+  [PI_DRIVER_KIND]: "Pi",
 };

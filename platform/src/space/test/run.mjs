@@ -25,7 +25,7 @@ const only = args.includes("--only") ? new Set(args[args.indexOf("--only") + 1].
 
 const alice = { userId: "u-alice", name: "Alice", email: "alice@example.test", role: "member", sessionId: "ba-alice-1", spaceRole: "owner" };
 const bob = { userId: "u-bob", name: "Bob", email: "bob@example.test", role: "member", sessionId: "ba-bob-1", spaceRole: "member" };
-const MODEL = { instanceId: "opencode", model: "mistral/fake-model" };
+const MODEL = { instanceId: "pi", model: "mistral/fake-model" };
 
 const procs = {};
 const results = [];
@@ -182,7 +182,12 @@ async function main() {
     const response = await http("/s/native-release/api/orchestration/shell", { headers: { ...as(alice), "x-t3-orchestration-protocol": "2" } });
     if (!response.ok) throw new Error(`real Space failed to boot: ${response.status} ${await response.text()}`);
     await response.arrayBuffer();
-    await waitFor("real agent boot", () => readFileSync(join(RUN, "celld.log"), "utf8").includes("[agent native-release] OpenCode booted in"), 60_000);
+    const version = await http("/control/native-release/_baskule/agent/pi/version", {
+      method: "POST",
+      body: JSON.stringify({ args: ["--version"], env: {} }),
+    });
+    assert(version.ok, `embedded Pi version probe: ${version.status}`);
+    assert((await version.text()).trim() === "1.7.0", "embedded Pi reported an unexpected version");
     const stopped = await http("/control/native-release/_baskule/stop", { method: "POST" });
     assert(stopped.ok, `Space stop failed: ${stopped.status}`);
     await stopped.arrayBuffer();
@@ -201,7 +206,7 @@ async function main() {
     }, 30_000);
     await waitFor("real SpaceCell synchronous disposal", () => logs().includes('"event":"space.released","spaceId":"native-release","failures":0'), 10_000);
     assert(!(scopes[0] in (await state()).deployment.cells), "native cell remained resident");
-    return "real T3 and OpenCode booted, stopped, and celld invoked SpaceCell[Symbol.dispose]";
+    return "real T3 started, Pi reported its version, and celld invoked SpaceCell[Symbol.dispose]";
   });
 
   await check("identity-required", async () => {
@@ -291,8 +296,8 @@ async function main() {
     const config = JSON.stringify(settingsRead);
     assert(config.includes('"threadSettlement":false') && config.includes('"threadPinReorder":true'), `capabilities: settlement must be off, pin reorder on`);
     assert(settingsRead.environment.capabilities.threadProjectFromScratch === false, "hosted mobile must hide Turn into project");
-    const instance = settingsRead.settings.providerInstances.opencode;
-    assert(JSON.stringify(settingsRead).includes("http://agent/sp1/oc"), `managed OpenCode instance missing: ${JSON.stringify(instance ?? settingsRead).slice(0, 300)}`);
+    const instance = settingsRead.settings.providerInstances.pi;
+    assert(instance?.driver === "pi" && instance.enabled, `managed Pi instance missing: ${JSON.stringify(instance ?? settingsRead).slice(0, 300)}`);
     return "terminal, settings writes and settle refused; settlement advertised off";
   });
 
@@ -331,81 +336,6 @@ async function main() {
     await waitFor("Stop settles run", () => running.settled(), 30_000);
     running.stop();
     return "DO SQLite 073–076: pin/archive persisted; portable side chat answered; Stop settled streaming run";
-  });
-
-  await check("native-goals", async () => {
-    await seedPrimary();
-    const c = alicePrimary;
-    const projection = () => c.ok("orchestration.getThreadProjection", { threadId: firstThreadId });
-    const before = await projection();
-    assert(before.providerSessions.some(session => session.capabilities.turns.supportsNativeGoals === true), "OpenCode native goals were not advertised");
-    const info = await (await http("/control/sp1/_baskule/agent/oc/api/info")).json();
-    assert(info.version === "2.2.5", `embedded runtime version ${info.version}`);
-    const objective = "Goal round trip [[fake:long 500]] [[fake:delay 50]]";
-    const send = text => dispatch(c, { type: "message.dispatch", createdBy: "user", creationSource: "web", threadId: firstThreadId, messageId: `message:goal:${crypto.randomUUID()}`, text, attachments: [], deliveryIntent: "auto", dispatchMode: { type: "queue_after_active" } });
-    try {
-      await send(`/goal ${objective}`);
-      await waitFor("native goal projected", async () => (await projection()).providerThreads.some(thread => thread.goal?.objective === objective), 30_000);
-      await send("/goal clear");
-      await waitFor("native goal cleared", async () => (await projection()).providerThreads.every(thread => thread.goal == null), 30_000);
-      await waitFor("native goal control settled", async () => (await projection()).runs.at(-1)?.status === "completed", 10_000);
-      return "workerd OpenCode 2.2.5 advertised native goals; /goal set and clear synchronized through native RPC/events";
-    } finally {
-      const current = await projection();
-      const nativeThread = current.providerThreads.find(thread => thread.nativeThreadRef)?.nativeThreadRef?.nativeId;
-      const location = new URLSearchParams({ "location[directory]": current.thread.worktreePath });
-      const nativeGoal = await http(`/control/sp1/_baskule/agent/oc/api/rpc/opencode.goal/get?${location}`, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ input: { sessionID: nativeThread } }),
-      }).then(response => response.text());
-      appendFileSync(join(RUN, "native-goals.json"), JSON.stringify({ ...current, nativeGoal }));
-      for (const run of current.runs.filter(run => ["pending", "starting", "running", "waiting"].includes(run.status)))
-        await dispatch(c, { type: "run.interrupt", threadId: firstThreadId, runId: run.id }).catch(error => {
-          if (!String(error).includes("is not interruptible")) throw error;
-        });
-    }
-  });
-
-  await check("sdk-stream-cleanup", async () => {
-    const c = await RpcClient.open(BASE, "spstream", alice);
-    let thread;
-    let reader;
-    try {
-      const pid = (await c.ok("projects.ensureScratch", {})).projectId;
-      const tid = await launch(c, pid, "Stream cleanup [[fake:text cleanup ready]]");
-      thread = watchThread(c, tid);
-      await waitFor("cleanup chat settled", () => thread.settled(), 60_000);
-      const base = "/control/spstream/_baskule/agent";
-      const state = async () => (await http(`${base}/_baskule/debug/state`)).json();
-      const initial = await state();
-      const streamDeadline = AbortSignal.timeout(15_000);
-      const response = await http(`${base}/oc/api/event`, { signal: streamDeadline });
-      reader = response.body.getReader();
-      assert(!(await reader.read()).done, "SDK event stream ended before disposal");
-      const before = await state();
-      assert(before.openStreams === initial.openStreams + 1, "SDK did not register the stream");
-      const [disposed] = await Promise.all([
-        http(`${base}/_baskule/debug/dispose`, { method: "POST", signal: AbortSignal.timeout(10_000) }),
-        (async () => { while (!(await reader.read()).done) {} })().catch(error => {
-          // celld can close the HTTP body with a socket termination when OpenCode disposes.
-          if (streamDeadline.aborted || !(error instanceof TypeError) || error.message !== "terminated")
-            throw error;
-        }),
-      ]);
-      assert(disposed.ok, `SDK disposal failed: ${disposed.status}`);
-      await disposed.arrayBuffer();
-      // The T3 provider can reconnect as soon as the old OpenCode event stream closes.
-      await waitFor("pre-disposal SDK streams closed", async () => {
-        const current = await state();
-        return before.openStreamIds.every(id => !current.openStreamIds.includes(id));
-      }, 5_000);
-      const after = await state();
-      assert(!streamDeadline.aborted, "SDK stream deadline expired before cleanup was confirmed");
-      assert(after.stats.disposes === before.stats.disposes + 1, "SDK runtime was not disposed");
-      if (after.booted) {
-        assert(after.stats.boots > before.stats.boots, "disposed SDK runtime was reused");
-      }
-      return `workerd closed pre-disposal SDK streams ${before.openStreamIds.join(", ")} (active after disposal: ${after.openStreamIds.join(", ") || "none"})`;
-    } finally { await reader?.cancel().catch(() => {}); thread?.stop(); c.close(); }
   });
 
   await check("force-stop", async () => {
@@ -635,17 +565,18 @@ async function main() {
   await check("question-across-restart", async () => {
     let c = await RpcClient.open(BASE, "spquestion", alice);
     const pid = (await c.ok("projects.ensureScratch", {})).projectId;
-    const question = { questions: [{ question: "Pick a color", header: "Color", options: [{ label: "Blue", description: "cool" }, { label: "Red", description: "warm" }] }] };
+    const question = { question: "Pick a color", options: [{ label: "Blue" }, { label: "Red" }] };
     const tid = await launch(c, pid, `Ask [[fake:tool question ${JSON.stringify(question)}]]`, "Restart question");
     const projection = async () => {
       const p = await c.ok("orchestration.getThreadProjection", { threadId: tid });
       return p.projection ?? p;
     };
     try {
-      const request = await waitFor("pending question with persisted form", async () => {
+      const { request, questionId } = await waitFor("pending question with persisted form", async () => {
         const p = await projection();
         const request = p.runtimeRequests.find((r) => r.kind === "user_input" && r.status === "pending");
-        return request && p.turnItems.some((item) => item.type === "user_input_request" && item.requestId === request.id && item.questions.length > 0) ? request : null;
+        const form = request && p.turnItems.find((item) => item.type === "user_input_request" && item.requestId === request.id);
+        return form?.questions[0] ? { request, questionId: form.questions[0].id } : null;
       }, 60_000);
       c.close();
       await c.closed;
@@ -654,7 +585,7 @@ async function main() {
       c = await RpcClient.open(BASE, "spquestion", alice);
       const recovered = await waitFor("recover persisted question", async () => (await projection()).runtimeRequests.find((r) => r.id === request.id && r.status === "pending" && r.responseCapability.type === "message"), 30_000);
       const priorMessageIds = new Set((await projection()).messages.map((message) => message.id));
-      await dispatch(c, { type: "runtime-request.respond", threadId: tid, requestId: recovered.id, answers: { q0: "Blue" } });
+      await dispatch(c, { type: "runtime-request.respond", threadId: tid, requestId: recovered.id, answers: { [questionId]: "Blue" } });
       const answered = await waitFor("recovered answer completed", async () => {
         const p = await projection();
         return p.runtimeRequests.find((r) => r.id === request.id)?.status === "resolved" && p.messages.some((m) => m.role === "assistant" && m.text.includes("Blue")) && p.runs.every((r) => ["completed", "cancelled", "interrupted", "failed"].includes(r.status)) ? p : null;
@@ -664,7 +595,9 @@ async function main() {
       const modelRequests = await (await fetch(`http://127.0.0.1:${LLM_PORT}/_fake/requests`)).json();
       const answerRequests = modelRequests.filter((body) => {
         const user = body.messages.findLast((message) => message.role === "user");
-        const text = typeof user?.content === "string" ? user.content : JSON.stringify(user?.content);
+        const text = typeof user?.content === "string"
+          ? user.content
+          : user?.content?.filter((part) => part.type === "text").map((part) => part.text).join("\n");
         return text?.includes(responses[0].text) && !text.includes("Return JSON with keys title and needsRefinement");
       });
       assert(answerRequests.length === 1, `recovered answer reached the model ${answerRequests.length} times`);

@@ -7,6 +7,8 @@ const createServer = vi.hoisted(() => vi.fn());
 vi.mock("../../src/space/t3/space-cell.js", () => ({
   createSpaceServer: createServer,
   createSpaceSqlClient: async () => ({ client: {}, stats: {} }),
+  makePiSessionFiles: () => ({}),
+  SPACES_HOME: "/baskule/spaces",
 }));
 
 const deferred = () => {
@@ -16,9 +18,8 @@ const deferred = () => {
 const server = (dispose = vi.fn(async () => {})) => ({
   bootMs: 0, activeRuns: () => 0, nextWakeAt: () => null, sockets: () => [], dispose,
 });
-/** A cell whose database has these tables (default: an existing space, OpenCode's schema present). */
 const control = { getByName: () => ({ fetch: async () => Response.json({ ...defaultSettings, apiKey: "test", plugins: { servers: [], skills: [] } }) }) };
-const cell = (put = vi.fn(async () => {}), tables = ["session"], waitUntil: (promise: Promise<unknown>) => void = () => {}) => new SpaceCell({ id: { name: "test-space" }, waitUntil, storage: {
+const cell = (put = vi.fn(async () => {}), tables = [], waitUntil: (promise: Promise<unknown>) => void = () => {}) => new SpaceCell({ id: { name: "test-space" }, waitUntil, storage: {
   put,
   get: vi.fn(async () => undefined),
   delete: vi.fn(async () => true),
@@ -26,7 +27,7 @@ const cell = (put = vi.fn(async () => {}), tables = ["session"], waitUntil: (pro
   sql: { exec: () => ({ toArray: () => tables.map((name) => ({ name })) }) },
 } } as never, { CONTROL: control } as never) as any;
 
-afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); createServer.mockReset(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("SpaceCell cold agent alarms", () => {
   function setup() {
@@ -45,55 +46,32 @@ describe("SpaceCell cold agent alarms", () => {
     return { c, storage, keys, alarm, physicalAlarm: () => physicalAlarm };
   }
 
-  function usageSchema(storage: ReturnType<typeof fakeStorage>) {
-    storage.db.exec(`create table baskule_usage_outbox(message_id text primary key, record text);
-      create table baskule_usage_context(prompt_id text primary key, session_id text, context text);
-      create table session_message(id text primary key, session_id text, type text, data text);`);
-  }
-
-  it.each(["absent", "receipts", "unattributed"])("completes an idle agent claim without constructing the runtime, usage=%s", async usage => {
+  it("completes a cold agent claim without starting Pi", async () => {
     const h = setup();
     try {
-      if (usage !== "absent") {
-        usageSchema(h.storage);
-        h.storage.db.exec(`insert into session_message values('answer','session','assistant','{"time":{"completed":1},"tokens":{}}');
-          insert into session_message values('running','session','assistant','{"time":{},"tokens":{}}');`);
-        if (usage === "receipts") h.storage.db.exec(`insert into baskule_usage_context values('turn','session','{}');
-          insert into baskule_usage_outbox values('answer',null);`);
-      }
       const future = Date.now() + 60_000;
       h.keys.set("baskule:status", { activeRuns: 0, nextWakeAt: future, updatedAt: Date.now() });
       await h.c.alarms.set("space", future);
-      // A claim recovered from a process that stopped during an idle alarm is also idle.
       h.keys.set("baskule:alarm-running:agent", true);
       await h.c.alarm();
       expect(h.c.createLocalAgent).not.toHaveBeenCalled();
       expect(createServer).not.toHaveBeenCalled();
       expect(h.keys.has("baskule:alarm-running:agent")).toBe(false);
-      // The space's own checks still run and retain its scheduled work.
       expect(h.physicalAlarm()).toBe(future);
     } finally { h.storage.db.close(); }
   });
 
-  it.each(["busy", "outbox", "uncaptured", "child", "existing", "starting"])("runs the agent alarm for %s work", async work => {
+  it("runs the active Pi runtime's alarm and retains its next deadline", async () => {
     const h = setup();
     try {
-      if (work === "busy") h.keys.set("baskule:busy", true);
-      if (["outbox", "uncaptured", "child"].includes(work)) {
-        usageSchema(h.storage);
-        if (work === "outbox") h.storage.db.exec("insert into baskule_usage_outbox values('answer','{}')");
-        else h.storage.db.exec(`insert into baskule_usage_context values('turn','session','{}');
-          insert into session_message values('answer','${work === "child" ? "child-session" : "session"}','assistant','{"time":{"completed":1},"tokens":{}}');`);
-      }
-      if (work === "existing") h.c.agent = { alarm: h.alarm };
-      if (work === "starting") h.c.agentStarting = Promise.resolve({ alarm: h.alarm });
       const retryAt = Date.now() + 5_000;
-      if (work === "outbox") h.alarm.mockImplementation(async () => h.c.alarms.set("agent", retryAt));
+      h.alarm.mockImplementation(async () => h.c.alarms.set("agent", retryAt));
+      h.c.agent = { alarm: h.alarm };
       h.keys.set("baskule:alarm-running:agent", true);
       await h.c.alarm();
       expect(h.alarm).toHaveBeenCalledOnce();
       expect(h.keys.has("baskule:alarm-running:agent")).toBe(false);
-      if (work === "outbox") expect(h.physicalAlarm()).toBe(retryAt);
+      expect(h.physicalAlarm()).toBe(retryAt);
     } finally { h.storage.db.close(); }
   });
 });
@@ -178,6 +156,35 @@ describe("SpaceCell idle alarm", () => {
 });
 
 describe("SpaceCell boot/dispose overlap", () => {
+  it("bounds the ControlCell usage request", async () => {
+    const c = cell();
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const received = vi.fn(async () => new Response());
+    c.loadSettings = async () => defaultSettings;
+    c.ctx.storage.sql.exec = () => ({ toArray: () => [], raw: () => [] });
+    c.env = { CONTROL: { getByName: () => ({ fetch: received }) } };
+    try {
+      const reporter = await c.usageReporter("space");
+      await reporter.control("/_baskule/usage/check", {});
+      expect(received).toHaveBeenCalledOnce();
+      expect(timeout).toHaveBeenCalledWith(2_000);
+    } finally { timeout.mockRestore(); }
+  });
+
+  it("drains usage receipts and captures completed writes before replacing the SQL client", async () => {
+    const c = cell();
+    const order: string[] = [];
+    c.database = Promise.resolve({ client: {} });
+    c.agent = { dispose: async () => { order.push("Pi disposed"); } };
+    c.usage = Promise.resolve({
+      async flush() { order.push("receipts drained"); },
+      async capture() { order.push("usage captured"); expect(c.database).not.toBeNull(); },
+    });
+    await c.dispose();
+    expect(c.database).toBeNull();
+    expect(order).toEqual(["Pi disposed", "receipts drained", "usage captured"]);
+  });
+
   it("finishes the agent alarm before reconfigure retires its shared database", async () => {
     const started = deferred(), release = deferred(), disposing = deferred();
     const order: string[] = [];
@@ -200,15 +207,13 @@ describe("SpaceCell boot/dispose overlap", () => {
     expect(order).toEqual(["alarm completed", "disposed"]);
   });
 
-  it("runs a newly delivered agent alarm after an in-flight reconfigure finishes", async () => {
+  it("completes a newly delivered idle agent alarm after reconfigure", async () => {
     const started = deferred(), release = deferred(), delivered = deferred();
     const order: string[] = [];
     const c = cell();
     c.alarms = { due: async () => { delivered.resolve(); return ["agent"]; }, complete: async () => {}, sync: async () => {}, clear: async () => {} };
     c.spaceAlarm = async () => {};
     c.agent = { dispose: async () => { started.resolve(); await release.promise; order.push("disposed"); } };
-    c.ctx.storage.get.mockImplementation(async (key: string) => key === "baskule:busy" ? true : undefined);
-    c.localAgent = async () => ({ alarm: async () => { order.push("alarm completed"); } });
     const reload = c.fetch(new Request("http://space/_baskule/reconfigure", { method: "POST" }));
     await started.promise;
     const alarm = c.alarm();
@@ -216,7 +221,7 @@ describe("SpaceCell boot/dispose overlap", () => {
     await Promise.resolve();
     release.resolve();
     await Promise.all([reload, alarm]);
-    expect(order).toEqual(["disposed", "alarm completed"]);
+    expect(order).toEqual(["disposed"]);
   });
 
   it("retains both events while a replacement waits for the shared runtime to close", async () => {
@@ -324,22 +329,19 @@ describe("SpaceCell boot/dispose overlap", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("rejects late agent requests while the retired runtime's usage writes are draining", async () => {
+  it("rejects late agent requests while the retired Pi runtime closes", async () => {
     vi.useFakeTimers();
     const flushing = deferred(), started = deferred();
     createServer.mockResolvedValueOnce(server());
     const c = cell();
     await c.boot("space");
-    c.agent = { dispose: async () => {}, usage: {
-      flush: () => { started.resolve(); return flushing.promise; },
-      capture: async () => {}, hasPending: async () => false,
-    } };
+    c.agent = { dispose: async () => { started.resolve(); await flushing.promise; } };
     const createAgent = vi.fn(async () => ({ fetch: async () => Response.json({ ok: true }) }));
     c.createLocalAgent = createAgent;
     const closing = c.dispose();
     await started.promise;
     try {
-      const response = await c.fetch(new Request("http://space/_baskule/agent/oc/api/info", {
+      const response = await c.fetch(new Request("http://space/_baskule/agent/pi/version", {
         headers: { "x-baskule-base": "/s/space" },
       }));
       expect(response.status).toBe(503);
@@ -348,7 +350,7 @@ describe("SpaceCell boot/dispose overlap", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("waits for an in-flight usage flush before replacing the shared SQL client", async () => {
+  it("waits for Pi to close before replacing the shared SQL client", async () => {
     vi.useFakeTimers();
     const flushing = deferred(), started = deferred();
     createServer.mockResolvedValueOnce(server()).mockResolvedValueOnce(server());
@@ -358,10 +360,7 @@ describe("SpaceCell boot/dispose overlap", () => {
     let bootEnded = false;
     void lifetimes[0]!.then(() => { bootEnded = true; });
     const database = c.database;
-    c.agent = { dispose: async () => {}, usage: {
-      flush: () => { started.resolve(); return flushing.promise; },
-      capture: async () => {}, hasPending: async () => false,
-    } };
+    c.agent = { dispose: async () => { started.resolve(); await flushing.promise; } };
     const closing = c.dispose();
     await started.promise;
     expect(bootEnded).toBe(false);
@@ -394,7 +393,7 @@ it("reports a cold cell's existing computer without booting T3", async () => {
   const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ phase: "ready" }));
   vi.stubGlobal("fetch", fetcher);
   const get = vi.fn(async (key: string) => key === "baskule:spaceId" ? "space-a" : undefined);
-  const c = new SpaceCell({ storage: { get } } as never, {
+  const c = new SpaceCell({ storage: { get, delete: vi.fn(async () => {}), deleteAlarm: vi.fn(async () => {}) } } as never, {
     COMPUTERD_URL: "http://computerd", COMPUTERD_TOKEN: "test-token",
   } as never);
   const response = await c.fetch(new Request("http://space/_baskule/status"));
@@ -406,7 +405,8 @@ it("reports a cold cell's existing computer without booting T3", async () => {
 
 it("restores the embedded agent from persisted identity when the runtime has no name", async () => {
   const get = vi.fn(async (key: string) => key === "baskule:spaceId" ? "restored-space" : undefined);
-  const c = new SpaceCell({ id: { name: undefined }, storage: { get } } as never, { CONTROL: control } as never) as any;
+  const sql = { exec: () => ({ toArray: () => [] }) };
+  const c = new SpaceCell({ id: { name: undefined }, storage: { get, sql, delete: vi.fn(async () => {}), deleteAlarm: vi.fn(async () => {}) } } as never, { CONTROL: control } as never) as any;
   const agent = await c.localAgent();
   expect(agent.spaceId).toBe("restored-space");
   expect(await c.localAgent()).toBe(agent);
@@ -422,12 +422,12 @@ it("enters the same cell through a live request before invoking the embedded age
   createServer.mockResolvedValueOnce(server());
   await c.boot("space-live-event");
   const { agentFetch } = createServer.mock.calls[0]![0];
-  const response = await agentFetch(new Request("http://agent/oc/api/info?probe=1", {
+  const response = await agentFetch(new Request("http://agent/pi/version?probe=1", {
     headers: { "x-test": "preserved" },
   }));
   expect(getByName).toHaveBeenCalledWith("space-live-event");
   const forwarded = fetchAgent.mock.calls[0]![0] as Request;
-  expect(forwarded.url).toBe("http://agent/_baskule/agent/oc/api/info?probe=1");
+  expect(forwarded.url).toBe("http://agent/_baskule/agent/pi/version?probe=1");
   expect(forwarded.headers.get("x-test")).toBe("preserved");
   expect(await response.json()).toEqual({ ok: true });
   expect(c.agent).toBeNull();
@@ -444,7 +444,7 @@ it("forwards the agent request body independently of the caller's abort signal",
   try {
     const controller = new AbortController();
     const { agentFetch } = createServer.mock.calls[0]![0];
-    const response = agentFetch(new Request("http://agent/oc/api/session?probe=1", {
+    const response = agentFetch(new Request("http://agent/pi/chat?probe=1", {
       method: "POST", headers: { "content-type": "application/json", "x-test": "kept" },
       body: JSON.stringify({ prompt: "kept" }), signal: controller.signal,
     }));
@@ -452,7 +452,7 @@ it("forwards the agent request body independently of the caller's abort signal",
     const forwarded = fetchAgent.mock.calls[0]![0];
     expect(forwarded.signal.aborted).toBe(false);
     expect(forwarded.method).toBe("POST");
-    expect(forwarded.url).toBe("http://agent/_baskule/agent/oc/api/session?probe=1");
+    expect(forwarded.url).toBe("http://agent/_baskule/agent/pi/chat?probe=1");
     expect(forwarded.headers.get("x-test")).toBe("kept");
     expect(await forwarded.json()).toEqual({ prompt: "kept" });
     expect(await (await response).json()).toEqual({ ok: true });
@@ -460,13 +460,13 @@ it("forwards the agent request body independently of the caller's abort signal",
 });
 
 
-it("boots OpenCode before T3 in a new space, so OpenCode can create its schema in the empty database", async () => {
-  const order: string[] = [];
-  const c = cell(undefined, []);
-  c.localAgent = vi.fn(async () => ({ boot: async () => { order.push("opencode"); } }));
-  createServer.mockImplementationOnce(async () => { order.push("t3"); return server(); });
+it("boots T3 in a new space without starting Pi", async () => {
+  const c = cell();
+  c.localAgent = vi.fn();
+  createServer.mockResolvedValueOnce(server());
   await c.boot("new-space");
-  expect(order).toEqual(["opencode", "t3"]);
+  expect(createServer).toHaveBeenCalledOnce();
+  expect(c.localAgent).not.toHaveBeenCalled();
   await c.dispose();
 });
 

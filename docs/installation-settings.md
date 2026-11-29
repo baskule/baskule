@@ -9,7 +9,7 @@ no provider selected and chats answer that an administrator needs to choose an A
 A change saves only after the provider accepts the key and the model; the ControlCell
 checks again before storing it. OpenCode (free) uses DeepSeek V4.1 Flash Free without an API key. Prompts go to
 OpenCode's servers under its terms. The model's image/PDF inputs, context window and maximum output in tokens are
-prefilled when the provider or models.dev knows them. Set them to the model's actual limits: OpenCode uses them to
+prefilled when the provider or models.dev knows them. Set them to the model's actual limits: Pi uses them to
 decide when to compact context automatically.
 People, invitations, roles and space membership are under **Admin → People** and **Admin → Spaces**.
 Groups (**Admin → People → Groups**; every person is in the built-in **Everyone**) grant permissions such as

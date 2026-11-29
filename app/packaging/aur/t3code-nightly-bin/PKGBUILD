@@ -38,7 +38,6 @@ depends=(
   'xdg-utils'
   'zlib'
 )
-optdepends=('opencode: use the system-installed OpenCode 2 runtime')
 provides=("t3code-nightly=$pkgver")
 conflicts=('t3code-nightly' 't3code')
 options=('!debug' '!strip')

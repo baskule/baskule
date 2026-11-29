@@ -111,20 +111,14 @@ function getSelectedTraits(
   models: ReadonlyArray<ServerProviderModel>,
   model: string | null | undefined,
   modelOptions: ProviderOptions | null | undefined,
-  includePlanAgent: boolean | undefined,
   resolve: MessageResolver = m,
 ) {
-  const caps = getProviderModelCapabilities(models, model, provider, includePlanAgent);
+  const caps = getProviderModelCapabilities(models, model, provider);
   const modelIsUnavailable =
     hasRuntimeModelCatalog(provider) &&
     !models.some((candidate) => candidate.slug === normalizeModelSlug(model, provider));
   const descriptors = modelIsUnavailable
-    ? buildUnavailableModelOptionDescriptors(
-        includePlanAgent
-          ? modelOptions
-          : modelOptions?.filter((option) => option.id !== "agent" || option.value !== "plan"),
-        resolve,
-      )
+    ? buildUnavailableModelOptionDescriptors(modelOptions, resolve)
     : getProviderOptionDescriptors({
         caps,
         selections: modelOptions,
@@ -179,7 +173,6 @@ export function getTraitsSectionVisibility(input: {
   models: ReadonlyArray<ServerProviderModel>;
   model: string | null | undefined;
   modelOptions?: ProviderOptions | null | undefined;
-  includePlanAgent?: boolean | undefined;
   resolve?: MessageResolver;
 }) {
   const selected = getSelectedTraits(
@@ -187,7 +180,6 @@ export function getTraitsSectionVisibility(input: {
     input.models,
     input.model,
     input.modelOptions,
-    input.includePlanAgent,
     input.resolve,
   );
 
@@ -226,7 +218,6 @@ export function getReasoningTraitStep(input: {
   models: ReadonlyArray<ServerProviderModel>;
   modelOptions: ProviderOptions | undefined;
   reportedModelSelection: ModelSelection | null | undefined;
-  includePlanAgent?: boolean | undefined;
   direction: 1 | -1;
 }) {
   const selected = getSelectedTraits(
@@ -234,7 +225,6 @@ export function getReasoningTraitStep(input: {
     input.models,
     input.model,
     input.modelOptions,
-    input.includePlanAgent,
   );
   if (selected.modelIsUnavailable) return null;
   const descriptor = selected.selectDescriptors.find(isReasoningSelect);
@@ -264,7 +254,6 @@ export interface TraitsMenuContentProps {
   model: string | null | undefined;
   modelOptions?: ProviderOptions | null | undefined;
   reportedModelSelection?: ModelSelection | null | undefined;
-  includePlanAgent?: boolean | undefined;
   triggerClassName?: string;
 }
 
@@ -278,7 +267,6 @@ export function useTraitsSelection({
   model,
   modelOptions,
   reportedModelSelection,
-  includePlanAgent,
   triggerClassName: _triggerClassName,
   ...persistence
 }: TraitsSelectionInput) {
@@ -307,8 +295,7 @@ export function useTraitsSelection({
     models,
     model,
     modelOptions,
-    includePlanAgent,
-    resolve,
+      resolve,
   });
   return {
     ...selected,

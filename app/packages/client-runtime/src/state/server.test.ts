@@ -1760,7 +1760,7 @@ describe("provider setup commands", () => {
       yield* Effect.forkChild(
         atoms.updateProvider.run(registry, {
           environmentId: TARGET.environmentId,
-          input: { provider: ProviderDriverKind.make("opencode") },
+          input: { provider: ProviderDriverKind.make("pi") },
         }),
         { startImmediately: true },
       );

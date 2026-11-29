@@ -38,11 +38,11 @@ import {
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 
-const OPENCODE_INSTANCE = ProviderInstanceId.make("opencode");
-const SECONDARY_INSTANCE = ProviderInstanceId.make("opencode_secondary");
-const WORK_INSTANCE = ProviderInstanceId.make("opencode_work");
-const OTHER_INSTANCE = ProviderInstanceId.make("opencode_other");
-const OPENCODE_DRIVER = ProviderDriverKind.make("opencode");
+const PI_INSTANCE = ProviderInstanceId.make("pi");
+const SECONDARY_INSTANCE = ProviderInstanceId.make("pi_secondary");
+const WORK_INSTANCE = ProviderInstanceId.make("pi_work");
+const OTHER_INSTANCE = ProviderInstanceId.make("pi_other");
+const PI_DRIVER = ProviderDriverKind.make("pi");
 
 function toSelections(
   options: Record<string, string | boolean | undefined> | undefined,
@@ -677,7 +677,7 @@ describe("composerDraftStore context persistence", () => {
 
   it("clears a sent reply before the next message while preserving the chosen model", () => {
     const store = useComposerDraftStore.getState();
-    const model = createModelSelection(OPENCODE_INSTANCE, "test-model");
+    const model = createModelSelection(PI_INSTANCE, "test-model");
     const reply = responseContextRecord({
       citation: {
         version: 1,
@@ -702,7 +702,7 @@ describe("composerDraftStore context persistence", () => {
     expect(store.getComposerDraft(threadRef)).toMatchObject({
       prompt: "",
       replyTo: null,
-      modelSelectionByProvider: { [OPENCODE_INSTANCE]: model },
+      modelSelectionByProvider: { [PI_INSTANCE]: model },
     });
     store.setPrompt(threadRef, "A separate question");
     expect(store.getComposerDraft(threadRef)?.replyTo).toBeNull();
@@ -1611,22 +1611,22 @@ describe("composerDraftStore modelSelection", () => {
         if (kind === "consecutive options") {
           store.setProviderModelOptions(
             threadRef,
-            OPENCODE_DRIVER,
+            PI_DRIVER,
             toSelections({ reasoningEffort: "high" }),
-            { instanceId: OPENCODE_INSTANCE, model: "gpt-5.5" },
+            { instanceId: PI_INSTANCE, model: "gpt-5.5" },
           );
         } else {
-          store.setModelSelection(threadRef, modelSelection(OPENCODE_INSTANCE, "gpt-5.5"), {
+          store.setModelSelection(threadRef, modelSelection(PI_INSTANCE, "gpt-5.5"), {
             explicit: true,
           });
         }
       };
       select();
       const first = draftFor(threadId, TEST_ENVIRONMENT_ID)!.modelSelectionByProvider[
-        OPENCODE_INSTANCE
+        PI_INSTANCE
       ]!;
       if (kind === "returning model") {
-        store.setModelSelection(threadRef, modelSelection(OPENCODE_INSTANCE, "gpt-5.4"), {
+        store.setModelSelection(threadRef, modelSelection(PI_INSTANCE, "gpt-5.4"), {
           explicit: true,
         });
       }
@@ -1635,7 +1635,7 @@ describe("composerDraftStore modelSelection", () => {
 
       store.releaseModelSelection(threadRef, first);
       expect(draftFor(threadId, TEST_ENVIRONMENT_ID)).toBe(latest);
-      store.releaseModelSelection(threadRef, latest.modelSelectionByProvider[OPENCODE_INSTANCE]!);
+      store.releaseModelSelection(threadRef, latest.modelSelectionByProvider[PI_INSTANCE]!);
       expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.modelSelectionExplicit).toBeUndefined();
       expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.modelSelectionByProvider).toEqual({});
       expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe("keep this follow-up");
@@ -1644,7 +1644,7 @@ describe("composerDraftStore modelSelection", () => {
 
   it("releases an inactive thread pick only after its queued model becomes durable", () => {
     const store = useComposerDraftStore.getState();
-    const pick = modelSelection(OPENCODE_INSTANCE, "gpt-5.5", { fastMode: false });
+    const pick = modelSelection(PI_INSTANCE, "gpt-5.5", { fastMode: false });
     store.setPrompt(threadRef, "keep this unsent follow-up");
     store.addImage(threadRef, makeImage({ id: "image", previewUrl: "blob:keep-image" }));
     store.setTerminalContexts(threadRef, [makeTerminalContext({ id: "terminal" })]);
@@ -1659,7 +1659,7 @@ describe("composerDraftStore modelSelection", () => {
 
     h.update({ status: "queued" });
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)).toEqual(before);
-    h.update({ status: "running", modelSelection: modelSelection(OPENCODE_INSTANCE, "gpt-5.5") });
+    h.update({ status: "running", modelSelection: modelSelection(PI_INSTANCE, "gpt-5.5") });
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)).toEqual({
       ...before,
       activeProvider: null,
@@ -1676,7 +1676,7 @@ describe("composerDraftStore modelSelection", () => {
       providers: [
         {
           instanceId: WORK_INSTANCE,
-          driver: OPENCODE_DRIVER,
+          driver: PI_DRIVER,
           enabled: true,
           installed: true,
           version: null,
@@ -1688,7 +1688,7 @@ describe("composerDraftStore modelSelection", () => {
           skills: [],
         },
       ],
-      selectedProvider: OPENCODE_DRIVER,
+      selectedProvider: PI_DRIVER,
       selectedInstanceId: WORK_INSTANCE,
       threadModelSelection: h.model(),
       projectModelSelection: null,
@@ -1705,7 +1705,7 @@ describe("composerDraftStore modelSelection", () => {
       { id: "fastMode", value: true },
     ]);
     // A remembered primary pick is the visible fallback while the secondary is unavailable.
-    const primary = modelSelection(OPENCODE_INSTANCE, DEFAULT_MODEL);
+    const primary = modelSelection(PI_INSTANCE, DEFAULT_MODEL);
     store.setModelSelection(threadRef, primary);
     store.setModelSelection(threadRef, pick, { explicit: true });
     const before = draftFor(threadId, TEST_ENVIRONMENT_ID);
@@ -1715,8 +1715,8 @@ describe("composerDraftStore modelSelection", () => {
       threadStarted: false,
       draft: before,
       providers: [],
-      selectedProvider: OPENCODE_DRIVER,
-      selectedInstanceId: OPENCODE_INSTANCE,
+      selectedProvider: PI_DRIVER,
+      selectedInstanceId: PI_INSTANCE,
       threadModelSelection: h.model(),
       projectModelSelection: null,
       settings: DEFAULT_UNIFIED_SETTINGS,
@@ -1725,7 +1725,7 @@ describe("composerDraftStore modelSelection", () => {
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)).toEqual(before);
 
     for (const modelSelection of [
-      { ...pick, instanceId: OPENCODE_INSTANCE },
+      { ...pick, instanceId: PI_INSTANCE },
       { ...pick, model: "gpt-5.4" },
       { ...pick, options: [{ id: "reasoningEffort", value: "high" }] },
       {
@@ -1745,15 +1745,15 @@ describe("composerDraftStore modelSelection", () => {
 
   it("marks picker writes explicit and seeding writes non-explicit", () => {
     const store = useComposerDraftStore.getState();
-    store.setModelSelection(threadRef, modelSelection(OPENCODE_INSTANCE, "gpt-5.4"));
+    store.setModelSelection(threadRef, modelSelection(PI_INSTANCE, "gpt-5.4"));
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.modelSelectionExplicit).toBeUndefined();
 
-    store.setModelSelection(threadRef, modelSelection(OPENCODE_INSTANCE, "gpt-5.4"), {
+    store.setModelSelection(threadRef, modelSelection(PI_INSTANCE, "gpt-5.4"), {
       explicit: true,
     });
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.modelSelectionExplicit).toBe(true);
 
-    store.setModelSelection(threadRef, modelSelection(OPENCODE_INSTANCE, "gpt-5.4"), {
+    store.setModelSelection(threadRef, modelSelection(PI_INSTANCE, "gpt-5.4"), {
       replaceOptions: true,
     });
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.modelSelectionExplicit).toBeUndefined();
@@ -1776,7 +1776,7 @@ describe("composerDraftStore modelSelection", () => {
       }),
     );
 
-    store.setProviderModelOptions(threadRef, OPENCODE_DRIVER, toSelections({ thinking: false }), {
+    store.setProviderModelOptions(threadRef, PI_DRIVER, toSelections({ thinking: false }), {
       instanceId: WORK_INSTANCE,
       persistSticky: true,
     });
@@ -1798,26 +1798,26 @@ describe("composerDraftStore modelSelection", () => {
   // regression: #6011 new threads ignored project default models unless edits are marked explicit
   it("marks trait edits as explicit model intent", () => {
     const store = useComposerDraftStore.getState();
-    store.setModelSelection(threadRef, modelSelection(OPENCODE_INSTANCE, "gpt-5.4"));
+    store.setModelSelection(threadRef, modelSelection(PI_INSTANCE, "gpt-5.4"));
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.modelSelectionExplicit).toBeUndefined();
 
     store.setProviderModelOptions(
       threadRef,
-      OPENCODE_DRIVER,
+      PI_DRIVER,
       toSelections({ reasoningEffort: "xhigh" }),
     );
 
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.modelSelectionExplicit).toBe(true);
     expect(
-      draftFor(threadId, TEST_ENVIRONMENT_ID)?.modelSelectionByProvider[OPENCODE_INSTANCE],
-    ).toEqual(modelSelection(OPENCODE_INSTANCE, "gpt-5.4", { reasoningEffort: "xhigh" }));
+      draftFor(threadId, TEST_ENVIRONMENT_ID)?.modelSelectionByProvider[PI_INSTANCE],
+    ).toEqual(modelSelection(PI_INSTANCE, "gpt-5.4", { reasoningEffort: "xhigh" }));
   });
 
   describe("seeded draft model on a started thread", () => {
     const providers: ReadonlyArray<ServerProvider> = [
       {
-        instanceId: OPENCODE_INSTANCE,
-        driver: OPENCODE_DRIVER,
+        instanceId: PI_INSTANCE,
+        driver: PI_DRIVER,
         enabled: true,
         installed: true,
         version: null,
@@ -1835,7 +1835,7 @@ describe("composerDraftStore modelSelection", () => {
         skills: [],
       },
     ];
-    const threadSelection = modelSelection(OPENCODE_INSTANCE, "gpt-5.3-codex", {
+    const threadSelection = modelSelection(PI_INSTANCE, "gpt-5.3-codex", {
       reasoningEffort: "low",
     });
     const effective = (threadStarted: boolean, baseSelection = threadSelection) => {
@@ -1843,15 +1843,15 @@ describe("composerDraftStore modelSelection", () => {
         draft: useComposerDraftStore.getState().getComposerDraft(threadRef),
         threadStarted,
         providers,
-        selectedProvider: OPENCODE_DRIVER,
-        selectedInstanceId: OPENCODE_INSTANCE,
+        selectedProvider: PI_DRIVER,
+        selectedInstanceId: PI_INSTANCE,
         threadModelSelection: baseSelection,
         projectModelSelection: null,
         settings: DEFAULT_UNIFIED_SETTINGS,
       });
       return {
         model: state.selectedModel,
-        options: state.modelOptions?.[OPENCODE_INSTANCE] ?? [],
+        options: state.modelOptions?.[PI_INSTANCE] ?? [],
       };
     };
 
@@ -1859,7 +1859,7 @@ describe("composerDraftStore modelSelection", () => {
       const store = useComposerDraftStore.getState();
       store.setModelSelection(
         threadRef,
-        modelSelection(OPENCODE_INSTANCE, "gpt-5.4", { reasoningEffort: "high" }),
+        modelSelection(PI_INSTANCE, "gpt-5.4", { reasoningEffort: "high" }),
       );
 
       expect(effective(false)).toEqual({
@@ -1873,7 +1873,7 @@ describe("composerDraftStore modelSelection", () => {
 
       store.setModelSelection(
         threadRef,
-        modelSelection(OPENCODE_INSTANCE, "gpt-5.4", { reasoningEffort: "high" }),
+        modelSelection(PI_INSTANCE, "gpt-5.4", { reasoningEffort: "high" }),
         { explicit: true },
       );
       expect(effective(true)).toEqual({
@@ -1886,7 +1886,7 @@ describe("composerDraftStore modelSelection", () => {
       "an explicit optionless pick overrides base traits when threadStarted=%s",
       (threadStarted) => {
         const store = useComposerDraftStore.getState();
-        store.setModelSelection(threadRef, modelSelection(OPENCODE_INSTANCE, "gpt-5.4"), {
+        store.setModelSelection(threadRef, modelSelection(PI_INSTANCE, "gpt-5.4"), {
           explicit: true,
           replaceOptions: true,
         });
@@ -1897,23 +1897,23 @@ describe("composerDraftStore modelSelection", () => {
     it("restores saved traits when the base model uses an alias", () => {
       useComposerDraftStore
         .getState()
-        .setModelSelection(threadRef, modelSelection(OPENCODE_INSTANCE, "gpt-5.4"), {
+        .setModelSelection(threadRef, modelSelection(PI_INSTANCE, "gpt-5.4"), {
           explicit: true,
           replaceOptions: true,
         });
       expect(
-        effective(true, modelSelection(OPENCODE_INSTANCE, "5.4", { reasoningEffort: "low" })),
+        effective(true, modelSelection(PI_INSTANCE, "5.4", { reasoningEffort: "low" })),
       ).toEqual({ model: "gpt-5.4", options: toSelections({ reasoningEffort: "low" }) });
     });
 
     it("keeps the thread's model when traits change over a seed", () => {
       const store = useComposerDraftStore.getState();
-      store.setModelSelection(threadRef, modelSelection(OPENCODE_INSTANCE, "gpt-5.4"));
+      store.setModelSelection(threadRef, modelSelection(PI_INSTANCE, "gpt-5.4"));
       store.setProviderModelOptions(
         threadRef,
-        OPENCODE_DRIVER,
+        PI_DRIVER,
         toSelections({ reasoningEffort: "high" }),
-        { instanceId: OPENCODE_INSTANCE, model: "gpt-5.3-codex" },
+        { instanceId: PI_INSTANCE, model: "gpt-5.3-codex" },
       );
 
       expect(effective(true)).toEqual({
@@ -1928,7 +1928,7 @@ describe("composerDraftStore modelSelection", () => {
 
     store.setProviderModelOptions(
       threadRef,
-      OPENCODE_DRIVER,
+      PI_DRIVER,
       toSelections({ reasoningEffort: "low" }),
       {
         instanceId: SECONDARY_INSTANCE,
@@ -1948,7 +1948,7 @@ describe("composerDraftStore modelSelection", () => {
     );
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.activeProvider).toBe(SECONDARY_INSTANCE);
     expect(useComposerDraftStore.getState().stickyActiveProvider).toBe(SECONDARY_INSTANCE);
-    expect(useComposerDraftStore.getState().stickyModelSelectionByProvider[OPENCODE_INSTANCE]).toBe(
+    expect(useComposerDraftStore.getState().stickyModelSelectionByProvider[PI_INSTANCE]).toBe(
       undefined,
     );
     expect(
@@ -1987,19 +1987,19 @@ describe("composerDraftStore per-model sticky options", () => {
 
     store.setProviderModelOptions(
       threadRef,
-      OPENCODE_DRIVER,
+      PI_DRIVER,
       toSelections({ reasoningEffort: "xhigh" }),
-      { instanceId: OPENCODE_INSTANCE, model: "gpt-5.3-codex", persistSticky: true },
+      { instanceId: PI_INSTANCE, model: "gpt-5.3-codex", persistSticky: true },
     );
     store.setProviderModelOptions(
       threadRef,
-      OPENCODE_DRIVER,
+      PI_DRIVER,
       toSelections({ reasoningEffort: "high" }),
-      { instanceId: OPENCODE_INSTANCE, model: "gpt-5.4", persistSticky: true },
+      { instanceId: PI_INSTANCE, model: "gpt-5.4", persistSticky: true },
     );
 
     expect(
-      useComposerDraftStore.getState().stickyOptionsByModelByProvider[OPENCODE_INSTANCE],
+      useComposerDraftStore.getState().stickyOptionsByModelByProvider[PI_INSTANCE],
     ).toEqual({
       "gpt-5.3-codex": toSelections({ reasoningEffort: "xhigh" }),
       "gpt-5.4": toSelections({ reasoningEffort: "high" }),
@@ -2009,35 +2009,35 @@ describe("composerDraftStore per-model sticky options", () => {
   it("keeps the sticky model's own traits when traits change on another shown model", () => {
     const store = useComposerDraftStore.getState();
     store.setStickyModelSelection(
-      modelSelection(OPENCODE_INSTANCE, "gpt-5.3-codex", { reasoningEffort: "xhigh" }),
+      modelSelection(PI_INSTANCE, "gpt-5.3-codex", { reasoningEffort: "xhigh" }),
     );
 
     store.setProviderModelOptions(
       threadRef,
-      OPENCODE_DRIVER,
+      PI_DRIVER,
       toSelections({ reasoningEffort: "low" }),
-      { instanceId: OPENCODE_INSTANCE, model: "gpt-5.4", persistSticky: true },
+      { instanceId: PI_INSTANCE, model: "gpt-5.4", persistSticky: true },
     );
     expect(
-      useComposerDraftStore.getState().stickyModelSelectionByProvider[OPENCODE_INSTANCE],
-    ).toEqual(modelSelection(OPENCODE_INSTANCE, "gpt-5.3-codex", { reasoningEffort: "xhigh" }));
+      useComposerDraftStore.getState().stickyModelSelectionByProvider[PI_INSTANCE],
+    ).toEqual(modelSelection(PI_INSTANCE, "gpt-5.3-codex", { reasoningEffort: "xhigh" }));
     expect(
-      useComposerDraftStore.getState().stickyOptionsByModelByProvider[OPENCODE_INSTANCE]?.[
+      useComposerDraftStore.getState().stickyOptionsByModelByProvider[PI_INSTANCE]?.[
         "gpt-5.4"
       ],
     ).toEqual(toSelections({ reasoningEffort: "low" }));
 
-    store.setProviderModelOptions(threadRef, OPENCODE_DRIVER, null, {
-      instanceId: OPENCODE_INSTANCE,
+    store.setProviderModelOptions(threadRef, PI_DRIVER, null, {
+      instanceId: PI_INSTANCE,
       model: "gpt-5.4",
       persistSticky: true,
     });
 
     const state = useComposerDraftStore.getState();
-    expect(state.stickyModelSelectionByProvider[OPENCODE_INSTANCE]).toEqual(
-      modelSelection(OPENCODE_INSTANCE, "gpt-5.3-codex", { reasoningEffort: "xhigh" }),
+    expect(state.stickyModelSelectionByProvider[PI_INSTANCE]).toEqual(
+      modelSelection(PI_INSTANCE, "gpt-5.3-codex", { reasoningEffort: "xhigh" }),
     );
-    expect(state.stickyOptionsByModelByProvider[OPENCODE_INSTANCE]?.["gpt-5.4"]).toBeUndefined();
+    expect(state.stickyOptionsByModelByProvider[PI_INSTANCE]?.["gpt-5.4"]).toBeUndefined();
   });
 
   it("seeds per-model memory from a persisted sticky selection on upgrade", () => {
@@ -2055,8 +2055,8 @@ describe("composerDraftStore per-model sticky options", () => {
     const mergedState = persistApi.getOptions().merge(
       {
         stickyModelSelectionByProvider: {
-          [OPENCODE_INSTANCE]: {
-            instanceId: OPENCODE_INSTANCE,
+          [PI_INSTANCE]: {
+            instanceId: PI_INSTANCE,
             model: "gpt-5.3-codex",
             options: [{ id: "reasoningEffort", value: "low" }],
           },
@@ -2066,7 +2066,7 @@ describe("composerDraftStore per-model sticky options", () => {
     );
 
     expect(mergedState.stickyOptionsByModelByProvider).toEqual({
-      [OPENCODE_INSTANCE]: { "gpt-5.3-codex": [{ id: "reasoningEffort", value: "low" }] },
+      [PI_INSTANCE]: { "gpt-5.3-codex": [{ id: "reasoningEffort", value: "low" }] },
     });
   });
 });
@@ -2103,9 +2103,9 @@ describe("composerDraftStore sticky composer settings", () => {
 
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)).toMatchObject({
       modelSelectionByProvider: {
-        opencode_work: modelSelection(WORK_INSTANCE, "claude-opus-4-6"),
+        pi_work: modelSelection(WORK_INSTANCE, "claude-opus-4-6"),
       },
-      activeProvider: "opencode_work",
+      activeProvider: "pi_work",
     });
   });
 
@@ -2115,17 +2115,17 @@ describe("composerDraftStore sticky composer settings", () => {
 
     store.setModelSelection(
       draftId,
-      modelSelection(OPENCODE_INSTANCE, "stale-model", { reasoningEffort: "low" }),
+      modelSelection(PI_INSTANCE, "stale-model", { reasoningEffort: "low" }),
     );
     store.setStickyModelSelection(
-      modelSelection(OPENCODE_INSTANCE, "sticky-model", { reasoningEffort: "xhigh" }),
+      modelSelection(PI_INSTANCE, "sticky-model", { reasoningEffort: "xhigh" }),
     );
     store.applyStickyState(draftId);
 
     expect(draftByKey(draftId)).toMatchObject({
-      activeProvider: OPENCODE_INSTANCE,
+      activeProvider: PI_INSTANCE,
       modelSelectionByProvider: {
-        [OPENCODE_INSTANCE]: modelSelection(OPENCODE_INSTANCE, "sticky-model", {
+        [PI_INSTANCE]: modelSelection(PI_INSTANCE, "sticky-model", {
           reasoningEffort: "xhigh",
         }),
       },
@@ -2137,7 +2137,7 @@ describe("composerDraftStore sticky composer settings", () => {
     const store = useComposerDraftStore.getState();
     const draftId = DraftId.make("draft-stale-without-sticky");
 
-    store.setModelSelection(draftId, modelSelection(OPENCODE_INSTANCE, "stale-model"));
+    store.setModelSelection(draftId, modelSelection(PI_INSTANCE, "stale-model"));
     store.applyStickyState(draftId);
 
     expect(draftByKey(draftId)).toBeUndefined();
@@ -2183,8 +2183,8 @@ describe("composerDraftStore model seed migration", () => {
   it("strips seeded models only from empty draft sessions when upgrading storage", async () => {
     vi.useFakeTimers();
     try {
-      const staleSelection = modelSelection(OPENCODE_INSTANCE, "gpt-5.4");
-      const stickySelection = modelSelection(OPENCODE_INSTANCE, "gpt-5.6-terra", {
+      const staleSelection = modelSelection(PI_INSTANCE, "gpt-5.4");
+      const stickySelection = modelSelection(PI_INSTANCE, "gpt-5.6-terra", {
         reasoningEffort: "xhigh",
       });
       const storage = useComposerDraftStore.persist.getOptions().storage;
@@ -2196,28 +2196,28 @@ describe("composerDraftStore model seed migration", () => {
             [staleDraftId]: {
               prompt: "",
               attachments: [],
-              modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-              activeProvider: OPENCODE_INSTANCE,
+              modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+              activeProvider: PI_INSTANCE,
               runtimeMode: "approval-required",
             },
             [typedDraftId]: {
               prompt: "keep this prompt",
               attachments: [],
-              modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-              activeProvider: OPENCODE_INSTANCE,
+              modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+              activeProvider: PI_INSTANCE,
             },
             [explicitDraftId]: {
               prompt: "",
               attachments: [],
-              modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-              activeProvider: OPENCODE_INSTANCE,
+              modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+              activeProvider: PI_INSTANCE,
               modelSelectionExplicit: true,
             },
             [serverThreadKey]: {
               prompt: "",
               attachments: [],
-              modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-              activeProvider: OPENCODE_INSTANCE,
+              modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+              activeProvider: PI_INSTANCE,
             },
           },
           draftThreadsByThreadKey: {
@@ -2228,8 +2228,8 @@ describe("composerDraftStore model seed migration", () => {
           logicalProjectDraftThreadKeyByLogicalProjectKey: {
             [logicalProjectKey]: staleDraftId,
           },
-          stickyModelSelectionByProvider: { [OPENCODE_INSTANCE]: stickySelection },
-          stickyActiveProvider: OPENCODE_INSTANCE,
+          stickyModelSelectionByProvider: { [PI_INSTANCE]: stickySelection },
+          stickyActiveProvider: PI_INSTANCE,
         },
       } as never);
       await vi.advanceTimersByTimeAsync(300);
@@ -2243,17 +2243,17 @@ describe("composerDraftStore model seed migration", () => {
       });
       expect(draftByKey(typedDraftId)).toMatchObject({
         prompt: "keep this prompt",
-        modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-        activeProvider: OPENCODE_INSTANCE,
+        modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+        activeProvider: PI_INSTANCE,
       });
       expect(draftByKey(explicitDraftId)).toMatchObject({
-        modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-        activeProvider: OPENCODE_INSTANCE,
+        modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+        activeProvider: PI_INSTANCE,
         modelSelectionExplicit: true,
       });
       expect(draftByKey(serverThreadKey)).toMatchObject({
-        modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-        activeProvider: OPENCODE_INSTANCE,
+        modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+        activeProvider: PI_INSTANCE,
       });
       expect(useComposerDraftStore.getState().draftThreadsByThreadKey[staleDraftId]).toMatchObject({
         environmentId: TEST_ENVIRONMENT_ID,
@@ -2261,8 +2261,8 @@ describe("composerDraftStore model seed migration", () => {
         logicalProjectKey,
       });
       expect(useComposerDraftStore.getState()).toMatchObject({
-        stickyModelSelectionByProvider: { [OPENCODE_INSTANCE]: stickySelection },
-        stickyActiveProvider: OPENCODE_INSTANCE,
+        stickyModelSelectionByProvider: { [PI_INSTANCE]: stickySelection },
+        stickyActiveProvider: PI_INSTANCE,
       });
     } finally {
       vi.useRealTimers();
@@ -2276,7 +2276,7 @@ describe("composerDraftStore model seed migration", () => {
       const markerDraftId = DraftId.make("draft-legacy-file-marker");
       const uploadedThreadId = ThreadId.make("thread-legacy-uploaded-file");
       const markerThreadId = ThreadId.make("thread-legacy-file-marker");
-      const staleSelection = modelSelection(OPENCODE_INSTANCE, "gpt-5.4");
+      const staleSelection = modelSelection(PI_INSTANCE, "gpt-5.4");
       const storage = useComposerDraftStore.persist.getOptions().storage;
       expect(storage).toBeDefined();
       storage?.setItem(COMPOSER_DRAFT_STORAGE_KEY, {
@@ -2296,8 +2296,8 @@ describe("composerDraftStore model seed migration", () => {
                   environmentId: TEST_ENVIRONMENT_ID,
                 },
               ],
-              modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-              activeProvider: OPENCODE_INSTANCE,
+              modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+              activeProvider: PI_INSTANCE,
             },
             [markerDraftId]: {
               prompt: "",
@@ -2310,8 +2310,8 @@ describe("composerDraftStore model seed migration", () => {
                   sizeBytes: 64,
                 },
               ],
-              modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-              activeProvider: OPENCODE_INSTANCE,
+              modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+              activeProvider: PI_INSTANCE,
               runtimeMode: "approval-required",
             },
           },
@@ -2337,8 +2337,8 @@ describe("composerDraftStore model seed migration", () => {
             uploadEnvironmentId: TEST_ENVIRONMENT_ID,
           },
         ],
-        modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-        activeProvider: OPENCODE_INSTANCE,
+        modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+        activeProvider: PI_INSTANCE,
       });
       expect(draftByKey(markerDraftId)).toMatchObject({
         files: [
@@ -2348,8 +2348,8 @@ describe("composerDraftStore model seed migration", () => {
             file: null,
           },
         ],
-        modelSelectionByProvider: { [OPENCODE_INSTANCE]: staleSelection },
-        activeProvider: OPENCODE_INSTANCE,
+        modelSelectionByProvider: { [PI_INSTANCE]: staleSelection },
+        activeProvider: PI_INSTANCE,
         runtimeMode: "approval-required",
       });
       expect(draftByKey(markerDraftId)?.files.every(composerFileNeedsReattach)).toBe(true);

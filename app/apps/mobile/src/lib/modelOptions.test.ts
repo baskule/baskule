@@ -24,18 +24,18 @@ import {
 import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
 
 describe("mobile model options", () => {
-  it("distinguishes same-name OpenCode models without changing their routing", () => {
+  it("distinguishes same-name Pi models without changing their routing", () => {
     const sources = [
       { id: "anthropic", label: "Anthropic" },
       { id: "github-copilot", label: "GitHub Copilot" },
-      { id: "opencode", label: "OpenCode Zen" },
+      { id: "pi", label: "Pi Zen" },
     ];
     const config = {
       providers: [
         {
-          instanceId: "opencode_work",
-          driver: "opencode",
-          displayName: "OpenCode Work",
+          instanceId: "pi_work",
+          driver: "pi",
+          displayName: "Pi Work",
           enabled: true,
           installed: true,
           auth: { status: "authenticated" },
@@ -50,7 +50,7 @@ describe("mobile model options", () => {
       ],
     } as unknown as ServerConfig;
     const selection = {
-      instanceId: ProviderInstanceId.make("opencode_work"),
+      instanceId: ProviderInstanceId.make("pi_work"),
       model: "github-copilot/claude-fable-5",
     };
 
@@ -58,18 +58,18 @@ describe("mobile model options", () => {
 
     expect(options).toMatchObject(
       sources.map((source) => ({
-        key: `opencode_work:${source.id}/claude-fable-5`,
+        key: `pi_work:${source.id}/claude-fable-5`,
         label: "Claude Fable 5",
         subtitle: source.label,
-        providerLabel: "OpenCode Work",
+        providerLabel: "Pi Work",
         selection: {
-          instanceId: "opencode_work",
+          instanceId: "pi_work",
           model: `${source.id}/claude-fable-5`,
         },
       })),
     );
     expect(groupByProvider(options)).toEqual([
-      { providerKey: "opencode_work", providerLabel: "OpenCode Work", models: options },
+      { providerKey: "pi_work", providerLabel: "Pi Work", models: options },
     ]);
   });
 
@@ -121,7 +121,7 @@ describe("mobile model options", () => {
       providers: [
         {
           instanceId: "codex",
-          driver: "opencode",
+          driver: "pi",
           displayName: "Codex",
           enabled: true,
           installed: true,
@@ -235,9 +235,9 @@ describe("mobile model options", () => {
   it("keeps accounts in the continuation group and excludes other providers", () => {
     const config = {
       providers: [
-        { instanceId: "codex", driver: "opencode", continuation: { groupKey: "shared" } },
-        { instanceId: "codex_work", driver: "opencode", continuation: { groupKey: "shared" } },
-        { instanceId: "codex_other", driver: "opencode", continuation: { groupKey: "other" } },
+        { instanceId: "codex", driver: "pi", continuation: { groupKey: "shared" } },
+        { instanceId: "codex_work", driver: "pi", continuation: { groupKey: "shared" } },
+        { instanceId: "codex_other", driver: "pi", continuation: { groupKey: "other" } },
         { instanceId: "claude", driver: "claudeAgent", continuation: { groupKey: "shared" } },
       ].map((provider) => ({
         ...provider,
@@ -257,8 +257,8 @@ describe("mobile model options", () => {
   it("matches the web driver fallback", () => {
     const config = {
       providers: [
-        { instanceId: "codex", driver: "opencode" },
-        { instanceId: "codex_work", driver: "opencode" },
+        { instanceId: "codex", driver: "pi" },
+        { instanceId: "codex_work", driver: "pi" },
         { instanceId: "claude", driver: "claudeAgent" },
       ].map((provider) => ({
         ...provider,
@@ -278,10 +278,10 @@ describe("mobile model options", () => {
   it("carries account badges into catalog and saved fallback models", () => {
     const config = {
       providers: [
-        { instanceId: "codex", driver: "opencode", displayName: "Personal" },
+        { instanceId: "codex", driver: "pi", displayName: "Personal" },
         {
           instanceId: "codex_work",
-          driver: "opencode",
+          driver: "pi",
           displayName: "Work",
           accentColor: "#123456",
         },
@@ -322,7 +322,7 @@ describe("mobile model options", () => {
       };
       const provider = {
         instanceId: selection.instanceId,
-        driver: "opencode",
+        driver: "pi",
         displayName: "Google Work",
         enabled: state !== "disabled",
         installed: true,
@@ -332,7 +332,7 @@ describe("mobile model options", () => {
       };
       const config = {
         providers: state === "missing" ? [] : [provider],
-        settings: { providerInstances: { google_work: { driver: "opencode" } } },
+        settings: { providerInstances: { google_work: { driver: "pi" } } },
       } as unknown as ServerConfig;
       const options = buildModelOptions(config, selection, selection.instanceId, null);
       expect(options).toEqual(buildModelOptions(config, selection, undefined, null));
@@ -349,7 +349,7 @@ describe("mobile model options", () => {
       providers: [
         {
           instanceId: "codex",
-          driver: "opencode",
+          driver: "pi",
           enabled: true,
           installed: true,
           auth: { status: "authenticated" },
@@ -392,7 +392,7 @@ describe("mobile model options", () => {
       providers: [
         {
           instanceId: "codex",
-          driver: "opencode",
+          driver: "pi",
           displayName: "Codex",
           enabled: true,
           installed: true,
@@ -464,7 +464,7 @@ describe("mobile model options", () => {
         providers: [
           {
             instanceId,
-            driver: "opencode",
+            driver: "pi",
             displayName: "Codex Work",
             enabled: true,
             installed: true,
@@ -480,7 +480,7 @@ describe("mobile model options", () => {
       const settings: ServerSettings = {
         ...DEFAULT_SERVER_SETTINGS,
         providerInstances: {
-          [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+          [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: true },
         },
         projectSettingsOverrides: {
           [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
@@ -496,7 +496,7 @@ describe("mobile model options", () => {
       const settings: ServerSettings = {
         ...DEFAULT_SERVER_SETTINGS,
         providerInstances: {
-          [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+          [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: true },
         },
         projectSettingsOverrides: {
           [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
@@ -511,7 +511,7 @@ describe("mobile model options", () => {
       const settings: ServerSettings = {
         ...DEFAULT_SERVER_SETTINGS,
         providerInstances: {
-          [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: false },
+          [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: false },
         },
         projectSettingsOverrides: {
           [otherProjectId]: { providerInstances: { [instanceId]: { enabled: true } } },
@@ -525,7 +525,7 @@ describe("mobile model options", () => {
       const settings: ServerSettings = {
         ...DEFAULT_SERVER_SETTINGS,
         providerInstances: {
-          [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: false },
+          [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: false },
         },
       };
       const selection = { instanceId, model: "model-a" };
@@ -541,7 +541,7 @@ describe("mobile model options", () => {
       const settings: ServerSettings = {
         ...DEFAULT_SERVER_SETTINGS,
         providerInstances: {
-          [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+          [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: true },
         },
         projectSettingsOverrides: {
           [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
@@ -559,7 +559,7 @@ describe("mobile model options", () => {
       const settings: ServerSettings = {
         ...DEFAULT_SERVER_SETTINGS,
         providerInstances: {
-          [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+          [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: true },
         },
         projectSettingsOverrides: {
           [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
@@ -590,8 +590,8 @@ describe("synchronized mobile model visibility", () => {
     settings: {
       ...DEFAULT_SERVER_SETTINGS,
       providerInstances: {
-        [provider]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
-        [other]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+        [provider]: { driver: ProviderDriverKind.make("pi"), enabled: true },
+        [other]: { driver: ProviderDriverKind.make("pi"), enabled: true },
       },
       providerModelPreferences: {
         [provider]: {
@@ -603,7 +603,7 @@ describe("synchronized mobile model visibility", () => {
     providers: [provider, other].map((instanceId) => ({
       instanceId,
       continuation: { groupKey: instanceId },
-      driver: "opencode",
+      driver: "pi",
       enabled: true,
       installed: true,
       auth: { status: "authenticated" },

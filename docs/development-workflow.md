@@ -23,7 +23,7 @@ Before starting the local app or checks that import SpaceCell, run `scripts/work
 | `scripts/check feature:<name>` | A feature's declared journeys and additional checks |
 | `scripts/check journey:<file-or-grep>` | Selected Playwright journeys against the worktree app |
 | `scripts/check worker` | Worker and ControlCell authentication, sessions, routing, and revocation |
-| `scripts/check space` | SpaceCell and embedded OpenCode with fake computer and model services |
+| `scripts/check space` | SpaceCell and embedded Pi with fake computer and model services |
 | `scripts/check agent` | Embedded agent through SpaceCell, computerd, and Docker |
 | `scripts/check kubernetes` | Disposable kind install with RustFS, fake chat, computers, PVC persistence and celld takeover |
 | `scripts/check computerd` | Computer execution, files, browser access, and lifecycle through the configured backend |
@@ -33,7 +33,7 @@ Before starting the local app or checks that import SpaceCell, run `scripts/work
 | `scripts/check upstream` | T3's upstream suites, for deliberate upstream changes or release verification |
 | `scripts/check acceptance` | Unit and component checks across the local stack |
 
-Use `scripts/check <loop>:<checks>` to select checks within supported component loops. For example, `scripts/check agent:plain-chat-no-computer` selects one agent check. `scripts/check help` lists targets and options.
+Use `scripts/check <loop>:<checks>` to select checks within supported component loops. For example, `scripts/check space:rpc-allowlist` selects one SpaceCell check. `scripts/check help` lists targets and options.
 
 For client behavior, use the affected feature from [the feature map](../.agents/skills/verify-baskule/features/README.md). A unit check proves its own behavior; a journey checks wiring through the application. Add a higher check only when that wiring is relevant.
 

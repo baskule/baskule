@@ -2,8 +2,8 @@ import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3
 import { describe, expect, it } from "vite-plus/test";
 import { getProviderSummary, getProviderVersionAdvisoryPresentation } from "./providerStatus";
 const provider: ServerProvider = {
-  instanceId: ProviderInstanceId.make("opencode"),
-  driver: ProviderDriverKind.make("opencode"),
+  instanceId: ProviderInstanceId.make("pi"),
+  driver: ProviderDriverKind.make("pi"),
   enabled: true,
   installed: true,
   version: "1.0.0",
@@ -35,11 +35,11 @@ describe("getProviderSummary", () => {
         ...provider,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: "Run opencode login.",
+        message: "Run pi login.",
       }),
     ).toEqual({
       headline: "Not authenticated",
-      detail: "Run opencode login.",
+      detail: "Run pi login.",
     });
   });
 });
@@ -74,12 +74,12 @@ it("does not suggest copying a command that installs an incompatible latest vers
 });
 
 it("does not offer an update that cannot change a limited-support version", () => {
-  // OpenCode 1.18.35 is the newest `opencode-ai`; the recommended 2.x ships as another package.
+  // Pi 1.18.35 is the newest `pi-ai`; the recommended 2.x ships as another package.
   const advisory = {
     status: "current" as const,
     currentVersion: "1.18.35",
     latestVersion: "1.18.35",
-    updateCommand: "npm install -g opencode-ai@latest",
+    updateCommand: "npm install -g pi-ai@latest",
     canUpdate: true,
     checkedAt: provider.checkedAt,
     message: null,

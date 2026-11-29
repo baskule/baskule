@@ -1,3 +1,4 @@
+import { managedLaunchModelSelection } from "../baskule/rpcPolicy.ts";
 import { usageAuthor } from "../baskule/usageAuthor.ts";
 import type {
   OrchestrationV2SearchThreadInput,
@@ -641,6 +642,7 @@ const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const receipts = yield* CommandReceiptStore.CommandReceiptStoreV2;
   const worktreeRestore = yield* ThreadWorktreeRestore;
+  const selectLaunchModel = yield* managedLaunchModelSelection;
 
   const assertProviderInstanceEnabled: ThreadManagementServiceShape["assertProviderInstanceEnabled"] =
     (input) =>
@@ -971,6 +973,7 @@ const make = Effect.gen(function* () {
         );
     }
 
+    const modelSelection = selectLaunchModel(input.modelSelection);
     const dispatched = yield* dispatch({
       type: "message.dispatch",
       commandId: input.commandId,
@@ -980,7 +983,7 @@ const make = Effect.gen(function* () {
       ...(input.senderThreadId === undefined ? {} : { senderThreadId: input.senderThreadId }),
       text: input.text,
       attachments: input.attachments,
-      ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
+      ...(modelSelection === undefined ? {} : { modelSelection }),
       ...(input.freshContext ? { freshContext: true } : {}),
       ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
       dispatchMode,

@@ -1,3 +1,4 @@
+import { BASKULE_POLICY, BaskuleRpcPolicy } from "../baskule/rpcPolicy.ts";
 import { FULL_TEST_PROVIDER_CAPABILITIES } from "./testkit/testProviderCapabilities.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
@@ -89,7 +90,7 @@ const dispatchIntakeCommand = (
   command: Parameters<typeof ThreadMessageIntake.dispatchCommand>[0],
 ) => ThreadMessageIntake.dispatchCommand(command, { managesProviders: true });
 const modelSelection = {
-  instanceId: ProviderInstanceId.make("opencode"),
+  instanceId: ProviderInstanceId.make("pi"),
   model: "gpt-5.1-codex",
 } as const;
 const project = {
@@ -118,7 +119,7 @@ const otherProject = {
 
 const adapter = {
   instanceId: modelSelection.instanceId,
-  driver: ProviderDriverKind.make("opencode"),
+  driver: ProviderDriverKind.make("pi"),
   getCapabilities: () => Effect.succeed(FULL_TEST_PROVIDER_CAPABILITIES),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("provider execution is disabled in launch tests"),
@@ -158,6 +159,7 @@ interface HarnessOptions {
     command: Parameters<ThreadManagement.ThreadManagementService["Service"]["dispatch"]>[0],
     dispatch: ThreadManagement.ThreadManagementService["Service"]["dispatch"],
   ) => ReturnType<ThreadManagement.ThreadManagementService["Service"]["dispatch"]>;
+  readonly managedSelection?: typeof modelSelection;
   readonly isGitRepository?: CheckpointStore.CheckpointStore["Service"]["isGitRepository"];
 }
 
@@ -182,10 +184,15 @@ function makeHarness(options: HarnessOptions = {}) {
     },
   });
   const layerReceipts = CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase));
+  const layerBaskulePolicy = Layer.succeed(
+    BaskuleRpcPolicy,
+    options.managedSelection && { ...BASKULE_POLICY, modelSelection: options.managedSelection },
+  );
   const layerThreadManagement = ThreadManagement.layer.pipe(
     Layer.provide(layerOrchestrator),
     Layer.provide(layerServerSettings),
     Layer.provide(layerReceipts),
+    Layer.provide(layerBaskulePolicy),
   );
   const layerOutbox = EffectOutbox.layer.pipe(Layer.provide(layerDatabase));
   const createWorktree = vi.fn(
@@ -299,6 +306,7 @@ function makeHarness(options: HarnessOptions = {}) {
       Layer.mergeAll(
         layerExternalServices,
         layerLaunchThreads,
+        layerBaskulePolicy,
         layerReceipts,
         layerOrchestrator,
         ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
@@ -538,6 +546,75 @@ it.effect(
       assert.equal(result.task.lastRunStatus, "failed");
       assert.isNull(result.threadId);
       assert.equal(result.task.threadId, threadId);
+    }).pipe(Effect.provide(Layer.mergeAll(harness.layer, layerScheduledTasks)));
+  },
+);
+
+it.effect.each(["unbound", "bound"] as const)(
+  "runs an upgraded %s automation on the managed model",
+  (target) => {
+    const retiredSelection = {
+      instanceId: ProviderInstanceId.make("opencode"),
+      model: "old/model",
+    };
+    const harness = makeHarness({ managedSelection: modelSelection });
+    const layerScheduledTasks = ScheduledTasks.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          harness.layer,
+          NodeCrypto.layer,
+          Scheduler.layer,
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          ManagedPolicy.layerTest(),
+        ),
+      ),
+    );
+    return Effect.gen(function* () {
+      const tasks = yield* ScheduledTasks.ScheduledTaskService;
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      let threadId: ThreadId | null = null;
+      if (target === "bound") {
+        const launch = yield* launches.launch(
+          launchInput({ command: "command:legacy", thread: "thread:legacy" }),
+        );
+        threadId = launch.threadId;
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE orchestration_v2_projection_threads
+          SET payload_json = json_set(payload_json, '$.modelSelection', json(${JSON.stringify(retiredSelection)}))
+          WHERE thread_id = ${threadId}`;
+        assert.deepStrictEqual(
+          (yield* threads.getThreadProjection(threadId)).thread.modelSelection,
+          retiredSelection,
+        );
+      }
+      const { task } = yield* tasks.upsert(
+        {
+          id: ScheduledTaskId.make("scheduled-task:legacy"),
+          title: "Daily audit",
+          prompt: "Audit crashes.",
+          enabled: false,
+          schedule: { type: "interval", everyMs: 60_000 },
+          projectId,
+          threadId,
+          workspaceStrategy: { type: "root" },
+          modelSelection: retiredSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          createdBy: "user",
+          creationSource: "web",
+        },
+        taskActor,
+      );
+      const result = yield* tasks.runNow({ id: task.id }, taskActor);
+      assert.equal(result.task.lastRunStatus, "succeeded");
+      assert.isNotNull(result.threadId);
+      const projection = yield* threads.getThreadProjection(result.threadId!);
+      const message = projection.messages.find((item) => item.scheduledTaskId === task.id);
+      assert.deepStrictEqual(
+        projection.runs.find((run) => run.id === message?.runId)?.modelSelection,
+        modelSelection,
+      );
     }).pipe(Effect.provide(Layer.mergeAll(harness.layer, layerScheduledTasks)));
   },
 );

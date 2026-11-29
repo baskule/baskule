@@ -124,53 +124,51 @@ describe("new thread model fallback", () => {
     ["cursor", ["autoPercentUsed"], "composer-2.5", false, undefined, undefined],
     ["cursor", ["autoPercentUsed", "apiPercentUsed"], "composer-2.5", true, undefined, undefined],
     ["codex", ["individual"], "gpt-5.5", true, undefined, undefined],
-    ["opencode", ["go_weekly"], "opencode/big-pickle", false, undefined, undefined],
-    ["opencode", ["go_weekly"], "opencode-go/big-pickle", true, undefined, undefined],
-    ["opencode", ["budget_model"], "opencode/other", false, ["opencode/limited"], undefined],
-    ["opencode", ["budget_model"], "opencode/limited", true, ["opencode/limited"], undefined],
+    ["pi", ["budget_model"], "pi/other", false, ["pi/limited"], undefined],
+    ["pi", ["budget_model"], "pi/limited", true, ["pi/limited"], undefined],
     [
-      "opencode",
+      "pi",
       ["budget_set"],
       "other/model",
       false,
-      ["opencode/limited", "opencode/second"],
+      ["pi/limited", "pi/second"],
       undefined,
     ],
     [
-      "opencode",
+      "pi",
       ["budget_set"],
-      "opencode/second",
+      "pi/second",
       true,
-      ["opencode/limited", "opencode/second"],
+      ["pi/limited", "pi/second"],
       undefined,
     ],
-    ["opencode", ["budget_empty"], "opencode/other", false, [], undefined],
+    ["pi", ["budget_empty"], "pi/other", false, [], undefined],
     [
-      "opencode",
+      "pi",
       ["budget_all"],
       "anthropic/claude",
       false,
       undefined,
-      ["opencode", "console-custom"],
+      ["pi", "console-custom"],
     ],
     [
-      "opencode",
+      "pi",
       ["budget_all"],
-      "opencode-go/model",
+      "secondary/model",
       false,
       undefined,
-      ["opencode", "console-custom"],
+      ["pi", "console-custom"],
     ],
-    ["opencode", ["budget_all"], "opencode/model", true, undefined, ["opencode", "console-custom"]],
+    ["pi", ["budget_all"], "pi/model", true, undefined, ["pi", "console-custom"]],
     [
-      "opencode",
+      "pi",
       ["budget_all"],
       "console-custom/model",
       true,
       undefined,
-      ["opencode", "console-custom"],
+      ["pi", "console-custom"],
     ],
-    ["opencode", ["budget_all"], "opencode/model", false, undefined, []],
+    ["pi", ["budget_all"], "pi/model", false, undefined, []],
   ] as const)(
     "matches %s pools %s to %s",
     (driver, ids, model, usesFallback, modelIds, providerIds) => {
@@ -218,7 +216,7 @@ describe("pools", () => {
   it("uses the freshest reported plan even when the newest quota has no plan", () => {
     const snapshot = (label: string | undefined, checkedAt: string, usedPercent: number) =>
       provider({
-        driver: ProviderDriverKind.make("opencode"),
+        driver: ProviderDriverKind.make("pi"),
         auth: { status: "authenticated", email: "same@example.com", label },
         usageLimits: { checkedAt, windows: [{ ...window, usedPercent }] },
       });
@@ -255,10 +253,10 @@ describe("pools", () => {
     }
   });
 
-  it("merges OpenCode Go limits from machines with the same API key", () => {
+  it("merges Pi limits from machines with the same API key", () => {
     const go = provider({
-      driver: ProviderDriverKind.make("opencode"),
-      instanceId: ProviderInstanceId.make("opencode"),
+      driver: ProviderDriverKind.make("pi"),
+      instanceId: ProviderInstanceId.make("pi"),
       auth: { status: "authenticated" },
       usageLimits: {
         checkedAt,
@@ -414,7 +412,7 @@ describe("pools", () => {
         const [pooled] = collectLimitPools(
           readings.map((usedPercent, index) => ({
             key: `pooled-${index}`,
-            driver: ProviderDriverKind.make("opencode"),
+            driver: ProviderDriverKind.make("pi"),
             displayName: `Pooled ${index}`,
             email: undefined,
             plan: undefined,
@@ -529,13 +527,13 @@ describe("collectLimitNotices", () => {
   it("names failures and silence, skips unsupported accounts, and labels environments only when several", () => {
     const failed = provider({
       instanceId: ProviderInstanceId.make("claude"),
-      driver: ProviderDriverKind.make("opencode"),
+      driver: ProviderDriverKind.make("pi"),
       displayName: "Claude Max",
       usageLimits: { checkedAt, windows: [], unavailable: { reason: "probeFailed" } },
     });
     const apiKey = provider({
       instanceId: ProviderInstanceId.make("api"),
-      driver: ProviderDriverKind.make("opencode"),
+      driver: ProviderDriverKind.make("pi"),
       usageLimits: { checkedAt, windows: [], unavailable: { reason: "unsupported" } },
     });
     const silent = provider({ usageLimits: { checkedAt, windows: [] } });

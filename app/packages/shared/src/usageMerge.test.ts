@@ -18,7 +18,7 @@ const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 function bucket(overrides: Partial<UsageBucket> = {}): UsageBucket {
   return {
     day: "2026-08-07" as UsageDay,
-    provider: "opencode",
+    provider: "pi",
     model: "claude-fable-5",
     totals: {
       uncachedInputTokens: 100,
@@ -90,14 +90,14 @@ describe("mergeUsage", () => {
           "env-a",
           summary(
             [bucket()],
-            [{ provider: "opencode", hostId: "mac", homePath: "/a/.local/share/opencode" }],
+            [{ provider: "pi", hostId: "mac", homePath: "/a/.local/share/pi" }],
           ),
         ),
         environment(
           "env-b",
           summary(
             [bucket()],
-            [{ provider: "opencode", hostId: "linux", homePath: "/b/.local/share/opencode" }],
+            [{ provider: "pi", hostId: "linux", homePath: "/b/.local/share/pi" }],
           ),
         ),
       ],
@@ -111,9 +111,9 @@ describe("mergeUsage", () => {
 
   it("counts a shared transcript directory once", () => {
     const shared = {
-      provider: "opencode" as const,
+      provider: "pi" as const,
       hostId: "mac",
-      homePath: "/home/theo/.local/share/opencode",
+      homePath: "/home/theo/.local/share/pi",
     };
     const merged = mergeUsage(
       [
@@ -132,12 +132,12 @@ describe("mergeUsage", () => {
 
   it("counts overlapping provider roots once while keeping each environment's unique root", () => {
     const source = (homePath: string) => ({
-      provider: "opencode" as const,
+      provider: "pi" as const,
       hostId: "host",
       homePath,
     });
     const usage = (sourcePath: string, costUsd: number) =>
-      bucket({ provider: "opencode", sourcePath, costUsd });
+      bucket({ provider: "pi", sourcePath, costUsd });
     const merged = mergeUsage(
       [
         environment(
@@ -157,9 +157,9 @@ describe("mergeUsage", () => {
 
   it("uses the newest scan when environments share the same transcript directory", () => {
     const source = {
-      provider: "opencode" as const,
+      provider: "pi" as const,
       hostId: "mac",
-      homePath: "/home/theo/.local/share/opencode",
+      homePath: "/home/theo/.local/share/pi",
     };
     const environments = [
       environment("env-a", summary([bucket({ costUsd: 4, records: 2 })], [source])),
@@ -175,15 +175,15 @@ describe("mergeUsage", () => {
       expect(merged.records).toBe(5);
       expect(merged.sessions).toBe(1);
       expect(merged.contributingEnvironments).toEqual(["env-b"]);
-      expect(merged.duplicateSources).toEqual(["env-a: /home/theo/.local/share/opencode"]);
+      expect(merged.duplicateSources).toEqual(["env-a: /home/theo/.local/share/pi"]);
     }
   });
 
   it("prefers a complete scan over a newer partial scan of the same directory", () => {
     const source = {
-      provider: "opencode" as const,
+      provider: "pi" as const,
       hostId: "mac",
-      homePath: "/home/theo/.local/share/opencode",
+      homePath: "/home/theo/.local/share/pi",
     };
     const incomplete = summary([bucket({ costUsd: 4, records: 2 })], [source]);
     const partial = environment("new", {
@@ -200,16 +200,16 @@ describe("mergeUsage", () => {
       const merged = mergeUsage(ordered, USAGE_CONTRACT_VERSION);
       expect(merged.costUsd).toBe(10);
       expect(merged.contributingEnvironments).toEqual(["old"]);
-      expect(merged.duplicateSources).toEqual(["new: /home/theo/.local/share/opencode"]);
+      expect(merged.duplicateSources).toEqual(["new: /home/theo/.local/share/pi"]);
     }
     expect(mergeUsage([partial], USAGE_CONTRACT_VERSION).costUsd).toBe(4);
   });
 
   it("keeps new cells from a later partial scan without recounting older cells", () => {
     const source = {
-      provider: "opencode" as const,
+      provider: "pi" as const,
       hostId: "mac",
-      homePath: "/home/theo/.local/share/opencode",
+      homePath: "/home/theo/.local/share/pi",
     };
     const complete = environment(
       "old",
@@ -248,7 +248,7 @@ describe("mergeUsage", () => {
       expect(merged.contributingEnvironments).toEqual(
         ordered.map(({ environmentId }) => environmentId),
       );
-      expect(merged.duplicateSources).toEqual(["new: /home/theo/.local/share/opencode"]);
+      expect(merged.duplicateSources).toEqual(["new: /home/theo/.local/share/pi"]);
     }
 
     const filtered = environment("new", {
@@ -262,9 +262,9 @@ describe("mergeUsage", () => {
 
   it("retains a complete cell when a larger partial cell may have skipped old records", () => {
     const source = {
-      provider: "opencode" as const,
+      provider: "pi" as const,
       hostId: "mac",
-      homePath: "/home/theo/.local/share/opencode",
+      homePath: "/home/theo/.local/share/pi",
     };
     const complete = environment("old", summary([bucket()], [source]));
     const partialSummary = summary(
@@ -302,13 +302,13 @@ describe("mergeUsage", () => {
       [
         environment(
           "env-a",
-          summary([bucket()], [{ provider: "opencode", hostId: "mac", homePath: "/a" }]),
+          summary([bucket()], [{ provider: "pi", hostId: "mac", homePath: "/a" }]),
         ),
         environment(
           "env-b",
           summary(
             [bucket()],
-            [{ provider: "opencode", hostId: "linux", homePath: "/b" }],
+            [{ provider: "pi", hostId: "linux", homePath: "/b" }],
             USAGE_MERGE_COMPATIBLE_SINCE - 1,
           ),
         ),
@@ -333,7 +333,7 @@ describe("mergeUsage", () => {
           "env-a",
           summary(
             [bucket()],
-            [{ provider: "opencode", hostId: "mac", homePath: "/a" }],
+            [{ provider: "pi", hostId: "mac", homePath: "/a" }],
             USAGE_CONTRACT_VERSION + 1,
           ),
         ),
@@ -358,14 +358,14 @@ describe("mergeUsage", () => {
           "env-a",
           summary(
             [bucket({ costUsd: 10 })],
-            [{ provider: "opencode", hostId: "mac", homePath: "/a" }],
+            [{ provider: "pi", hostId: "mac", homePath: "/a" }],
           ),
         ),
         environment(
           "env-b",
           summary(
-            [bucket({ costUsd: 4, provider: "opencode", model: "gpt-5.6-sol" })],
-            [{ provider: "opencode", hostId: "linux", homePath: "/b" }],
+            [bucket({ costUsd: 4, provider: "pi", model: "gpt-5.6-sol" })],
+            [{ provider: "pi", hostId: "linux", homePath: "/b" }],
             USAGE_CONTRACT_VERSION - 1,
           ),
         ),
@@ -378,7 +378,7 @@ describe("mergeUsage", () => {
   });
 
   it("keeps known usage when newer providers and bucket variants cannot be decoded", () => {
-    const known = summary([bucket()], [{ provider: "opencode", hostId: "mac", homePath: "/a" }]);
+    const known = summary([bucket()], [{ provider: "pi", hostId: "mac", homePath: "/a" }]);
     const decoded = decodeSummary({
       ...known,
       buckets: [
@@ -408,10 +408,10 @@ describe("mergeUsage", () => {
     const decoded = decodeSummary(
       summary(
         [
-          bucket({ provider: "opencode", model: " gpt-5 " }),
-          bucket({ provider: "opencode", model: "gpt-5" }),
+          bucket({ provider: "pi", model: " gpt-5 " }),
+          bucket({ provider: "pi", model: "gpt-5" }),
         ],
-        [{ provider: "opencode", hostId: "mac", homePath: "/a" }],
+        [{ provider: "pi", hostId: "mac", homePath: "/a" }],
       ),
     );
 
@@ -423,10 +423,10 @@ describe("mergeUsage", () => {
 
   it("keeps all supported providers when encoding a response", () => {
     const current = summary(
-      [bucket(), bucket({ provider: "opencode" })],
+      [bucket(), bucket({ provider: "pi" })],
       [
-        { provider: "opencode", hostId: "mac", homePath: "/a" },
-        { provider: "opencode", hostId: "mac", homePath: "/b" },
+        { provider: "pi", hostId: "mac", homePath: "/a" },
+        { provider: "pi", hostId: "mac", homePath: "/b" },
       ],
     );
     expect(encodeSummary(current)).toEqual(current);
@@ -441,7 +441,7 @@ describe("mergeUsage", () => {
     const decoded = decodeSummary(
       summary(
         [bucket()],
-        [{ provider: "opencode", hostId: "mac", homePath: "/a" }],
+        [{ provider: "pi", hostId: "mac", homePath: "/a" }],
         USAGE_CONTRACT_VERSION + 1,
       ),
     );
@@ -465,15 +465,15 @@ describe("mergeUsage", () => {
             [
               bucket({ costUsd: 75 }),
               bucket({
-                provider: "opencode",
+                provider: "pi",
                 model: "gpt-5.6-sol",
                 costUsd: 25,
                 unpricedRecords: 5,
               }),
             ],
             [
-              { provider: "opencode", hostId: "mac", homePath: "/a/.local/share/opencode" },
-              { provider: "opencode", hostId: "mac", homePath: "/a/.codex" },
+              { provider: "pi", hostId: "mac", homePath: "/a/.local/share/pi" },
+              { provider: "pi", hostId: "mac", homePath: "/a/.codex" },
             ],
           ),
         ),
@@ -481,7 +481,7 @@ describe("mergeUsage", () => {
       USAGE_CONTRACT_VERSION,
     );
 
-    expect(merged.providers[0]?.provider).toBe("opencode");
+    expect(merged.providers[0]?.provider).toBe("pi");
     expect(merged.providers[0]?.costShare).toBeCloseTo(1, 5);
     expect(merged.costQuality.unpricedShare).toBeCloseTo(0.5, 5);
     expect(merged.costQuality.cacheSavingsUsd).toBe(4);
@@ -496,7 +496,7 @@ describe("mergeUsage", () => {
             [
               bucket({ costUsd: 90 }),
               bucket({
-                provider: "opencode",
+                provider: "pi",
                 model: "gpt-5.6-sol",
                 costUsd: 10,
                 totals: {
@@ -509,8 +509,8 @@ describe("mergeUsage", () => {
               }),
             ],
             [
-              { provider: "opencode", hostId: "mac", homePath: "/a/.local/share/opencode" },
-              { provider: "opencode", hostId: "mac", homePath: "/a/.codex" },
+              { provider: "pi", hostId: "mac", homePath: "/a/.local/share/pi" },
+              { provider: "pi", hostId: "mac", homePath: "/a/.codex" },
             ],
           ),
         ),
@@ -534,7 +534,7 @@ describe("mergeUsage", () => {
             [
               bucket({ costUsd: 75 }),
               bucket({
-                provider: "opencode",
+                provider: "pi",
                 model: "unknown-model",
                 costUsd: 0,
                 costSource: "unpriced",
@@ -542,8 +542,8 @@ describe("mergeUsage", () => {
               }),
             ],
             [
-              { provider: "opencode", hostId: "mac", homePath: "/a/.local/share/opencode" },
-              { provider: "opencode", hostId: "mac", homePath: "/a/.codex" },
+              { provider: "pi", hostId: "mac", homePath: "/a/.local/share/pi" },
+              { provider: "pi", hostId: "mac", homePath: "/a/.codex" },
             ],
           ),
         ),
@@ -571,22 +571,22 @@ describe("mergeUsage", () => {
                 speedPremiumUsd: 3,
               }),
               bucket({
-                provider: "opencode",
+                provider: "pi",
                 model: "unknown-model",
                 costUsd: 0,
                 costSource: "unpriced",
                 unpricedRecords: 5,
               }),
               bucket({
-                provider: "opencode",
+                provider: "pi",
                 model: "partly-reported",
                 costUsd: 0,
                 unpricedRecords: 4,
               }),
             ],
             [
-              { provider: "opencode", hostId: "mac", homePath: "/a/.local/share/opencode" },
-              { provider: "opencode", hostId: "mac", homePath: "/a/.codex" },
+              { provider: "pi", hostId: "mac", homePath: "/a/.local/share/pi" },
+              { provider: "pi", hostId: "mac", homePath: "/a/.codex" },
             ],
           ),
         ),
@@ -594,7 +594,7 @@ describe("mergeUsage", () => {
           "env-b",
           summary(
             [bucket({ costUsd: 5 })],
-            [{ provider: "opencode", hostId: "linux", homePath: "/b/.local/share/opencode" }],
+            [{ provider: "pi", hostId: "linux", homePath: "/b/.local/share/pi" }],
             USAGE_MERGE_COMPATIBLE_SINCE,
           ),
         ),
@@ -624,12 +624,12 @@ describe("mergeUsage", () => {
           "env-a",
           summary(
             [
-              bucket({ provider: "opencode", model: "lower-cost", costUsd: 4 }),
-              bucket({ provider: "opencode", model: "higher-cost", costUsd: 9 }),
+              bucket({ provider: "pi", model: "lower-cost", costUsd: 4 }),
+              bucket({ provider: "pi", model: "higher-cost", costUsd: 9 }),
             ],
             [
-              { provider: "opencode", hostId: "mac", homePath: "/a/.local/share/opencode" },
-              { provider: "opencode", hostId: "mac", homePath: "/a/.codex" },
+              { provider: "pi", hostId: "mac", homePath: "/a/.local/share/pi" },
+              { provider: "pi", hostId: "mac", homePath: "/a/.codex" },
             ],
           ),
         ),
@@ -642,9 +642,9 @@ describe("mergeUsage", () => {
 
   it("keeps two machines apart when hostname and home path collide", () => {
     const shape = {
-      provider: "opencode" as const,
+      provider: "pi" as const,
       hostId: "mac",
-      homePath: "/Users/theo/.local/share/opencode",
+      homePath: "/Users/theo/.local/share/pi",
     };
     const merged = mergeUsage(
       [
@@ -663,7 +663,7 @@ describe("mergeUsage", () => {
     // Windows and through the drvfs mount by WSL. Path and dev:ino both differ.
     const physicalSourceId = "physical-claude-projects";
     const windows = {
-      provider: "opencode" as const,
+      provider: "pi" as const,
       hostId: "MainPC",
       homePath: "C:\\Users\\user\\.claude\\projects",
       volumeId: "1280555009:3659174697951285",
@@ -671,9 +671,9 @@ describe("mergeUsage", () => {
       distinctSessions: 142,
     };
     const wsl = {
-      provider: "opencode" as const,
+      provider: "pi" as const,
       hostId: "MainPC",
-      homePath: "/mnt/c/Users/user/.local/share/opencode/projects",
+      homePath: "/mnt/c/Users/user/.local/share/pi/projects",
       volumeId: "112:3659174697951287",
       physicalSourceId,
       distinctSessions: 142,
@@ -731,7 +731,7 @@ describe("mergeUsage", () => {
     it("counts it once when one server reaches it through two mounts", () => {
       const secondMount = {
         ...wsl,
-        homePath: "/mnt/win/Users/user/.local/share/opencode/projects",
+        homePath: "/mnt/win/Users/user/.local/share/pi/projects",
       };
       const merged = mergeUsage(
         [
@@ -797,9 +797,9 @@ describe("mergeUsage", () => {
 
   it("still collapses two servers reading the same directory", () => {
     const same = {
-      provider: "opencode" as const,
+      provider: "pi" as const,
       hostId: "mac",
-      homePath: "/Users/theo/.local/share/opencode",
+      homePath: "/Users/theo/.local/share/pi",
       volumeId: "16777220:1234",
     };
     const merged = mergeUsage(
@@ -823,9 +823,9 @@ describe("mergeUsage", () => {
             [bucket({ day: "2026-08-06" as UsageDay }), bucket({ day: "2026-08-07" as UsageDay })],
             [
               {
-                provider: "opencode",
+                provider: "pi",
                 hostId: "mac",
-                homePath: "/a/.local/share/opencode",
+                homePath: "/a/.local/share/pi",
                 distinctSessions: 1,
               },
             ],
@@ -855,9 +855,9 @@ describe("mergeUsage", () => {
             [],
             [
               {
-                provider: "opencode",
+                provider: "pi",
                 hostId: "mac",
-                homePath: "/a/.local/share/opencode",
+                homePath: "/a/.local/share/pi",
                 distinctSessions: 0,
               },
             ],
@@ -880,7 +880,7 @@ describe("mergeUsage", () => {
               bucket({ hourStart: "2026-08-07T09:37:00.000Z", costUsd: 3 }),
               bucket({ hourStart: "2026-08-07T10:37:00.000Z", costUsd: 7 }),
             ],
-            [{ provider: "opencode", hostId: "mac", homePath: "/a/.local/share/opencode" }],
+            [{ provider: "pi", hostId: "mac", homePath: "/a/.local/share/pi" }],
           ),
         ),
       ],

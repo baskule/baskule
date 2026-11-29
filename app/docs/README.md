@@ -28,7 +28,7 @@
 - [Outside agents (MCP)](./user/outside-agents.md)
 - [Running in the background](./user/background-service.md)
 - [Updating T3 Code](./user/updating.md)
-- Provider guide: [OpenCode 2](./user/providers-opencode.md)
+- Provider guide: [Pi](./user/providers-pi.md)
 
 ---
 

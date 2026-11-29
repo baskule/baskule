@@ -73,10 +73,8 @@ revision:
 - Preserve platform authentication, spaces, authorship, plugins, and per-space
   computers. Keep the shared SQL client, multiplexed alarm, and same-cell request
   described in the [embedded runtime guide](../platform/src/agent/README.md).
-- Keep OpenCode 2 as the only executable agent driver. Compare the upstream SDK
-  requirement with both Baskule's provider package and embedded runtime before
-  changing versions. An older upstream pin is not a reason to downgrade Baskule.
-  Validate a chosen runtime and SDK combination together.
+- Keep Pi as the executable agent driver. Verify that the upstream Pi adapter and
+  the embedded Pi SDK agree on JSONL RPC and session files.
 - Reuse upstream voice controls and lifecycle behavior. Route transcription through
   Baskule's existing supported boundaries and remove the superseded local voice
   implementation. Check recording, cancellation, transcription errors, and text

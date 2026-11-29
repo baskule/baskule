@@ -12,14 +12,14 @@ Links **never** auto-send or change your permission mode, branch, or worktree. T
 
 ```text
 https://app.t3.codes/new?prompt=Rate%20my%20swearing
-https://app.t3.codes/new?prompt=Fix%20the%20build&repo=owner/name&provider=opencode&model=openai/gpt-5.5
+https://app.t3.codes/new?prompt=Fix%20the%20build&repo=owner/name&provider=pi&model=openai/gpt-5.5
 ```
 
 | Parameter  | Meaning                                          |
 | ---------- | ------------------------------------------------ |
 | `prompt`   | The prompt. Required. At most 8,000 characters.  |
 | `repo`     | A GitHub repository, as `owner/name` or its URL. |
-| `provider` | The `opencode` provider.                         |
+| `provider` | The `pi` provider.                         |
 | `model`    | A model of that provider, by its id or name.     |
 
 Encode the prompt for a URL. In JavaScript, use `encodeURIComponent`.

@@ -68,7 +68,7 @@ const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
 });
 
 const modelSelection = {
-  instanceId: ProviderInstanceId.make("opencode"),
+  instanceId: ProviderInstanceId.make("pi"),
   model: "gpt-5.4",
 } satisfies ModelSelection;
 
@@ -82,7 +82,7 @@ const layerCheckpointStoreTest = CheckpointStore.layer.pipe(
   Layer.provide(layerVcsDriverRegistryTest),
 );
 
-const driver = ProviderDriverKind.make("opencode");
+const driver = ProviderDriverKind.make("pi");
 const orchestrationAdapter = {
   instanceId: modelSelection.instanceId,
   driver,

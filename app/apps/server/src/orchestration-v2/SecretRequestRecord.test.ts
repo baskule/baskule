@@ -27,11 +27,11 @@ import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
-const instanceId = ProviderInstanceId.make("opencode");
+const instanceId = ProviderInstanceId.make("pi");
 const modelSelection = { instanceId, model: "test-model" };
 const adapter = {
   instanceId,
-  driver: ProviderDriverKind.make("opencode"),
+  driver: ProviderDriverKind.make("pi"),
   getCapabilities: () => Effect.succeed(FULL_TEST_PROVIDER_CAPABILITIES),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("No provider process needed for record controls"),

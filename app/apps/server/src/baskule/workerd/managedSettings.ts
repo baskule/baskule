@@ -1,24 +1,27 @@
-// baskule: a space's T3 settings are managed by the installation, not by members. The
-// only provider is the embedded OpenCode in this SpaceCell.
+import { ProviderInstanceId, type ModelSelection } from "@t3tools/contracts";
 
 export interface ManagedSettingsInput {
-  /** The embedded OpenCode API in this SpaceCell (`http://agent/oc`). */
-  readonly agentUrl: string;
-  /** Provider key in OpenCode's config, and the model id within it. */
+  readonly sessionDir: string;
   readonly providerId: string;
   readonly model: string;
 }
 
+export const managedModelSelection = (
+  input: Omit<ManagedSettingsInput, "sessionDir">,
+): ModelSelection => ({
+  instanceId: ProviderInstanceId.make("pi"),
+  model: `${input.providerId}/${input.model}`,
+});
+
 export const managedSettingsJson = (input: ManagedSettingsInput): string => {
-  const model = { instanceId: "opencode", model: `${input.providerId}/${input.model}` };
+  const model = managedModelSelection(input);
   return JSON.stringify(
     {
       providerInstances: {
-        opencode: {
-          driver: "opencode",
+        pi: {
+          driver: "pi",
           enabled: true,
-          // The embedded OpenCode is reached through a same-cell request, never a network: no password.
-          config: { serverUrl: input.agentUrl },
+          config: { launchArgs: `--session-dir ${input.sessionDir}` },
         },
       },
       defaultModelSelection: model,

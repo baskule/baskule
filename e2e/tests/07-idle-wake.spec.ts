@@ -19,7 +19,7 @@ test("(g) idle computer stops; a new task wakes it with its files intact", { tag
     await signInBrowser(b.page, w.bob);
     await waitComposer(b.page);
     const file = `/sandbox/space/home/notes-${RUN}.txt`;
-    await startChat(b.page, `Keep a note [[fake:tool shell {"command":"echo kept-${RUN} > ${file} && cat ${file}"}]]`, "Personal");
+    await startChat(b.page, `Keep a note [[fake:tool bash {"command":"echo kept-${RUN} > ${file} && cat ${file}"}]]`, "Personal");
     await waitAnswer(b.page, new RegExp(`Done: shell=kept-${RUN}`), 180_000);
     expect(computerStatus(w.bob.personal).phase).toBe("ready");
     await b.context.close(); // nobody watching: the computer must still go to sleep on its own
@@ -34,7 +34,7 @@ test("(g) idle computer stops; a new task wakes it with its files intact", { tag
     await signInBrowser(b2.page, w.bob);
     await waitComposer(b2.page);
     const t1 = Date.now();
-    await startChat(b2.page, `Read my note [[fake:tool shell {"command":"cat ${file}"}]]`, "Personal");
+    await startChat(b2.page, `Read my note [[fake:tool bash {"command":"cat ${file}"}]]`, "Personal");
     await waitAnswer(b2.page, new RegExp(`Done: shell=kept-${RUN}`), 180_000);
     const wakeTurnMs = Date.now() - t1;
     expect(computerStatus(w.bob.personal).phase).toBe("ready");

@@ -326,7 +326,7 @@ it("keeps only the latest compaction divider visible when a turn that compacted 
   const compaction = (id: string, ordinal: number, beforeTokenCount: number) => ({
     ...base(id, "2026-06-20T00:00:03.000Z", ordinal),
     type: "compaction" as const,
-    driver: ProviderDriverKind.make("opencode"),
+    driver: ProviderDriverKind.make("pi"),
     status: "completed" as const,
     beforeTokenCount,
     afterTokenCount: 20_000,

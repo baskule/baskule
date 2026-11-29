@@ -23,7 +23,7 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
-const driver = ProviderDriverKind.make("opencode");
+const driver = ProviderDriverKind.make("pi");
 const personalId = ProviderInstanceId.make("codex_personal");
 const workId = ProviderInstanceId.make("codex_work");
 
@@ -114,15 +114,15 @@ const openOn = Effect.fn("openOn")(function* (instance: ProviderInstance) {
 it.effect("refuses a session only when a fresh probe still rates the version broken", () =>
   Effect.gen(function* () {
     const opened = { ...personalAdapter, openSession: () => Effect.succeed({} as never) };
-    const refused = yield* openOn(makeInstance(personalId, opened, "1.18.33"));
-    assert.include(JSON.stringify(refused), "1.18.33 does not work with this T3 Code release");
+    const refused = yield* openOn(makeInstance(personalId, opened, "0.84.2"));
+    assert.include(JSON.stringify(refused), "0.84.2 does not work with this T3 Code release");
     // Updated since the last probe.
     assert.isTrue(
-      Exit.isSuccess(yield* openOn(makeInstance(personalId, opened, "1.18.33", "2.2.5"))),
+      Exit.isSuccess(yield* openOn(makeInstance(personalId, opened, "0.84.2", "0.84.3"))),
     );
     // An adapter that rates the handshake version is not judged on the probe.
     const handshake = { ...opened, checksVersionAtHandshake: true };
-    assert.isTrue(Exit.isSuccess(yield* openOn(makeInstance(personalId, handshake, "1.18.33"))));
+    assert.isTrue(Exit.isSuccess(yield* openOn(makeInstance(personalId, handshake, "0.84.2"))));
   }),
 );
 

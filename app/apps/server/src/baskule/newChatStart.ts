@@ -1,6 +1,4 @@
-// baskule: title generation and the first turn share embedded OpenCode in one cell.
-// Dispatch records the title request without queueing it; ProviderTurnStartService queues it
-// once the run leaves "starting" (running, failed or stopped), using upstream's effect id.
+// baskule: Defer title generation until the first turn leaves "starting" to give it priority on embedded Pi.
 import { Effect } from "effect";
 import type { CommandId, MessageId, ThreadId } from "@t3tools/contracts";
 

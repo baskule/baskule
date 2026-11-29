@@ -47,15 +47,15 @@ import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
-it("uses the OpenCode instance for auto-bootstrap", () => {
+it("uses the Pi instance for auto-bootstrap", () => {
   assert.deepEqual(ServerRuntimeStartup.getAutoBootstrapThreadModelSelection(), {
-    instanceId: ProviderInstanceId.make("opencode"),
+    instanceId: ProviderInstanceId.make("pi"),
     model: DEFAULT_MODEL,
   });
 });
 
 it.effect.each([
-  "disabled-opencode",
+  "disabled-pi",
   "disabled-default",
   "launch-failure",
   "project-failure",
@@ -64,7 +64,7 @@ it.effect.each([
   Effect.gen(function* () {
     const projectId = ProjectId.make("bootstrap-project");
     const instanceId = ProviderInstanceId.make(
-      scenario === "disabled-default" ? "custom" : "opencode",
+      scenario === "disabled-default" ? "custom" : "pi",
     );
     const events: ServerLifecycleStreamEvent[] = [];
     const recovery = {

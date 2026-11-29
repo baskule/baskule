@@ -6,9 +6,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
 
-const opencodeId = ProviderInstanceId.make("opencode");
+const piId = ProviderInstanceId.make("pi");
 const high = [{ id: "effort", value: "high" }];
-const savedOpenCode = createModelSelection(opencodeId, "openai/gpt-5.4", high);
+const savedPi = createModelSelection(piId, "openai/gpt-5.4", high);
 function provider(input: {
   instanceId: string;
   driver: string;
@@ -39,8 +39,8 @@ function provider(input: {
 }
 
 const bothInstances = [
-  provider({ instanceId: "opencode_secondary", driver: "opencode", models: ["gpt-5.6"] }),
-  provider({ instanceId: "opencode", driver: "opencode", models: ["openai/gpt-5.4"] }),
+  provider({ instanceId: "pi_secondary", driver: "pi", models: ["gpt-5.6"] }),
+  provider({ instanceId: "pi", driver: "pi", models: ["openai/gpt-5.4"] }),
 ];
 
 function present(
@@ -50,9 +50,9 @@ function present(
   const settings = {
     ...DEFAULT_UNIFIED_SETTINGS,
     providerInstances: {
-      [opencodeId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+      [piId]: { driver: ProviderDriverKind.make("pi"), enabled: true },
     },
-    defaultModelSelection: savedOpenCode,
+    defaultModelSelection: savedPi,
     ...overrides,
   };
   return resolveDefaultModelSettingsPresentation({
@@ -63,53 +63,53 @@ function present(
   });
 }
 
-const opencodeOff: Partial<UnifiedSettings> = {
+const piOff: Partial<UnifiedSettings> = {
   providerInstances: {
-    [opencodeId]: { driver: ProviderDriverKind.make("opencode"), enabled: false },
+    [piId]: { driver: ProviderDriverKind.make("pi"), enabled: false },
   },
 };
 
 describe("resolveDefaultModelSettingsPresentation", () => {
   it("keeps the saved model and explains why when its provider cannot run", () => {
-    const withoutOpenCode = bothInstances.filter((entry) => entry.instanceId !== opencodeId);
-    const opencodeUnavailable = bothInstances.map((entry) =>
-      entry.instanceId === opencodeId ? { ...entry, availability: "unavailable" as const } : entry,
+    const withoutPi = bothInstances.filter((entry) => entry.instanceId !== piId);
+    const piUnavailable = bothInstances.map((entry) =>
+      entry.instanceId === piId ? { ...entry, availability: "unavailable" as const } : entry,
     );
-    // Settings turn OpenCode off before the server snapshot reflects it.
-    expect(present(bothInstances, opencodeOff)).toEqual({
-      selection: savedOpenCode,
-      providerNote: "OpenCode is turned off.",
+    // Settings turn Pi off before the server snapshot reflects it.
+    expect(present(bothInstances, piOff)).toEqual({
+      selection: savedPi,
+      providerNote: "Pi is turned off.",
     });
-    expect(present(opencodeUnavailable)).toEqual({
-      selection: savedOpenCode,
-      providerNote: "OpenCode is unavailable.",
+    expect(present(piUnavailable)).toEqual({
+      selection: savedPi,
+      providerNote: "Pi is unavailable.",
     });
-    expect(present(withoutOpenCode)).toEqual({
-      selection: savedOpenCode,
+    expect(present(withoutPi)).toEqual({
+      selection: savedPi,
       providerNote: "This provider is not available on this environment.",
     });
   });
 
   it("leaves effort editable when the saved provider can run", () => {
-    expect(present(bothInstances)).toEqual({ selection: savedOpenCode, providerNote: null });
+    expect(present(bothInstances)).toEqual({ selection: savedPi, providerNote: null });
   });
 
   it("still follows a hidden model on the same provider", () => {
     const row = present(
       [
         provider({
-          instanceId: "opencode",
-          driver: "opencode",
+          instanceId: "pi",
+          driver: "pi",
           models: ["openai/gpt-5.5", "openai/gpt-5.4"],
         }),
       ],
       {
         providerModelPreferences: {
-          [opencodeId]: { hiddenModels: ["openai/gpt-5.4"], modelOrder: [] },
+          [piId]: { hiddenModels: ["openai/gpt-5.4"], modelOrder: [] },
         },
       },
     );
     expect(row.providerNote).toBeNull();
-    expect(row.selection).toMatchObject({ instanceId: opencodeId, model: "openai/gpt-5.5" });
+    expect(row.selection).toMatchObject({ instanceId: piId, model: "openai/gpt-5.5" });
   });
 });

@@ -1,10 +1,5 @@
-// The agent's way back to its own space: T3 (in the SpaceCell) offers its agent tools (delegation, other chats,
-// scheduled work, secret requests, inline HTML, the shared browser) as an MCP server, and adds it to the space's OpenCode sessions with the URL
-// `http://baskule-space.internal/<spaceId>/mcp` (fork: BASKULE_MCP_ENDPOINT). OpenCode's remote MCP client uses
-// globalThis.fetch: this module routes that reserved host to the SpaceCell of the same space through its DO stub
-// (no network hop, nothing listens). Only the MCP endpoints are forwarded; no identity header is set (T3 checks its own
-// per-thread bearer token, and the Worker never forwards client requests here). T3 registers only the tools its policy
-// allows (fork: BASKULE_ALLOWED_MCP_TOOLS).
+// Pi reaches MCP through a same-cell stub to enter a live celld event without a listening socket.
+// T3 authenticates the thread's bearer token, so the bridge strips forwarded identity headers.
 export const SPACE_HOST = "baskule-space.internal";
 /** Paths of the SpaceCell the agent may reach: T3's MCP server and the bundled MCP apps. */
 const FORWARDED = /^\/(mcp|baskule-apps\/[a-z0-9-]+\/mcp)$/;
@@ -29,7 +24,6 @@ function patchFetch() {
   }) as typeof fetch;
 }
 
-/** Registers this isolate's route from `spaceId`'s OpenCode to `spaceId`'s SpaceCell. */
 export function registerSpaceBridge(spaceId: string, space: { fetch(req: Request): Promise<Response> }) {
   patchFetch();
   const forward: Forward = (req) => {

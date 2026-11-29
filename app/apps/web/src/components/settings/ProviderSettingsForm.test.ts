@@ -22,31 +22,27 @@ describe("ProviderSettingsForm helpers", () => {
   });
 
   it("preserves unknown config keys while omitting empty configurable fields", () => {
-    const opencode = providerClients.get(ProviderDriverKind.make("opencode"));
-    expect(opencode).toBeDefined();
+    const pi = providerClients.get(ProviderDriverKind.make("pi"));
+    expect(pi).toBeDefined();
 
-    const serverUrl = deriveProviderSettingsFields(opencode!).find(
-      (field) => field.key === "serverUrl",
-    );
-    expect(serverUrl).toBeDefined();
+    const binaryPath = deriveProviderSettingsFields(pi!).find((field) => field.key === "binaryPath");
+    expect(binaryPath).toBeDefined();
 
     const next = nextProviderConfigWithFieldValue(
-      { forkOwned: 1, serverUrl: "http://127.0.0.1:4096" },
-      serverUrl!,
+      { forkOwned: 1, binaryPath: "/usr/bin/pi" },
+      binaryPath!,
       "",
     );
 
     expect(next).toEqual({ forkOwned: 1 });
   });
 
-  it("shows OpenCode connection settings and masks the server password", () => {
-    const opencode = providerClients.get(ProviderDriverKind.make("opencode"));
-    if (!opencode) throw new Error("Expected the OpenCode settings definition");
-
-    expect(deriveProviderSettingsFields(opencode, {})).toMatchObject([
-      { key: "binaryPath", control: "text" },
-      { key: "serverUrl", control: "text" },
-      { key: "serverPassword", control: "password", secret: true },
+  it("exposes Pi's binary path and launch arguments", () => {
+    const pi = providerClients.get(ProviderDriverKind.make("pi"));
+    expect(pi).toBeDefined();
+    expect(deriveProviderSettingsFields(pi!).map((field) => field.key)).toEqual([
+      "binaryPath",
+      "launchArgs",
     ]);
   });
 

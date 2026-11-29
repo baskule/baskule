@@ -510,7 +510,7 @@ export function UsageLimitsSection({
                     key={`${window.kind}:${window.id}`}
                     pool={window}
                     wide={wide}
-                    color={colors[usageProviderKind(pool.driver) ?? "opencode"]}
+                    color={colors[usageProviderKind(pool.driver) ?? "pi"]}
                     now={now}
                     environmentIds={
                       selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds]

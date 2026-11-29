@@ -1,4 +1,4 @@
-// Integration-test entry: real Worker and ControlCell, fixture SpaceCell only (no OpenCode/computer).
+// Integration-test entry: real Worker and ControlCell, fixture SpaceCell only (no Pi/computer).
 export { default, ControlCell } from "../../src/worker";
 import { EchoSpaceCell } from "../../src/dev/stub-cells";
 import { BASE_HEADER, IDENTITY_HEADER, INTERNAL_HEADER } from "../../src/shared/contract";

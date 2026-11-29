@@ -1,3 +1,5 @@
+const owners = ["space", "agent", "usage", "jobs"] as const;
+
 /** A DO has one physical alarm. Persist each runtime's deadline so neither can cancel the other's work. */
 export class SpaceAlarms {
   private queue: Promise<unknown> = Promise.resolve();
@@ -14,27 +16,34 @@ export class SpaceAlarms {
     await this.storage.put(this.key(owner), Number(time));
     await this.flush();
   }); }
+  schedule(owner: string, time: number) { return this.serial(async () => {
+    const current = await this.get(owner);
+    if (current === null || current > time) {
+      await this.storage.put(this.key(owner), time);
+      await this.flush();
+    }
+  }); }
   clear(owner: string) { return this.serial(async () => { await this.storage.delete(this.key(owner)); await this.storage.delete(this.claim(owner)); await this.flush(); }); }
   sync() { return this.serial(() => this.flush()); }
   private async flush() {
-    const deadlines = await Promise.all([this.get("space"), this.get("agent")]);
+    const deadlines = await Promise.all(owners.map(owner => this.get(owner)));
     const live = deadlines.filter((n): n is number => n !== null);
-    for (const owner of ["space", "agent"]) if (await this.storage.get(this.claim(owner))) live.push(Date.now() + 5000);
+    for (const owner of owners) if (await this.storage.get(this.claim(owner))) live.push(Date.now() + 5000);
     if (live.length) await this.storage.setAlarm(Math.max(Date.now() + 1, Math.min(...live)));
     else await this.storage.deleteAlarm();
   }
   due(): Promise<string[]> { return this.serial(async () => {
-    const owners = [];
-    for (const owner of ["space", "agent"]) {
+    const due = [];
+    for (const owner of owners) {
       const deadline = await this.get(owner);
       if (await this.storage.get(this.claim(owner)) || (deadline !== null && deadline <= Date.now() + 1000)) {
-        owners.push(owner);
+        due.push(owner);
         // Persist a claim before removing its deadline, so process loss cannot lose due work.
         await this.storage.put(this.claim(owner), true);
         await this.storage.delete(this.key(owner));
       }
     }
-    return owners;
+    return due;
   }); }
   complete(owners: string[]) { return this.serial(async () => {
     for (const owner of owners) await this.storage.delete(this.claim(owner));

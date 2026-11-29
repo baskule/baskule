@@ -13,6 +13,7 @@ export interface DoSqlStorage {
 }
 
 export interface SpaceDatabase { readonly client: unknown; readonly stats: SpaceServer["sqlStats"]; }
+export function makePiSessionFiles(storage: DoSqlStorage, sql: unknown, baseDir: string): import("../../agent/pi/session-files").PiSessionFiles;
 export function createSpaceSqlClient(storage: DoSqlStorage, onStorageLost?: () => void): Promise<SpaceDatabase>;
 
 export interface SpaceServerConfig {
@@ -53,10 +54,10 @@ export interface SpaceServer {
   stopActiveRuns(reason: string): Promise<number>;
   /** unsnoozes (and marks unread) the chats whose snooze is due; returns how many. */
   wakeDueSnoozes(): Promise<number>;
+  wakePiJob(job: import("../../agent/pi/extensions/jobs").JobWake): Promise<void>;
   dispose(): Promise<void>;
 }
 
-export declare const AGENT_ORIGIN: string;
 export declare const CHATS_ROOT: string;
 export declare const SANDBOX_ROOT: string;
 export declare const SPACES_HOME: string;

@@ -4,9 +4,9 @@ This directory retains upstream T3 Code engineering guidance and source structur
 licensing and development rules are defined by the root `README.md`, `AGENTS.md` and `docs/`. Upstream usage
 figures, hosted services and distribution references below describe T3 Code, not Baskule.
 
-T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps the OpenCode 2 agent runtime and serves web, desktop, and mobile clients.
+T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps the Pi agent runtime and serves web, desktop, and mobile clients.
 
-Models from any configured vendor run through OpenCode 2. Baskule does not ship other agent harnesses.
+Models from any configured vendor run through Pi. Baskule does not ship other agent harnesses.
 
 ## What makes T3 Code special?
 
@@ -52,7 +52,7 @@ We need to be on the same page with terminology. When communicating, use this la
 - **we, us, and maintainers** mean Theo, Julius and the people building T3 Code. These are who you are talking to now.
 - **user** means the person using T3 Code to direct coding agents.
 - **agent** means the coding agent a user runs inside T3 Code. Depending on context, that may also include you.
-- **provider** means the agent runtime or harness T3 Code talks to, OpenCode 2.
+- **provider** means the agent runtime or harness T3 Code talks to, Pi.
 - **client** means the web, desktop, or mobile UI.
 - **environment** means one running T3 server and the machine, filesystem, provider credentials, and state it owns.
 - **project** means an environment-local workspace record rooted at a directory.
@@ -72,7 +72,7 @@ The most common defect in this repo is a change that works on the path you teste
 
 - **Entry points.** A behavior reachable from the chat view is usually also reachable from Settings, the command palette, and a keybinding. Fixing one is not fixing the feature.
 - **Clients.** Web, desktop (wraps web, adds Electron shell/IPC), and mobile (React Native, separate navigation). Shared logic lives in `packages/client-runtime`
-- **Providers.** OpenCode 2 is the only shipped driver. Keep the adapter registry and multi-instance contracts extensible.
+- **Providers.** Pi is the only shipped driver. Keep the adapter registry and multi-instance contracts extensible.
 - **Agents.** A capability a user can trigger is usually one an agent should reach through MCP tools, and scheduled tasks run the same paths. That only works when it is a service method, not handler code.
 - **Contracts.** Anything crossing the wire is typed in `packages/contracts`. Change the schema and the server, web, mobile, and desktop all follow.
 - **Reverse states.** If you added a way in, add the way out and the way to see it. Snooze needs unsnooze. Close needs reopen. A one-way door is a bug.

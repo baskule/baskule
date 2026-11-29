@@ -11,6 +11,7 @@ const recordSchema = z.object({
   occurredAt: z.iso.datetime(),
   tokens: z.object({ input: nonnegative, output: nonnegative, reasoning: nonnegative, cacheRead: nonnegative, cacheWrite: nonnegative }).strict(),
   prices: z.object({ input: nonnegative, output: nonnegative, cacheRead: nonnegative.optional(), cacheWrite: nonnegative.optional() }).strict(),
+  webSearchCalls: nonnegative.int().optional(),
   costUsd: nonnegative,
 }).strict();
 const settingsSchema = z.object({ enabled: z.boolean(), rules: z.array(z.object({
@@ -43,7 +44,7 @@ export class UsageService {
     if (!this.all("select 1 from space where id=?", spaceId).length) throw new HttpError(404, "space_not_found");
     for (const r of records) {
       if (r.spaceId !== spaceId || Date.parse(r.occurredAt) > now + 60_000) throw new HttpError(400, "invalid_usage");
-      if (Math.abs(r.costUsd - usageCost(r.tokens, r.prices)) > 1e-9) throw new HttpError(400, "invalid_usage_cost");
+      if (Math.abs(r.costUsd - usageCost(r.tokens, r.prices, r.webSearchCalls)) > 1e-9) throw new HttpError(400, "invalid_usage_cost");
     }
     this.storage.transactionSync(() => {
       this.prune(now);

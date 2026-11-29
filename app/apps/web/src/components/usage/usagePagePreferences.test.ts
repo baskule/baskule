@@ -23,8 +23,8 @@ afterEach(() => {
 
 describe("Usage page preferences", () => {
   it("round-trips hidden providers and reads older saves without them", () => {
-    saveUsagePagePreferences({ metric: "cost", windowDays: 7, hiddenProviders: ["opencode"] });
-    expect(readUsagePagePreferences().hiddenProviders).toEqual(["opencode"]);
+    saveUsagePagePreferences({ metric: "cost", windowDays: 7, hiddenProviders: ["pi"] });
+    expect(readUsagePagePreferences().hiddenProviders).toEqual(["pi"]);
 
     values.set(key, '{"metric":"tokens","windowDays":30}');
     expect(readUsagePagePreferences()).toEqual({ metric: "tokens", windowDays: 30 });

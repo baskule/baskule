@@ -70,7 +70,7 @@ the fake model.
 
 Ordinary checks use `custom/fake-model`. The settings helper saves and restores the
 organization configuration and selects the test model explicitly. Fake markers include
-`[[fake:text ...]]`, `[[fake:tool shell {"command":"..."}]]`, `[[fake:long N]]`,
+`[[fake:text ...]]`, `[[fake:tool bash {"command":"..."}]]`, `[[fake:long N]]`,
 and `[[fake:delay ms]]`. Inspect captured requests for the available tools rather than
 assuming a fixed tool count.
 

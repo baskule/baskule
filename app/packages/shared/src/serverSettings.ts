@@ -54,7 +54,7 @@ export function isModelSelectionProviderEnabled(
   return isUnconfiguredDefaultInstanceEnabled(selection.instanceId);
 }
 
-const TEXT_GENERATION_FALLBACK_DRIVERS = [ProviderDriverKind.make("opencode")];
+const TEXT_GENERATION_FALLBACK_DRIVERS = [ProviderDriverKind.make("pi")];
 
 /** Only project-scoped callers may include configured instances when falling back. */
 export function fallbackTextGenerationModelSelection(

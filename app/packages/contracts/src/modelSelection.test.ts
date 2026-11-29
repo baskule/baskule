@@ -22,13 +22,13 @@ it.effect("reads historical JSON-string options and writes canonical arrays", ()
       ],
     ]) {
       const decoded = yield* decodeModelSelection({
-        provider: "opencode",
-        model: "opencode/big-pickle",
+        provider: "pi",
+        model: "pi/big-pickle",
         options: JSON.stringify(options),
       });
       assert.deepStrictEqual(decoded, {
-        instanceId: ProviderInstanceId.make("opencode"),
-        model: "opencode/big-pickle",
+        instanceId: ProviderInstanceId.make("pi"),
+        model: "pi/big-pickle",
         options,
       });
       assert.deepStrictEqual(yield* encodeModelSelection(decoded), decoded);

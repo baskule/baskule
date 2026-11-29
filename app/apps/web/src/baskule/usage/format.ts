@@ -132,7 +132,7 @@ export function resetSentence(
     : resolveMessage(msg("Resets {when}."), { when });
 }
 
-const CHART_PROVIDER: UsageProviderKind = "opencode";
+const CHART_PROVIDER: UsageProviderKind = "pi";
 
 /** T3's usage chart reads per-provider day totals; Baskule has one series. */
 export function chartDays(daily: ReadonlyArray<UsageDaily>): readonly DailyTotals[] {

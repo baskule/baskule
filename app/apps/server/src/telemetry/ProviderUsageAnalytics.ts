@@ -100,12 +100,11 @@ const REPORTED_EFFORTS: ReadonlySet<string> = new Set([
 const defined = (entries: Properties): Properties =>
   Object.fromEntries(Object.entries(entries).filter(([, value]) => value !== undefined));
 
-// OpenCode names its effort option `variant`, and variants can be user-defined.
 function selectedEffort(selection: ModelSelection): string | undefined {
   const effort =
     getModelSelectionStringOptionValue(selection, "reasoningEffort") ??
     getModelSelectionStringOptionValue(selection, "effort") ??
-    getModelSelectionStringOptionValue(selection, "variant");
+    getModelSelectionStringOptionValue(selection, "thinking");
   return effort !== undefined && REPORTED_EFFORTS.has(effort) ? effort : undefined;
 }
 

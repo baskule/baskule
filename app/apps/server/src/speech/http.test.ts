@@ -7,7 +7,6 @@ import { expect, vi } from "vite-plus/test";
 import {
   AuthSessionId,
   AuthOrchestrationOperateScope,
-  AuthProvidersManageScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
   CloudSpeechError,
@@ -385,7 +384,7 @@ effectIt.effect.each([
 
 effectIt.effect("tells the client why transcript cleanup failed", () =>
   Effect.gen(function* () {
-    const detail = "OpenCode returned invalid structured output.";
+    const detail = "Pi returned invalid structured output.";
     const failingCleanup = Layer.mergeAll(
       dependencies,
       Layer.succeed(

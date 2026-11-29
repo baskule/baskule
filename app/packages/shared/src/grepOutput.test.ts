@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { parseGrepOutput } from "./grepOutput.ts";
 
 describe("parseGrepOutput", () => {
-  it("reads OpenCode's grep output", () => {
+  it("reads Pi's grep output", () => {
     const output = [
       "Found 3 matches",
       "/repo/src/one.ts:",

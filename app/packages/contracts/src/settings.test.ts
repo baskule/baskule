@@ -416,13 +416,13 @@ describe("ServerSettings.providerInstances (slice-2 invariant)", () => {
   it("decodes a multi-instance map mixing first-party and fork drivers", () => {
     const decoded = decodeServerSettings({
       providerInstances: {
-        opencode_personal: {
-          driver: "opencode",
-          displayName: "OpenCode (personal)",
+        pi_personal: {
+          driver: "pi",
+          displayName: "Pi (personal)",
           config: { serverUrl: "http://personal:4096" },
         },
-        opencode_work: {
-          driver: "opencode",
+        pi_work: {
+          driver: "pi",
           config: { serverUrl: "http://work:4096" },
         },
         ollama_local: {
@@ -432,11 +432,11 @@ describe("ServerSettings.providerInstances (slice-2 invariant)", () => {
         },
       },
     });
-    const personalId = ProviderInstanceId.make("opencode_personal");
-    const workId = ProviderInstanceId.make("opencode_work");
+    const personalId = ProviderInstanceId.make("pi_personal");
+    const workId = ProviderInstanceId.make("pi_work");
     const ollamaId = ProviderInstanceId.make("ollama_local");
 
-    expect(decoded.providerInstances[personalId]?.driver).toBe("opencode");
+    expect(decoded.providerInstances[personalId]?.driver).toBe("pi");
     expect(decoded.providerInstances[workId]?.config).toEqual({ serverUrl: "http://work:4096" });
     expect(decoded.providerInstances[ollamaId]?.driver).toBe("ollama");
     expect(decoded.providerInstances[ollamaId]?.config).toEqual({
@@ -447,27 +447,27 @@ describe("ServerSettings.providerInstances (slice-2 invariant)", () => {
   it("rejects instance keys that violate the slug pattern", () => {
     expect(() =>
       decodeServerSettings({
-        providerInstances: { "1bad": { driver: "opencode" } },
+        providerInstances: { "1bad": { driver: "pi" } },
       }),
     ).toThrow();
   });
 });
 
 describe("provider enabled defaults", () => {
-  it("keeps OpenCode disabled until a configured instance opts in", () => {
-    const opencode = ProviderDriverKind.make("opencode");
-    expect(resolveProviderInstanceEnabled({ driver: opencode, config: {} })).toBe(false);
-    expect(resolveProviderInstanceEnabled({ driver: opencode, enabled: true, config: {} })).toBe(
+  it("keeps Pi disabled until a configured instance opts in", () => {
+    const pi = ProviderDriverKind.make("pi");
+    expect(resolveProviderInstanceEnabled({ driver: pi, config: {} })).toBe(false);
+    expect(resolveProviderInstanceEnabled({ driver: pi, enabled: true, config: {} })).toBe(
       true,
     );
     expect(
       resolveProviderInstanceEnabled({
-        driver: opencode,
+        driver: pi,
         enabled: true,
         config: { enabled: false },
       }),
     ).toBe(false);
-    expect(resolveProviderInstanceEnabled({ driver: opencode, config: { enabled: true } })).toBe(
+    expect(resolveProviderInstanceEnabled({ driver: pi, config: { enabled: true } })).toBe(
       true,
     );
   });
@@ -581,13 +581,13 @@ describe("ServerSettingsPatch.providerInstances", () => {
 
     const replacement = decodeServerSettingsPatch({
       providerInstances: {
-        opencode_personal: { driver: "opencode", config: { serverUrl: "http://personal:4096" } },
+        pi_personal: { driver: "pi", config: { serverUrl: "http://personal:4096" } },
       },
     });
     expect(replacement.providerInstances).toBeDefined();
     expect(
-      replacement.providerInstances?.[ProviderInstanceId.make("opencode_personal")]?.driver,
-    ).toBe("opencode");
+      replacement.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.driver,
+    ).toBe("pi");
   });
 
   it("preserves a fork-defined driver entry through patch decoding", () => {
@@ -613,9 +613,9 @@ describe("ServerSettingsPatch string normalization", () => {
         otlpTracesUrl: "  http://localhost:4318/v1/traces  ",
       },
       providerInstances: {
-        opencode_personal: {
-          driver: "  opencode  ",
-          displayName: "  OpenCode Personal  ",
+        pi_personal: {
+          driver: "  pi  ",
+          displayName: "  Pi Personal  ",
           config: { serverUrl: "  http://personal:4096  " },
         },
       },
@@ -624,13 +624,13 @@ describe("ServerSettingsPatch string normalization", () => {
     expect(patch.addProjectBaseDirectory).toBe("~/Development");
     expect(patch.textGenerationModelSelection?.model).toBe("gpt-5.4-mini");
     expect(patch.observability?.otlpTracesUrl).toBe("http://localhost:4318/v1/traces");
-    expect(patch.providerInstances?.[ProviderInstanceId.make("opencode_personal")]?.driver).toBe(
-      "opencode",
+    expect(patch.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.driver).toBe(
+      "pi",
     );
     expect(
-      patch.providerInstances?.[ProviderInstanceId.make("opencode_personal")]?.displayName,
-    ).toBe("OpenCode Personal");
-    expect(patch.providerInstances?.[ProviderInstanceId.make("opencode_personal")]?.config).toEqual(
+      patch.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.displayName,
+    ).toBe("Pi Personal");
+    expect(patch.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.config).toEqual(
       {
         serverUrl: "  http://personal:4096  ",
       },
@@ -712,13 +712,13 @@ describe("ServerSettings project overrides across versions", () => {
 
 describe("resolveProjectProviderInstanceEnabled", () => {
   const projectId = "project-a" as ProjectId;
-  const instanceId = ProviderInstanceId.make("opencode_work");
+  const instanceId = ProviderInstanceId.make("pi_work");
 
   it("inherits the machine value when the project has no override", () => {
     const settings: ServerSettings = {
       ...DEFAULT_SERVER_SETTINGS,
       providerInstances: {
-        [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: false },
+        [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: false },
       },
     };
     expect(resolveProjectProviderInstanceEnabled(settings, projectId, instanceId)).toBe(false);
@@ -728,7 +728,7 @@ describe("resolveProjectProviderInstanceEnabled", () => {
     const settings: ServerSettings = {
       ...DEFAULT_SERVER_SETTINGS,
       providerInstances: {
-        [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: false },
+        [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: false },
       },
       projectSettingsOverrides: {
         [projectId]: { providerInstances: { [instanceId]: { enabled: true } } },
@@ -741,7 +741,7 @@ describe("resolveProjectProviderInstanceEnabled", () => {
     const settings: ServerSettings = {
       ...DEFAULT_SERVER_SETTINGS,
       providerInstances: {
-        [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+        [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: true },
       },
       projectSettingsOverrides: {
         [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
@@ -754,7 +754,7 @@ describe("resolveProjectProviderInstanceEnabled", () => {
     const settings: ServerSettings = {
       ...DEFAULT_SERVER_SETTINGS,
       providerInstances: {
-        [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+        [instanceId]: { driver: ProviderDriverKind.make("pi"), enabled: true },
       },
       projectSettingsOverrides: {
         [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
@@ -829,10 +829,10 @@ describe("voice settings", () => {
 
 describe("server model preferences", () => {
   it("decodes a visibility update scoped to a provider instance and model", () => {
-    const patch = { setModelsHidden: [{ provider: "opencode_work", model: "sol", hidden: false }] };
+    const patch = { setModelsHidden: [{ provider: "pi_work", model: "sol", hidden: false }] };
     expect(decodeServerSettingsPatch(patch)).toEqual(patch);
     expect(() =>
-      decodeServerSettingsPatch({ setModelsHidden: [{ provider: "opencode_work", model: "sol" }] }),
+      decodeServerSettingsPatch({ setModelsHidden: [{ provider: "pi_work", model: "sol" }] }),
     ).toThrow();
   });
   it("distinguishes unmigrated lists from deliberately cleared lists", () => {
@@ -847,8 +847,8 @@ describe("server model preferences", () => {
 
   it("round trips favorites and hidden models keyed by provider instance", () => {
     const input = {
-      favorites: [{ provider: "opencode_work", model: "sol" }],
-      providerModelPreferences: { opencode_work: { hiddenModels: ["astra"], modelOrder: ["sol"] } },
+      favorites: [{ provider: "pi_work", model: "sol" }],
+      providerModelPreferences: { pi_work: { hiddenModels: ["astra"], modelOrder: ["sol"] } },
     };
     expect(encodeServerSettings(decodeServerSettings(input))).toMatchObject(input);
     expect(decodeServerSettingsPatch(input)).toEqual(input);

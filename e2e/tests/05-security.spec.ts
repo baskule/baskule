@@ -107,7 +107,7 @@ test("(e) isolation and front security checks", { tag: ["@security", "@auth"] },
     const project = await spaceRpc(alice, ap, "projects.ensureScratch", {});
     await spaceRpc(alice, ap, "orchestration.launchThread", {
       commandId: crypto.randomUUID(), projectId: project.value.projectId, title: "Security control", runtimeMode: "full-access", interactionMode: "default",
-      modelSelection: { instanceId: "opencode", model: `custom/${process.env.E2E_MODEL ?? "fake-model"}` }, workspaceStrategy: { type: "root" },
+      modelSelection: { instanceId: "pi", model: `custom/${process.env.E2E_MODEL ?? "fake-model"}` }, workspaceStrategy: { type: "root" },
       initialMessage: { text: "control [[fake:text ok]]", attachments: [] },
     });
     aliceChats = await until(async () => {

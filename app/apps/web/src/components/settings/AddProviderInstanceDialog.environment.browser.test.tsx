@@ -65,7 +65,7 @@ async function type(selector: string, value: string) {
   await act(async () => input(selector).blur());
 }
 
-async function prepareOpenCodeInstance() {
+async function preparePiInstance() {
   await using stack = new AsyncDisposableStack();
   const screen = stack.use(await render(dialog()));
   await click("Next");
@@ -88,7 +88,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
   it("chooses an unused identity for another account without replacing configured instances", async () => {
     setup();
     settingsHooks.read.mockReturnValue({
-      providerInstances: { opencode: { driver: "opencode", enabled: false } },
+      providerInstances: { pi: { driver: "pi", enabled: false } },
     });
     await using _screen = await render(dialog());
     await click("Next");
@@ -96,11 +96,11 @@ describe("AddProviderInstanceDialog environment routing", () => {
     await click("Add instance");
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
       operation: "create",
-      instanceId: "opencode_2",
+      instanceId: "pi_2",
       instance: {
-        driver: "opencode",
+        driver: "pi",
         enabled: true,
-        displayName: "OpenCode",
+        displayName: "Pi",
       },
     });
   });
@@ -115,7 +115,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
 
   it("rejects a queued save after the provider grant is revoked", async () => {
     setup();
-    await using screen = await prepareOpenCodeInstance();
+    await using screen = await preparePiInstance();
     const save = button("Add instance");
     actions.canManageProviders = false;
     // Click before React renders the revoked grant.

@@ -12,9 +12,9 @@ import { createModelCapabilities, resolveSelectableModel } from "@t3tools/shared
 const EMPTY_CAPABILITIES: ModelCapabilities = createModelCapabilities({
   optionDescriptors: [],
 });
-const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("opencode");
+const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("pi");
 export function hasRuntimeModelCatalog(provider: ProviderDriverKind): boolean {
-  return provider === "opencode";
+  return provider === "pi";
 }
 
 export function formatProviderDriverKindLabel(provider: ProviderDriverKind): string {
@@ -55,35 +55,10 @@ export function getProviderModelCapabilities(
   models: ReadonlyArray<ServerProviderModel>,
   model: string | null | undefined,
   provider: ProviderDriverKind,
-  includePlanAgent = false,
 ): ModelCapabilities {
   const slug = resolveSelectableModel(provider, model, models);
   const selectedModel = models.find((candidate) => candidate.slug === slug);
-  const caps = selectedModel?.capabilities ?? EMPTY_CAPABILITIES;
-  if (includePlanAgent) {
-    return caps;
-  }
-  return withoutPlanAgentOption(caps);
-}
-
-function withoutPlanAgentOption(caps: ModelCapabilities): ModelCapabilities {
-  return {
-    ...caps,
-    optionDescriptors: (caps.optionDescriptors ?? []).flatMap((descriptor) => {
-      if (descriptor.type !== "select" || descriptor.id !== "agent") {
-        return [descriptor];
-      }
-      const options = descriptor.options.filter((option) => option.id !== "plan");
-      if (options.length === 0) {
-        return [];
-      }
-      const currentValue =
-        descriptor.currentValue && options.some((option) => option.id === descriptor.currentValue)
-          ? descriptor.currentValue
-          : (options.find((option) => option.isDefault)?.id ?? options[0]?.id);
-      return [{ ...descriptor, options, ...(currentValue ? { currentValue } : {}) }];
-    }),
-  };
+  return selectedModel?.capabilities ?? EMPTY_CAPABILITIES;
 }
 
 export function getDefaultServerModel(

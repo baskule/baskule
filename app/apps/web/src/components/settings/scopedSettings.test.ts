@@ -885,7 +885,7 @@ it("routes legacy model preference keys exclusively to the selected environment"
 });
 
 describe("model selection patches at project scope", () => {
-  const codex = ProviderInstanceId.make("opencode");
+  const codex = ProviderInstanceId.make("pi");
   const claude = ProviderInstanceId.make("claudeAgent");
   const saved = {
     instanceId: codex,
@@ -895,7 +895,7 @@ describe("model selection patches at project scope", () => {
   const customized = environment("Server", {
     settings: {
       providerInstances: {
-        [codex]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
+        [codex]: { driver: ProviderDriverKind.make("pi"), enabled: true },
       },
       projectSettingsOverrides: {
         [projectId]: {

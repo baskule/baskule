@@ -40,7 +40,7 @@ test("(j) an image reaches the model; a CSV reaches the computer", { tag: ["@fil
   // CSV: the agent reads it on the computer, by name, from its chat folder (or wherever the upload is put).
   const csvName = `data-${RUN}.csv`;
   const csv = `city,visits\nLyon,${RUN.length}\nNantes,7\n`;
-  await sendWithFile(b.page, `Sum the visits [[fake:tool shell {"command":"f=$(find /sandbox -name '${csvName}' 2>/dev/null | head -1); echo found:$f; cat \\"$f\\""}]]`, { name: csvName, mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await sendWithFile(b.page, `Sum the visits [[fake:tool bash {"command":"f=$(find /sandbox -name '${csvName}' 2>/dev/null | head -1); echo found:$f; cat \\"$f\\""}]]`, { name: csvName, mimeType: "text/csv", buffer: Buffer.from(csv) });
   const out = await waitAnswer(b.page, /Done: shell=found:/, 180_000);
   expect(out, "the CSV is on the computer").toMatch(/found:\/sandbox\/\S+data-/);
   expect(out).toContain("Nantes,7");

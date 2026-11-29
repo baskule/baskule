@@ -1,19 +1,22 @@
-// SpaceCell: one Durable Object per space running T3 and embedded OpenCode (../agent) on one SQLite database
+// SpaceCell: one Durable Object per space running T3 and embedded Pi (../agent) on one SQLite database
 // through one shared SQL client. T3 is built for workerd from the fork (apps/server/src/baskule/workerd, bundled
 // into ./t3/space-cell.js by ./sync-bundle.sh). Contract: platform/src/shared/contract.ts and platform/README.md.
 //
 // Lifecycle:
-// - T3 boots on the first client request, webhook or due alarm, never for control calls; in a new space OpenCode
-//   boots first, because it only creates its schema in an empty database;
-// - T3 reaches OpenCode through this cell's own stub (/_baskule/agent/*), so every agent call runs in a live
+// - T3 boots on the first client request, webhook or due alarm, never for control calls.
+// - T3 reaches Pi through this cell's own stub (/_baskule/agent/*), so every agent call runs in a live
 //   celld event (#258), even when T3 calls from a background fiber;
 // - while booted, an interval in the boot event keeps its continuations alive (#258 bypass on
 //   stock celld); each WebSocket has its own (in the bundle's transport);
 // - one alarm multiplexes: the 60 s socket recheck, a heartbeat while runs are active, the next
 //   scheduled task or snooze, and the idle check that disposes T3 so the cell can be evicted;
-//   OpenCode keeps its own deadline on the same alarm (./alarms.ts).
+//   Pi keeps its own deadline on the same alarm (./alarms.ts).
+import type { SqlClient } from "effect/sql/SqlClient";
+import { PiJobs } from "../agent/pi/extensions/jobs";
+import { UsageReporter } from "../agent/usage";
 import { DurableObject } from "cloudflare:workers";
-import { AgentRuntime } from "../agent/index";
+import { authorQuery, resolveTurnAuthor } from "../agent/turn-author";
+import { PiRuntime } from "../agent/pi/runtime";
 import { UNCONFIGURED_AI, type AgentEnv } from "../agent/config";
 import { SpaceAlarms } from "./alarms";
 import { BASE_HEADER, SPACE_CONTROL, type RevokeRequest, type SpaceStatus } from "../shared/contract";
@@ -37,12 +40,7 @@ export const IDLE_DISPOSE_MS = 5 * 60_000;
 export const RUN_HEARTBEAT_MS = 10_000;
 /** How long an alarm that boots T3 for due work keeps the event open (T3's scheduler ticks every 5 s). */
 const DUE_WORK_WAIT_MS = 7_000;
-const OPEN_CODE_PROBE_PATHS = new Set([
-  "/oc/api/info",
-  "/oc/api/model",
-  "/oc/api/provider",
-  "/oc/api/experimental/usage/limits",
-]);
+const USAGE_RETRY_MS = 5_000;
 
 export interface SpaceEnv extends Omit<AgentEnv, "AI"> {
   CONTROL: ControlNamespace;
@@ -78,52 +76,96 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     } finally {
       try { this.releaseBootKeepAlive?.(); } finally {
         this.releaseBootKeepAlive = null;
-        this.agent = null; this.server = null; this.booting = null; this.database = null; this.settings = null;
+        this.agent = null; this.server = null; this.booting = null; this.database = null; this.settings = null; this.usage = null;
       }
     }
     console.log(JSON.stringify({ event: "space.released", spaceId: this.spaceIdCache ?? this.ctx.id.name, failures: failures.length }));
     if (failures.length) throw new AggregateError(failures, "Space release failed");
   }
   private booting: Promise<SpaceServer> | null = null;
-  private agent: AgentRuntime | null = null;
+  private agent: PiRuntime | null = null;
+  private usage: Promise<UsageReporter> | null = null;
   private database: Promise<SpaceDatabase> | null = null;
-  private agentStarting: Promise<AgentRuntime> | null = null;
+  private agentStarting: Promise<PiRuntime> | null = null;
   private agentAlarm: Promise<void> | null = null;
   private closing: Promise<void> | null = null;
   private settings: Promise<ProductSettings & { apiKey: string; usageLimits?: UsageLimitSettings; plugins: SpacePlugins }> | null = null;
   private alarms = new SpaceAlarms(this.ctx.storage);
 
-  /** The one SQL client of this cell's lifetime: T3 and OpenCode share its transactions and semaphore. */
+  /** The one SQL client of this cell's lifetime: T3 and Pi share its transactions and semaphore. */
   private sharedDatabase(): Promise<SpaceDatabase> {
     if (this.database) return this.database;
-    this.database = loadBundle().then(({ createSpaceSqlClient }) =>
-      createSpaceSqlClient(this.ctx.storage as never, () => { void this.dispose(); }),
-    ).catch(error => { this.database = null; throw error; });
+    this.database = (async () => {
+      const { createSpaceSqlClient } = await loadBundle();
+      const storage = this.ctx.storage;
+      const pending = storage.sql.exec(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='baskule_usage_outbox'",
+      ).toArray().length > 0 && storage.sql.exec(
+        "SELECT 1 FROM baskule_usage_outbox WHERE record IS NOT NULL LIMIT 1",
+      ).toArray().length > 0;
+      if (pending) await this.scheduleUsage();
+      return createSpaceSqlClient(storage as never, () => { void this.dispose(); });
+    })().catch(error => { this.database = null; throw error; });
     return this.database;
   }
 
-  private localAgent(): Promise<AgentRuntime> {
+  private scheduleUsage() {
+    return this.alarms.schedule("usage", Date.now() + USAGE_RETRY_MS);
+  }
+
+  private usageReporter(spaceId: string) {
+    return this.usage ??= (async () => {
+      const [database, settings, { makePiSessionFiles, SPACES_HOME }] = await Promise.all([
+        this.sharedDatabase(), this.loadSettings(spaceId), loadBundle(),
+      ]);
+      const files = makePiSessionFiles(this.ctx.storage as never, database.client, `${SPACES_HOME}/${spaceId}`);
+      const ai = settings.ai;
+      const cost = ai?.model.cost;
+      const prices = ai ? {
+        [`${ai.providerId}/${ai.model.id}`]: {
+          input: cost?.input ?? 0, output: cost?.output ?? 0,
+          cacheRead: cost?.cache_read, cacheWrite: cost?.cache_write,
+        },
+      } : {};
+      return new UsageReporter(database.client as SqlClient, spaceId, prices,
+        settings.usageLimits ?? { enabled: false, rules: [] }, files,
+        (path, body) => this.env.CONTROL.getByName("control").fetch(new Request(`http://control${path}`, {
+          method: "POST", headers: { "content-type": "application/json", "x-baskule-internal": "1" },
+          body: JSON.stringify(body), signal: AbortSignal.timeout(2_000),
+        })),
+        () => this.scheduleUsage(),
+      );
+    })().catch(error => { this.usage = null; throw error; });
+  }
+
+  private localAgent(): Promise<PiRuntime> {
     if (this.agent) return Promise.resolve(this.agent);
     if (this.agentStarting) return this.agentStarting;
     this.agentStarting = this.createLocalAgent().finally(() => { this.agentStarting = null; });
     return this.agentStarting;
   }
 
-  private async createLocalAgent(): Promise<AgentRuntime> {
-    const id = await this.spaceId();
-    console.log(JSON.stringify({ event: "space.agent_start", phase: "identity", spaceId: id, contextNamed: Boolean(this.ctx.id.name) }));
+  private async backgroundJobs(spaceId: string) {
     const database = await this.sharedDatabase();
-    console.log(JSON.stringify({ event: "space.agent_start", phase: "database", spaceId: id }));
+    const computer = new Computerd(this.env.COMPUTERD_URL ?? "", this.env.COMPUTERD_TOKEN ?? "", spaceId);
+    return new PiJobs(this.ctx.storage, database.client as SqlClient, computer, at => this.alarms.schedule("jobs", at));
+  }
+
+  private async createLocalAgent(): Promise<PiRuntime> {
+    const id = await this.spaceId();
+    const database = await this.sharedDatabase();
     const settings = await this.loadSettings(id);
+    const { makePiSessionFiles, SPACES_HOME } = await loadBundle();
     if (this.released) throw new Error("Space cell is released");
-    return this.agent ??= new AgentRuntime(this.alarms.forAgent(), { ...this.env,
+    const files = makePiSessionFiles(this.ctx.storage as never, database.client, `${SPACES_HOME}/${id}`);
+    const usage = await this.usageReporter(id);
+    const jobs = await this.backgroundJobs(id);
+    return this.agent ??= new PiRuntime(this.alarms.forAgent(), { ...this.env,
       AI: settings.ai && { ...settings.ai, apiKey: settings.apiKey }, PLUGINS: settings.plugins,
-    }, id, database.client, { fetch: (req) => this.fetch(req) }, promise => this.ctx.waitUntil(promise), {
-      settings: settings.usageLimits ?? { enabled: false, rules: [] },
-      control: (path, body) => this.env.CONTROL.getByName("control").fetch(new Request(`http://control${path}`, {
-        method: "POST", headers: { "content-type": "application/json", "x-baskule-internal": "1" }, body: JSON.stringify(body), signal: AbortSignal.timeout(2_000),
-      })),
-    }, this.env.CONTROL.getByName("control"));
+    }, id, files, { fetch: req => this.fetch(req) }, promise => this.ctx.waitUntil(promise), {
+      control: this.env.CONTROL.getByName("control"),
+      author: sessionFile => resolveTurnAuthor(sessionFile, authorQuery(database.client)),
+    }, usage, jobs);
   }
 
   private loadSettings(spaceId: string) {
@@ -148,12 +190,6 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     await this.ctx.storage.put("baskule:plugin-skills", skills.length > 0);
   }
 
-  /** OpenCode refuses to create its schema in a database that already has other tables (T3's). */
-  private hasOpenCodeSchema(): boolean {
-    return this.ctx.storage.sql
-      .exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('session', 'session_v2')")
-      .toArray().length > 0;
-  }
 
   private server: SpaceServer | null = null;
   private releaseBootKeepAlive: (() => void) | null = null;
@@ -208,8 +244,6 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     const database = await this.sharedDatabase();
     // Prepare the managed tree before T3 can start the computer through files or browser routes.
     if (settings.plugins.skills.length || await this.ctx.storage.get("baskule:plugin-skills")) await (await this.localAgent()).prepareSkills();
-    // A new space: OpenCode creates its schema in the still-empty database before T3 adds its tables.
-    if (!this.hasOpenCodeSchema()) await (await this.localAgent()).boot();
     const bundle = await loadBundle();
     if (this.released) throw new Error("Space cell is released");
     return bundle.createSpaceServer({
@@ -234,24 +268,12 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
       },
       spaceId,
       storage: this.ctx.storage as never,
-      // T3 invokes this from background fibers whose original celld event may have retired (#258).
-      // Enter this SAME cell through its stub so OpenCode boot and native I/O have a live driver.
-      agentFetch: async (request) => {
+      agentFetch: (request) => {
         const url = new URL(request.url);
-        const isProbe = request.method === "GET" && OPEN_CODE_PROBE_PATHS.has(url.pathname);
         url.pathname = "/_baskule/agent" + url.pathname;
-        // A retiring T3 scope must not abort the receiving celld handler.
-        const response = await this.env.SPACE.getByName(spaceId).fetch(
+        return this.env.SPACE.getByName(spaceId).fetch(
           new Request(new Request(url, request), { signal: new AbortController().signal }),
         );
-        if (!isProbe || !response.body) return response;
-        // Finish finite startup reads even if the provider check is interrupted before reading the body.
-        // Otherwise celld can keep the same-cell request active after the space stops.
-        return new Response(await response.arrayBuffer(), {
-          status: response.status,
-          statusText: response.statusText,
-          headers: response.headers,
-        });
       },
       computerdUrl: this.env.COMPUTERD_URL,
       computerdToken: this.env.COMPUTERD_TOKEN,
@@ -285,7 +307,6 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
   }
 
   private async disposeCurrent(): Promise<void> {
-    // An alarm can still boot OpenCode after its usage flush; drain it before retiring the shared client.
     await this.agentAlarm?.catch(() => {});
     const server = this.server ?? (this.booting ? await this.booting.catch(() => null) : null);
     // Keep this generation's #258 event driver through cleanup; closing holds replacement boots.
@@ -301,16 +322,16 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     } finally {
       try {
         await this.agentStarting?.catch(() => null);
-        const reporter = this.agent?.usage;
-        if (this.agent) { await this.agent.dispose("space disposed"); this.agent = null; }
-        // Drain receipt writes before a replacement can allocate its shared SQL client.
-        await reporter?.flush();
-        await reporter?.capture();
-        const pendingUsage = await reporter?.hasPending();
-        if (pendingUsage) await this.alarms.set("agent", Date.now() + 5_000);
-        else await this.alarms.clear("agent");
+        if (this.agent) { await this.agent.dispose(); this.agent = null; }
+        try {
+          const reporter = await this.usage;
+          await reporter?.flush();
+          await reporter?.capture();
+        } catch (error) { console.warn("Space usage drain failed", error); }
+        await this.alarms.clear("agent");
         this.database = null;
         this.settings = null;
+        this.usage = null;
       } finally { release?.(); }
     }
   }
@@ -355,35 +376,26 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     if (current === null || current > next || current < now) await this.alarms.set("space", next);
   }
 
-  private async needsAgentAlarm(): Promise<boolean> {
-    if (this.agent || this.agentStarting || await this.ctx.storage.get<boolean>("baskule:busy")) return true;
-    // Check durable usage work before sharedDatabase imports T3. Receipts alone need no runtime, but a
-    // completed message may still need capturing (including a native subagent inheriting its parent's context).
-    const sql = this.ctx.storage.sql;
-    const tables = new Set(sql.exec<{ name: string }>(`select name from sqlite_master where type='table'
-      and name in ('baskule_usage_outbox','baskule_usage_context','session_message')`).toArray().map(row => row.name));
-    if (tables.has("baskule_usage_outbox") && sql.exec("select 1 from baskule_usage_outbox where record is not null limit 1").toArray().length) return true;
-    if (!tables.has("baskule_usage_context") || !tables.has("session_message")) return false;
-    if (!sql.exec("select 1 from baskule_usage_context limit 1").toArray().length) return false;
-    return sql.exec(`select 1 from session_message m where m.type='assistant'
-      and json_extract(m.data,'$.time.completed') is not null and json_extract(m.data,'$.tokens') is not null
-      ${tables.has("baskule_usage_outbox") ? "and not exists (select 1 from baskule_usage_outbox o where o.message_id=m.id)" : ""}
-      limit 1`).toArray().length > 0;
-  }
-
   async alarm(): Promise<void> {
     const due = await this.alarms.due();
     try {
       // The space's own checks run on every alarm; they reschedule themselves (scheduleAlarm).
       if (due.includes("agent")) {
         while (this.closing) await this.closing;
-        const pending = this.needsAgentAlarm().then(async needed => {
-          if (needed) await (await this.localAgent()).alarm();
-        });
+        const pending = this.agent?.alarm() ?? Promise.resolve();
         this.agentAlarm = pending;
         try { await pending; }
         finally { this.agentAlarm = null; }
       }
+      if (due.includes("jobs")) {
+        const spaceId = await this.spaceId();
+        await (await this.backgroundJobs(spaceId)).poll(async job => {
+          const server = await this.boot(spaceId);
+          this.touch();
+          await server.wakePiJob(job);
+        });
+      }
+      if (due.includes("usage")) await (await this.usageReporter(await this.spaceId())).flush();
       await this.spaceAlarm();
       await this.alarms.complete(due);
     } catch (error) {
@@ -431,8 +443,8 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     switch (url.pathname) {
       case "/_baskule/usage-limits-changed":
         if (req.method !== "POST") break;
-        this.agent?.usage?.invalidate(await req.json() as UsageLimitSettings);
         this.settings = null;
+        if (this.usage) (await this.usage).invalidate(await req.json<UsageLimitSettings>());
         return json({ ok: true });
       case "/_baskule/reconfigure": {
         if (req.method !== "POST") break;
@@ -563,7 +575,7 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     return { stoppedThreads, computer };
   }
 
-  /** Wipes the computer (sandbox + volume), then this cell (T3 and OpenCode); 2xx only when both are done. */
+  /** Wipes the computer (sandbox + volume), then this cell (T3 and Pi); 2xx only when both are done. */
   private async wipe(): Promise<Response> {
     if (this.server) await this.server.stopActiveRuns("Space deleted.");
     if (this.agent) await this.agent.stop();

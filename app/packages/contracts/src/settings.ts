@@ -1198,7 +1198,7 @@ export const ServerSettings = Schema.Struct({
   textGenerationModelSelection: ModelSelection.pipe(
     Schema.withDecodingDefault(
       Effect.succeed({
-        instanceId: ProviderInstanceId.make("opencode"),
+        instanceId: ProviderInstanceId.make("pi"),
         model: DEFAULT_TEXT_GENERATION_MODEL,
       }),
     ),
@@ -1266,7 +1266,7 @@ export const providerInstanceConfigEnabledFlag = (config: unknown): boolean | un
  * Matches the `enabled` decoding default of each driver's settings schema.
  */
 const DEFAULT_DISABLED_PROVIDER_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set([
-  ProviderDriverKind.make("opencode"),
+  ProviderDriverKind.make("pi"),
 ]);
 
 /** Default instances that are enabled before any settings mention them (none today). */

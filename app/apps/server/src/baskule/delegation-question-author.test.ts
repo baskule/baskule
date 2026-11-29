@@ -26,11 +26,11 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import { FULL_TEST_PROVIDER_CAPABILITIES } from "../orchestration-v2/testkit/testProviderCapabilities.ts";
 
 const alice = { id: "alice", name: "Alice" };
-const instanceId = ProviderInstanceId.make("opencode");
+const instanceId = ProviderInstanceId.make("pi");
 const modelSelection = { instanceId, model: "fake" };
 const adapter = {
   instanceId,
-  driver: ProviderDriverKind.make("opencode"),
+  driver: ProviderDriverKind.make("pi"),
   getCapabilities: () => Effect.succeed(FULL_TEST_PROVIDER_CAPABILITIES),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("No provider process needed for attribution"),

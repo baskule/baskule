@@ -17,7 +17,7 @@ export const checks = [
       t.stop();
       shell.stop();
       s.baselineThread = threadId;
-      return `team ${s.team}: answer streamed through embedded OpenCode; Bob's shell shows the chat`;
+      return `team ${s.team}: answer streamed through embedded Pi; Bob's shell shows the chat`;
     },
   },
 ];

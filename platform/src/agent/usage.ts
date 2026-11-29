@@ -1,13 +1,29 @@
 import { Effect, Scheduler } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
 import type { UsageLimitSettings, UsagePrices, UsageRecord, UsageTokens, UsageWindowStatus } from "../../../app/packages/contracts/src/baskule-usage";
-import { usageCost } from "../control/usage-windows";
+import type { Usage } from "@earendil-works/pi-ai";
+import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import { activePiRun, authorQuery, resolveRunAuthor } from "./turn-author";
+import type { PiSessionFiles } from "./pi/session-files";
+import { totalTokens, usageCost } from "../control/usage-windows";
 
 type Row = Record<string, unknown>;
-export interface TurnUsageContext { userId: string; chatId: string; turnId: string; modelPrices: Record<string, UsagePrices> }
+interface TurnUsageContext {
+  userId: string;
+  chatId: string;
+  turnId: string;
+  modelPrices: Record<string, UsagePrices>;
+  sessionFile: string;
+}
+export interface PiUsageSession {
+  id: string;
+  file: string;
+  entryCount: number;
+}
 
-/** The run names the original user message, even when a second member steers or queues work. */
-export function turnUsageAuthor(message: { author?: { id: string } }): string | undefined { return message.author?.id; }
+type TurnRefusal =
+  | { kind: "usage_limit_reached"; message: string; status: UsageWindowStatus }
+  | { kind: "usage_check_unavailable"; message: string };
 
 export class UsageReporter {
   private ready: Promise<void> | undefined;
@@ -17,7 +33,7 @@ export class UsageReporter {
   private settingsUntil = 0;
   private settingsVersion = 0;
   constructor(private sql: SqlClient, private spaceId: string, private modelPrices: Record<string, UsagePrices>,
-    private settings: UsageLimitSettings,
+    private settings: UsageLimitSettings, private files: PiSessionFiles,
     private control: (path: string, body: unknown) => Promise<Response>,
     private retry: () => Promise<void>) {}
   private all(q: string, ...p: (string | number | null)[]): Promise<readonly Row[]> { return Effect.runPromise(this.sql.unsafe<Row>(q, p), { scheduler: new Scheduler.MixedScheduler("sync") }); }
@@ -36,35 +52,19 @@ export class UsageReporter {
     this.settingsUntil = 0;
     this.cache.clear();
   }
-  private async author(sessionId: string, promptId?: string): Promise<Omit<TurnUsageContext, "modelPrices"> | undefined> {
-    // Direct internal agent harnesses have no T3 runtime. Public clients cannot access these routes.
-    if (!(await this.all("select name from sqlite_master where name='orchestration_v2_projection_runs'")).length) return;
-    const prefix = `msg_t3_turn_${sessionId}:`;
-    const attemptId = promptId?.startsWith(prefix) ? promptId.slice(prefix.length) : undefined;
-    const rows = attemptId
-      ? await this.all(`select r.thread_id, r.run_id, m.payload_json from orchestration_v2_projection_run_attempts a
-          join orchestration_v2_projection_runs r on r.run_id=a.run_id
-          join orchestration_v2_projection_messages m on m.message_id=json_extract(r.payload_json,'$.userMessageId') where a.attempt_id=?`, attemptId)
-      : await this.all(`select r.thread_id, r.run_id, m.payload_json from orchestration_v2_projection_provider_threads p
-          join orchestration_v2_projection_runs r on r.thread_id=p.thread_id
-          join orchestration_v2_projection_messages m on m.message_id=json_extract(r.payload_json,'$.userMessageId')
-          where json_extract(p.payload_json,'$.nativeThreadRef.nativeId')=? and r.status in ('starting','running','waiting') order by r.ordinal desc limit 1`, sessionId);
-    const row = rows[0];
-    if (!row) return;
-    const userId = turnUsageAuthor(JSON.parse(String(row.payload_json)));
-    if (!userId) throw new Error("Turn author missing; cannot check usage limits.");
-    return { userId, chatId: String(row.thread_id), turnId: String(row.run_id) };
-  }
-  /** Called before OpenCode accepts a prompt. No check is made while the answer runs. */
-  async beforeTurn(sessionId: string, promptId?: string): Promise<Response | undefined> {
+  async beforeTurn(session: PiUsageSession, options?: { recheck: boolean }): Promise<TurnRefusal | undefined> {
+    const query = authorQuery(this.sql);
+    const run = await activePiRun(session.file, query);
+    if (!run) return;
+    const author = await resolveRunAuthor(run.turnId, query);
+    if (!author) throw new Error("Turn author missing; cannot check usage limits.");
     await this.init();
-    const author = await this.author(sessionId, promptId);
-    if (!author) return;
-    const existing = await this.all("select context from baskule_usage_context where session_id=? order by min_seq desc limit 1", sessionId);
-    if (existing[0] && (JSON.parse(String(existing[0].context)) as TurnUsageContext).turnId === author.turnId) return;
+    const promptId = `pi:${session.id}:${run.turnId}`;
+    const existing = await this.all("select 1 from baskule_usage_context where prompt_id=?", promptId);
+    if (existing.length && !options?.recheck) return;
     await this.capture();
     const now = Date.now();
-    let cached = this.cache.get(author.userId);
+    let cached = this.cache.get(author.id);
     if (!cached || cached.until <= now || this.settingsUntil <= now) {
       try {
         // Include outstanding records in the check, so a quick next turn sees its predecessor even before flush.
@@ -73,82 +73,158 @@ export class UsageReporter {
         do {
           records = await this.pending();
           const version = this.settingsVersion;
-          const response = await this.control("/_baskule/usage/check", { spaceId: this.spaceId, userId: author.userId, records });
+          const response = await this.control("/_baskule/usage/check", { spaceId: this.spaceId, userId: author.id, records });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const { limits, settings, accepted } = await response.json() as { limits: UsageWindowStatus[]; settings: UsageLimitSettings; accepted: string[] };
-          if (version !== this.settingsVersion) return this.beforeTurn(sessionId, promptId);
+          if (version !== this.settingsVersion) return this.beforeTurn(session, options);
           this.settings = settings;
           for (const id of accepted) await this.all("update baskule_usage_outbox set record=null where message_id=?", id);
           cached = { until: Math.min(now + 5_000, ...limits.map(s => Date.parse(s.resetsAt))), limits };
           this.settingsUntil = now + 5_000;
-          this.cache.set(author.userId, cached);
+          this.cache.set(author.id, cached);
         } while (records.length === 100);
       } catch {
-        if (this.settings.enabled) return Response.json({ _tag: "InvalidRequestError", kind: "usage_check_unavailable", error: "usage_check_unavailable", message: "Usage limits could not be checked. Please try again." }, { status: 400 });
+        if (this.settings.enabled) return { kind: "usage_check_unavailable", message: "Usage limits could not be checked. Please try again." };
         cached = { until: now, limits: [] };
       }
     }
     const blocked = cached.limits.find(s => s.blocked && Date.parse(s.resetsAt) > now);
-    if (blocked) return Response.json({ _tag: "InvalidRequestError", kind: "usage_limit_reached", field: JSON.stringify(blocked), error: "usage_limit_reached", code: "usage_limit_reached", status: blocked,
-      message: `Your ${blocked.window} usage limit has been reached. It resets at ${blocked.resetsAt}.` }, { status: 400 });
-    const context: TurnUsageContext = { ...author, modelPrices: this.modelPrices };
-    const seq = Number((await this.all("select coalesce(max(seq),0)+1 as seq from session_message where session_id=?", sessionId))[0].seq);
+    if (blocked) return {
+      kind: "usage_limit_reached",
+      status: blocked,
+      message: `Your ${blocked.window} usage limit has been reached. It resets at ${blocked.resetsAt}.`,
+    };
+    if (existing.length) return;
+    const context: TurnUsageContext = { ...run, userId: author.id, modelPrices: this.modelPrices, sessionFile: session.file };
+    await this.retry();
     await this.all("insert into baskule_usage_context(prompt_id,session_id,min_seq,started_at,context) values(?,?,?,?,?) on conflict do nothing",
-      promptId ?? crypto.randomUUID(), sessionId, seq, now, JSON.stringify(context));
+      promptId, session.id, session.entryCount + 1, now, JSON.stringify(context));
   }
-  private async context(sessionId: string, seq: number, created: number): Promise<TurnUsageContext | undefined> {
-    const row = (await this.all("select context from baskule_usage_context where session_id=? and min_seq<=? order by min_seq desc limit 1", sessionId, seq))[0];
-    if (row) return JSON.parse(String(row.context));
-    // Native OpenCode subagents run inside the initiating turn and inherit that turn's author and price snapshot.
-    const parent = (await this.all("select parent_id from session_v2 where id=?", sessionId))[0]?.parent_id;
-    if (!parent) return;
-    const ancestor = (await this.all("select context from baskule_usage_context where session_id=? and started_at<=? order by started_at desc limit 1", String(parent), created))[0];
-    return ancestor ? JSON.parse(String(ancestor.context)) : this.context(String(parent), Number.MAX_SAFE_INTEGER, created);
+
+  private async enqueue(sessionId: string, entry: {
+    id: string;
+    timestamp: string;
+    provider: string;
+    model: string;
+    usage: Usage;
+  }, context: TurnUsageContext) {
+    const { usage } = entry;
+    const reasoning = Math.min(usage.output, usage.reasoning ?? 0);
+    const tokens: UsageTokens = {
+      input: usage.input, output: usage.output - reasoning, reasoning,
+      cacheRead: usage.cacheRead, cacheWrite: usage.cacheWrite,
+    };
+    const webSearchCalls = "webSearchCalls" in usage && typeof usage.webSearchCalls === "number"
+      ? usage.webSearchCalls : 0;
+    if (!totalTokens(tokens) && !webSearchCalls) return;
+    const prices = context.modelPrices[`${entry.provider}/${entry.model}`];
+    if (!prices) return;
+    const record: UsageRecord = {
+      userId: context.userId, chatId: context.chatId, turnId: context.turnId,
+      messageId: `pi:${sessionId}:${entry.id}`, spaceId: this.spaceId,
+      provider: entry.provider, model: entry.model, occurredAt: entry.timestamp,
+      tokens, prices, ...(webSearchCalls ? { webSearchCalls } : {}), costUsd: usageCost(tokens, prices, webSearchCalls),
+    };
+    const inserted = await this.all(
+      "insert into baskule_usage_outbox(message_id,record) values(?,?) on conflict do nothing returning message_id",
+      record.messageId, JSON.stringify(record),
+    );
+    if (inserted.length) this.cache.delete(context.userId);
   }
-  capture(): Promise<void> {
-    if (this.capturing) return this.capturing;
+
+  async capture(settledSessionId?: string): Promise<void> {
+    while (this.capturing) {
+      await this.capturing;
+      if (!settledSessionId) return;
+    }
     this.capturing = (async () => {
       await this.init();
-      const rows = await this.all(`select m.id,m.session_id,m.seq,m.data from session_message m
-        left join baskule_usage_outbox o on o.message_id=m.id where m.type='assistant' and o.message_id is null
-        and json_extract(m.data,'$.time.completed') is not null and json_extract(m.data,'$.tokens') is not null order by m.time_created,m.seq`);
+      const rows = await this.all(`select prompt_id,session_id,min_seq,context from baskule_usage_context
+        where json_extract(context,'$.sessionFile') is not null
+          and json_extract(context,'$.settled') is null order by session_id,min_seq,started_at`);
+      const sessions = new Map<string, Row[]>();
       for (const row of rows) {
-        const m = JSON.parse(String(row.data)) as { model: { id: string; providerID: string }; time: { created: number; completed: number }; tokens: { input: number; output: number; reasoning: number; cache: { read: number; write: number } } };
-        const c = await this.context(String(row.session_id), Number(row.seq), m.time.created);
-        if (!c) continue;
-        const { modelPrices, ...author } = c;
-        const prices = modelPrices[`${m.model.providerID}/${m.model.id}`];
-        const tokens: UsageTokens = { input: m.tokens.input, output: m.tokens.output, reasoning: m.tokens.reasoning, cacheRead: m.tokens.cache.read, cacheWrite: m.tokens.cache.write };
-        const record: UsageRecord = { ...author, messageId: String(row.id), spaceId: this.spaceId, provider: m.model.providerID, model: m.model.id,
-          occurredAt: new Date(m.time.completed).toISOString(), tokens, prices, costUsd: usageCost(tokens, prices) };
-        await this.all("insert into baskule_usage_outbox(message_id,record) values(?,?) on conflict do nothing", record.messageId, JSON.stringify(record));
-        this.cache.delete(c.userId);
+        const id = String(row.session_id);
+        const entries = sessions.get(id);
+        if (entries) entries.push(row);
+        else sessions.set(id, [row]);
+      }
+      for (const [sessionId, contexts] of sessions) {
+        const turns = contexts.map(row => ({
+          promptId: String(row.prompt_id),
+          seq: Number(row.min_seq),
+          context: JSON.parse(String(row.context)) as TurnUsageContext & { capturedThrough?: number },
+        }));
+        const first = turns[0];
+        if (!first) continue;
+        const bytes = await this.files.read(first.context.sessionFile);
+        if (!bytes) continue;
+        const [headerLine, ...lines] = new TextDecoder().decode(bytes).trimEnd().split("\n");
+        if (!headerLine || JSON.parse(headerLine).id !== sessionId) continue;
+        for (const [index, { promptId, seq, context }] of turns.entries()) {
+          const next = turns[index + 1];
+          const through = Math.min(lines.length, (next?.seq ?? Infinity) - 1);
+          for (let i = Math.max(seq, (context.capturedThrough ?? 0) + 1); i <= through; i++) {
+            const entry = JSON.parse(lines[i - 1]!) as SessionEntry;
+            if (entry.type === "message" && entry.message.role === "assistant") {
+              const { provider, model, usage } = entry.message;
+              await this.enqueue(sessionId, { id: entry.id, timestamp: entry.timestamp, provider, model, usage }, context);
+            } else if (entry.type === "usage") {
+              await this.enqueue(sessionId, entry, context);
+            } else if ((entry.type === "compaction" || entry.type === "branch_summary") && entry.usage) {
+              // Pi stores summary usage without model attribution. This installation exposes one model.
+              const [modelKey] = Object.keys(context.modelPrices);
+              const split = modelKey?.indexOf("/") ?? -1;
+              if (modelKey && split > 0) {
+                await this.enqueue(sessionId, {
+                  id: entry.id, timestamp: entry.timestamp, usage: entry.usage,
+                  provider: modelKey.slice(0, split), model: modelKey.slice(split + 1),
+                }, context);
+              }
+            }
+          }
+          const settled = next !== undefined || sessionId === settledSessionId;
+          if (settled || through > (context.capturedThrough ?? 0)) {
+            await this.all("update baskule_usage_context set context=? where prompt_id=?",
+              JSON.stringify({ ...context, capturedThrough: through, ...(settled ? { settled } : {}) }), promptId);
+          }
+        }
       }
     })().finally(() => { this.capturing = undefined; });
     return this.capturing;
   }
-  async hasPending() {
-    await this.init();
-    return (await this.pending()).length > 0;
-  }
+
   private async pending(): Promise<UsageRecord[]> {
     return (await this.all("select record from baskule_usage_outbox where record is not null limit 100")).map(r => JSON.parse(String(r.record)));
   }
+  private async hasUnsettledTurn() {
+    const contexts = await this.all(`select 1 from baskule_usage_context
+      where json_extract(context,'$.sessionFile') is not null and json_extract(context,'$.settled') is null limit 1`);
+    if (!contexts.length) return false;
+    return (await this.all(`select 1 from baskule_usage_context c
+      join orchestration_v2_projection_runs r on r.run_id=json_extract(c.context,'$.turnId')
+      where json_extract(c.context,'$.sessionFile') is not null and json_extract(c.context,'$.settled') is null
+        and r.status in ('starting','running','waiting') limit 1`)).length > 0;
+  }
+
   flush(): Promise<boolean> {
     if (this.flushing) return this.flushing;
     this.flushing = (async () => {
       await this.capture();
       const records = await this.pending();
-      if (!records.length) return false;
+      if (!records.length) {
+        if (await this.hasUnsettledTurn()) await this.retry();
+        return false;
+      }
       try {
         const response = await this.control("/_baskule/usage", { spaceId: this.spaceId, records });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const { accepted } = await response.json() as { accepted: string[] };
         const sent = new Set(records.map(r => r.messageId));
         for (const id of accepted) if (sent.has(id)) await this.all("update baskule_usage_outbox set record=null where message_id=?", id);
-      } catch { /* Durable outbox is retried by the existing agent alarm. */ }
+      } catch { /* Durable outbox is retried by the usage alarm. */ }
       const pending = (await this.pending()).length > 0;
-      if (pending) await this.retry();
+      if (pending || await this.hasUnsettledTurn()) await this.retry();
       return pending;
     })().finally(() => { this.flushing = undefined; });
     return this.flushing;

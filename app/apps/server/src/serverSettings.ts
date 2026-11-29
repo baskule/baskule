@@ -55,7 +55,6 @@ import { readSecretFieldValues, sourceControlHostSecretName } from "./settingsSe
 import {
   mapSettingsSecrets,
   mapSettingsSecretValues,
-  withoutRedirectedSecrets,
   SECRET_REDACTED,
   type SettingsSecret,
 } from "./settingsSecrets.ts";
@@ -273,6 +272,31 @@ const PersistedServerSettings = Schema.Struct({
   ).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
 });
 // Parse first and decode second, so a managed policy can fill its defaults in between.
+function ignoreRetiredProviderInstances(input: unknown): unknown {
+  if (typeof input !== "object" || input === null || !("providerInstances" in input)) {
+    return input;
+  }
+  const { providerInstances } = input;
+  if (typeof providerInstances !== "object" || providerInstances === null || Array.isArray(providerInstances)) {
+    return input;
+  }
+  return {
+    ...input,
+    providerInstances: Object.fromEntries(
+      Object.entries(providerInstances).filter(
+        ([, instance]: [string, unknown]) =>
+          !(
+            typeof instance === "object" &&
+            instance !== null &&
+            "driver" in instance &&
+            typeof instance.driver === "string" &&
+            instance.driver.trim() === "opencode"
+          ),
+      ),
+    ),
+  };
+}
+
 const decodeSettingsFileJsonExit = Schema.decodeUnknownExit(fromLenientJson(Schema.Unknown));
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServerSettings);
 const LegacySourceControlSettingsJson = fromLenientJson(
@@ -296,7 +320,7 @@ function decodeSettingsFile(
   const parsed = decodeSettingsFileJsonExit(raw);
   const decoded = Exit.isFailure(parsed)
     ? parsed
-    : decodePersistedServerSettingsExit(managed.withDefaults(parsed.value));
+    : decodePersistedServerSettingsExit(managed.withDefaults(ignoreRetiredProviderInstances(parsed.value)));
   const legacy = decodeLegacySourceControlSettingsJsonExit(raw);
   const failure = Exit.isFailure(decoded)
     ? decoded.cause
@@ -1003,10 +1027,7 @@ const make = Effect.gen(function* () {
         }
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
-        const updated = withoutRedirectedSecrets(
-          current,
-          withEchoedSecretReferences(current, yield* update(current)),
-        );
+        const updated = withEchoedSecretReferences(current, yield* update(current));
         // Vet before secrets: a variable the policy hides from clients is not one they removed.
         const vetted = managed.vetWrite(current, yield* normalizeServerSettings(updated), patch);
         if (vetted._tag === "Locked") {

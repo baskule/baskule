@@ -21,7 +21,6 @@ import { textGenerationTargets } from "../../textGenerationTargets";
 import {
   getTextGenerationModelOptionsByInstance,
   resolveAppModelSelectionState,
-  selectsPlanAgent,
 } from "../../modelSelection";
 import { useEnvironmentProviders } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
@@ -347,7 +346,6 @@ export function SourceControlWritingSettingsSection() {
                     models={writerInstanceEntry.models}
                     model={activeSelection.model}
                     modelOptions={activeSelection.options ?? []}
-                    includePlanAgent={selectsPlanAgent(activeSelection.options)}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                     onModelOptionsChange={(options) =>
                       updateSettings({

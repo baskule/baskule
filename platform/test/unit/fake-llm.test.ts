@@ -18,6 +18,17 @@ describe("fake LLM", () => {
     expect(plan({ messages: [{ role: "system", content: "[[fake:text from system]]" }, user("q")] }).text).toBe("from system");
   });
 
+  it.each(["decision_decision", "mcp__decision__decision"])(
+    "calls the decision app by its offered name %s",
+    (name) => {
+      const body = {
+        messages: [user('[[fake:tool *_decision {"question":"Proceed?"}]]')],
+        tools: [{ function: { name } }],
+      };
+      expect(plan(body).toolCall).toEqual({ name, arguments: '{"question":"Proceed?"}' });
+    },
+  );
+
   it("streams SSE chunks that reassemble to the scripted text", async () => {
     const srv = createServer();
     await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));

@@ -3,7 +3,7 @@
 The T3 Code server sends product usage events to T3 Code's own endpoint at `ingest.t3.codes`,
 associated with a hashed account or installation identifier. To count how many installations one person
 uses, the server also sends hashed account identifiers: your T3 Connect account and a random identifier for each device that connects. The endpoint keeps a copy of each
-event and forwards events to PostHog. Events include the OpenCode driver,
+event and forwards events to PostHog. Events include the Pi driver,
 permission mode, turn and request results, duration, release channel, and token counts when
 available. Child-agent token counts are reported separately from the main agent's. Models from a
 provider's catalog are reported by name, even when a custom endpoint serves them. Any other

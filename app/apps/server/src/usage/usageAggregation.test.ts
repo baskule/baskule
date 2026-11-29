@@ -26,7 +26,7 @@ const rates: RateTable = new Map([
 
 function record(overrides: Partial<UsageRecord> = {}): UsageRecord {
   return {
-    provider: "opencode",
+    provider: "pi",
     timestampMs: Date.parse("2026-08-07T04:05:13.944Z"),
     model: "claude-fable-5",
     sessionId: "session-a",
@@ -265,7 +265,7 @@ describe("UsageAggregator", () => {
   it("separates providers and models into their own buckets", () => {
     const result = aggregate([
       record(),
-      record({ provider: "opencode", model: "gpt-5.6-sol" }),
+      record({ provider: "pi", model: "gpt-5.6-sol" }),
       record({ model: "claude-opus-5" }),
     ]);
 

@@ -1,4 +1,4 @@
-// baskule: OpenCode token deltas flush through the last complete word, at most every 400 ms,
+// baskule: Token deltas flush through the last complete word, at most every 400 ms,
 // so one-paragraph answers stream before completion. Unterminated fences keep upstream's boundary
 // to deliver whole code blocks. BASKULE_STREAMING=paragraph restores upstream behavior.
 import * as Config from "effect/Config";

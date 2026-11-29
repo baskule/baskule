@@ -11,7 +11,7 @@ describe("resolveCatalogDependencies", () => {
         {
           "@clerk/backend": "catalog:",
           "react-dom": "catalog:react",
-          "@opencode/protocol>effect": "catalog:",
+          "@t3tools/contracts>effect": "catalog:",
           "dbus-next>usocket": "-",
           lodash: "4.17.21",
         },
@@ -21,7 +21,7 @@ describe("resolveCatalogDependencies", () => {
       {
         "@clerk/backend": "3.18.1",
         "react-dom": "19.2.0",
-        "@opencode/protocol>effect": "4.0.0-rc.115",
+        "@t3tools/contracts>effect": "4.0.0-rc.115",
         "dbus-next>usocket": "-",
         lodash: "4.17.21",
       },

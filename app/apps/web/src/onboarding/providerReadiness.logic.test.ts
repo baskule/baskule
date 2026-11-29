@@ -1,9 +1,9 @@
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { getOnboardingProviderState } from "./providerReadiness.logic";
-const readyOpenCode: ServerProvider = {
-  instanceId: ProviderInstanceId.make("opencode"),
-  driver: ProviderDriverKind.make("opencode"),
+const readyPi: ServerProvider = {
+  instanceId: ProviderInstanceId.make("pi"),
+  driver: ProviderDriverKind.make("pi"),
   enabled: true,
   installed: true,
   version: "1.0.0",
@@ -18,18 +18,18 @@ const readyOpenCode: ServerProvider = {
 describe("getOnboardingProviderState", () => {
   it("treats authenticated providers as ready only when their provider status is ready", () => {
     expect(
-      getOnboardingProviderState({ ...readyOpenCode, auth: { status: "authenticated" } }),
+      getOnboardingProviderState({ ...readyPi, auth: { status: "authenticated" } }),
     ).toBe("ready");
     expect(
       getOnboardingProviderState({
-        ...readyOpenCode,
+        ...readyPi,
         auth: { status: "authenticated" },
         status: "error",
       }),
     ).toBe("attention");
     expect(
       getOnboardingProviderState({
-        ...readyOpenCode,
+        ...readyPi,
         auth: { status: "authenticated" },
         status: "warning",
       }),
@@ -39,25 +39,25 @@ describe("getOnboardingProviderState", () => {
   it("offers sign-in only when the server reports an authentication failure", () => {
     expect(
       getOnboardingProviderState({
-        ...readyOpenCode,
+        ...readyPi,
         status: "error",
         auth: { status: "unauthenticated" },
       }),
     ).toBe("signIn");
-    expect(getOnboardingProviderState({ ...readyOpenCode, status: "error" })).toBe("attention");
-    expect(getOnboardingProviderState({ ...readyOpenCode, status: "warning" })).toBe("attention");
+    expect(getOnboardingProviderState({ ...readyPi, status: "error" })).toBe("attention");
+    expect(getOnboardingProviderState({ ...readyPi, status: "warning" })).toBe("attention");
   });
 
   it("does not offer installation or sign-in for disabled providers", () => {
-    expect(getOnboardingProviderState({ ...readyOpenCode, enabled: false, installed: false })).toBe(
+    expect(getOnboardingProviderState({ ...readyPi, enabled: false, installed: false })).toBe(
       "disabled",
     );
-    expect(getOnboardingProviderState({ ...readyOpenCode, status: "disabled" })).toBe("disabled");
+    expect(getOnboardingProviderState({ ...readyPi, status: "disabled" })).toBe("disabled");
   });
 
   it("offers installation only when an enabled provider is missing", () => {
     expect(
-      getOnboardingProviderState({ ...readyOpenCode, installed: false, status: "error" }),
+      getOnboardingProviderState({ ...readyPi, installed: false, status: "error" }),
     ).toBe("install");
   });
 });

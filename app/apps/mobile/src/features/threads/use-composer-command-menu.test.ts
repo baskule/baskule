@@ -146,20 +146,20 @@ describe("mobile model mentions", () => {
     const items = buildComposerModelItems(
       [
         option("traex:gpt-6.1"),
-        option("opencode:traex/gpt-6.1", {
+        option("pi:traex/gpt-6.1", {
           subtitle: "Traex",
-          providerLabel: "OpenCode",
-          providerDriver: "opencode",
+          providerLabel: "Pi",
+          providerDriver: "pi",
         }),
         option("hidden:gpt-6.1", { isHidden: true }),
         option("gone:gpt-6.1", { isUnavailable: true }),
         option("old:gpt-5", { label: "GPT-5", isLegacy: true }),
       ],
       "gpt",
-      ["traex", "opencode", "hidden", "gone", "old"].map((id) => provider(id)),
+      ["traex", "pi", "hidden", "gone", "old"].map((id) => provider(id)),
     );
     expect(items.map((item) => [item.id, item.description]).toSorted()).toEqual([
-      ["model:opencode:traex/gpt-6.1", "OpenCode · Traex"],
+      ["model:pi:traex/gpt-6.1", "Pi · Traex"],
       ["model:traex:gpt-6.1", "Traex"],
     ]);
   });

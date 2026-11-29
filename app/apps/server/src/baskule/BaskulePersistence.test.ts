@@ -29,4 +29,40 @@ describe("hosted migration fast path", () => {
         expect(Exit.isFailure(yield* Effect.exit(setupInjected(runMigrations())))).toBe(true);
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
+
+  it.effect("removes OpenCode storage when the released T3 migration ledger is current", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 116 });
+      yield* sql`CREATE TABLE session_v2 (id TEXT PRIMARY KEY, project_id TEXT)`;
+      yield* sql`
+        CREATE TABLE session_message (
+          id TEXT PRIMARY KEY,
+          session_id TEXT REFERENCES session_v2(id)
+        )
+      `;
+      yield* sql`INSERT INTO session_v2 VALUES ('session', 'project')`;
+      yield* sql`INSERT INTO session_message VALUES ('message', 'session')`;
+
+      const t3Ledger = sql`SELECT * FROM effect_sql_migrations ORDER BY migration_id`;
+      const releasedLedger = yield* t3Ledger;
+
+      yield* setupInjected(runMigrations());
+      expect(
+        yield* sql`
+        SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('session_v2', 'session_message')
+      `,
+      ).toEqual([]);
+      const baskuleLedger = sql`SELECT migration_id, name, created_at FROM baskule_sql_migrations`;
+      const recorded = yield* baskuleLedger;
+      expect(recorded).toEqual([
+        { migration_id: 1, name: "RemoveOpenCodeStorage", created_at: expect.anything() },
+      ]);
+      expect(yield* t3Ledger).toEqual(releasedLedger);
+
+      yield* setupInjected(runMigrations());
+      expect(yield* baskuleLedger).toEqual(recorded);
+      expect(yield* t3Ledger).toEqual(releasedLedger);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
 });

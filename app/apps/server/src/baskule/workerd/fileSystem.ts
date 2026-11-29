@@ -115,7 +115,7 @@ interface NodeTable {
 
 const CHUNK_BYTES = 1024 * 1024; // DO SQLite rejects blobs above ~2 MB.
 
-const makeSqlTable = (storage: Pick<DoSqlStorage, "sql">): NodeTable => {
+const makeSqlTable = (storage: Pick<DoSqlStorage, "sql">) => {
   const exec = (q: string, ...p: ReadonlyArray<unknown>) => storage.sql.exec(q, ...p);
   const existing = new Set(
     [
@@ -139,6 +139,16 @@ const makeSqlTable = (storage: Pick<DoSqlStorage, "sql">): NodeTable => {
     const out: Array<Array<unknown>> = [];
     for (const row of cursor.raw()) out.push([...row]);
     return out;
+  };
+  const insertChunks = (path: string, data: Uint8Array, from: number) => {
+    for (let i = 0, idx = from; i < data.length; i += CHUNK_BYTES, idx++) {
+      exec(
+        "INSERT INTO baskule_fs_chunks (path, idx, data) VALUES (?, ?, ?)",
+        path,
+        idx,
+        data.subarray(i, i + CHUNK_BYTES),
+      );
+    }
   };
   return {
     get: (path) => {
@@ -187,16 +197,16 @@ const makeSqlTable = (storage: Pick<DoSqlStorage, "sql">): NodeTable => {
     },
     write: (path, data) => {
       exec("DELETE FROM baskule_fs_chunks WHERE path = ?", path);
-      for (let i = 0, idx = 0; i < data.length; i += CHUNK_BYTES, idx++) {
-        exec(
-          "INSERT INTO baskule_fs_chunks (path, idx, data) VALUES (?, ?, ?)",
-          path,
-          idx,
-          data.subarray(i, i + CHUNK_BYTES),
-        );
-      }
+      insertChunks(path, data, 0);
     },
-  };
+    append: (path: string, data: Uint8Array) => {
+      const [row] = rows(
+        "SELECT coalesce(max(idx) + 1, 0) FROM baskule_fs_chunks WHERE path = ?",
+        path,
+      );
+      insertChunks(path, data, Number(row?.[0] ?? 0));
+    },
+  } satisfies NodeTable & { append(path: string, data: Uint8Array): void };
 };
 
 const makeMemoryTable = (): NodeTable => {
@@ -468,6 +478,7 @@ export interface SpaceFileSystem {
     readonly stat: (path: string) => NodeInfo | undefined;
     readonly list: (path: string) => ReadonlyArray<string>;
     readonly remove: (path: string) => void;
+    readonly append: (path: string, data: Uint8Array) => void;
   };
 }
 
@@ -968,6 +979,19 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
       writeAll: (raw, data) => writeFile(raw, data),
     },
     homeSync: {
+      append: (raw, data) => {
+        const path = normalizePath(raw);
+        if (!isUnder(path, baseDir)) throw new FsError("PermissionDenied", path, `EACCES: ${path}`);
+        if (homeTable.get(parentOf(path))?.type !== "Directory") throw notFound(parentOf(path));
+        const file = homeTable.get(path);
+        if (file?.type === "Directory") throw isDir(path);
+        homeTable.append(path, data);
+        homeTable.put(path, {
+          type: "File",
+          size: (file?.size ?? 0) + data.length,
+          mtimeMs: Date.now(),
+        });
+      },
       stat: (raw) => {
         const path = normalizePath(raw);
         return isUnder(path, baseDir) ? homeTable.get(path) : undefined;

@@ -17,7 +17,7 @@ test("(c) a tool task starts the computer and its output file downloads", { tag:
   const content = `quarterly report ${RUN}\nline two\n`;
   const cmd = `printf 'quarterly report ${RUN}\\nline two\\n' > report.txt && wc -c report.txt`;
   const t0 = Date.now();
-  const id = await startChat(a.page, `Write the report file [[fake:tool shell ${JSON.stringify({ command: cmd })}]]`, "Personal");
+  const id = await startChat(a.page, `Write the report file [[fake:tool bash ${JSON.stringify({ command: cmd })}]]`, "Personal");
   const answer = await waitAnswer(a.page, /Done: shell=/, 180_000);
   const toolMs = Date.now() - t0;
   expect(answer).toMatch(/report\.txt/);

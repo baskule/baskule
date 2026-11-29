@@ -221,7 +221,7 @@ export const LONG_TURN_WORK_ROWS = 900;
 /**
  * Three short user turns, then one agent turn far longer than a cold-open
  * window, with the item kinds a long agent run produces. One batch per turn.
- * Run, node, provider and item IDs follow the composite shapes the OpenCode
+ * Run, node, provider and item IDs follow the composite shapes the Pi
  * adapter stores, and every assistant message has its record, as real threads do.
  */
 export function longTurnThreadBatches(

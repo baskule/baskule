@@ -35,6 +35,42 @@ describe.each([
   ["Node SQLite", NodeSqliteClient.layer({ filename: ":memory:" })],
   ["hosted SQL adapter", Layer.unwrap(Effect.sync(() => DoSql.layer(makeFakeDoStorage())))],
 ] as const)("%s", (_name, database) => {
+  it.effect("drops retired engine tables even when upstream used migration 120", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 116 });
+      yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (120, 'PeerLinkReachabilityErrors')`;
+      yield* sql`CREATE TABLE project (id TEXT PRIMARY KEY)`;
+      yield* sql`CREATE TABLE session_v2 (id TEXT PRIMARY KEY, project_id TEXT REFERENCES project(id))`;
+      yield* sql`CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT REFERENCES session_v2(id))`;
+      yield* sql`CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT)`;
+      yield* sql`INSERT INTO project VALUES ('engine-project')`;
+      yield* sql`INSERT INTO session_v2 VALUES ('engine-chat', 'engine-project')`;
+      yield* sql`INSERT INTO session_message VALUES ('engine-message', 'engine-chat')`;
+      yield* sql`
+        INSERT INTO projection_thread_messages
+          (message_id, thread_id, role, text, is_streaming, created_at, updated_at)
+        VALUES ('visible', 'chat', 'user', 'Keep this message', 0, '2026-01-01', '2026-01-01')
+      `;
+
+      yield* runMigrations();
+
+      const retired = yield* sql`
+        SELECT name FROM sqlite_master WHERE type = 'table'
+          AND name IN ('project', 'session_v2', 'session_message', 'kv')
+      `;
+      assert.deepStrictEqual(retired, []);
+      assert.deepStrictEqual((yield* history).at(-1), [120, "PeerLinkReachabilityErrors"]);
+      assert.deepStrictEqual(yield* sql`SELECT migration_id, name FROM baskule_sql_migrations`, [
+        { migration_id: 1, name: "RemoveOpenCodeStorage" },
+      ]);
+      assert.deepStrictEqual(yield* sql`SELECT text FROM projection_thread_messages`, [
+        { text: "Keep this message" },
+      ]);
+      assert.deepStrictEqual(yield* runMigrations(), []);
+    }).pipe(Effect.provide(database)),
+  );
+
   it.effect(
     "upgrades frozen 081 atomically, retains authored data, and resumes after failure",
     () =>

@@ -1,5 +1,5 @@
 // Helpers of the Platform feature runner: a signed-in client of the real platform app (Worker + ControlCell + SpaceCell with T3 and
-// OpenCode) on the worktree stack, the way the web client talks to it (cookie session, Origin, /s/<id>/ws RPC).
+// Pi) on the worktree stack, the way the web client talks to it (cookie session, Origin, /s/<id>/ws RPC).
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,7 @@ export const COMPUTERD = `http://127.0.0.1:${stack.ports.computerd}`;
 export const COMPUTERD_TOKEN = stack.computerdToken;
 export const FAKE_LLM = `http://127.0.0.1:${stack.ports["fake-llm"]}`;
 export const ADMIN = stack.admin;
-export const MODEL = { instanceId: "opencode", model: "custom/fake-model" };
+export const MODEL = { instanceId: "pi", model: "custom/fake-model" };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const log = (...a) => console.log(new Date().toISOString().slice(11, 23), ...a);
 export const assert = (cond, msg) => {

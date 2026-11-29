@@ -1,5 +1,5 @@
 ---
-paths: ["app/apps/server/src/baskule/**", "app/packages/provider-core/src/server/textGeneration*", "platform/dev/fake-llm/**", "platform/src/space/**", "app/apps/web/src/baskule/**", "app/apps/web/src/components/chat/**", "app/apps/web/src/routes/_chat*", "app/apps/server/src/orchestration-v2/**", "app/packages/contracts/src/orchestrationV2.ts", "app/packages/provider-opencode/**", "e2e/journeys/**"]
+paths: ["app/apps/server/src/baskule/**", "app/packages/provider-core/src/server/textGeneration*", "platform/dev/fake-llm/**", "platform/src/space/**", "app/apps/web/src/baskule/**", "app/apps/web/src/components/chat/**", "app/apps/web/src/routes/_chat*", "app/apps/server/src/orchestration-v2/**", "app/packages/contracts/src/orchestrationV2.ts", "app/packages/provider-pi/**", "e2e/journeys/**"]
 journeys: "@feature:team-chat"
 profile: "full"
 ---

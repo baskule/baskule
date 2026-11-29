@@ -47,8 +47,6 @@ import { applyProviderCompatibility } from "./providerCompatibility.ts";
 import * as ResetCreditCoordinator from "./resetCreditCoordinator.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as OpenCodeRuntime from "@t3tools/provider-opencode/server/OpenCodeRuntime";
-import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCodeServerLedger";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as ProviderInstanceRegistryHydration from "./ProviderInstanceRegistryHydration.ts";
 import * as ServerConfig from "../config.ts";
@@ -388,16 +386,16 @@ it.layer(
   describe("layerRegistryForTest", () => {
     it("marks folder catalogs pending when a machine refresh changes the machine models", () => {
       const machineModel = {
-        slug: "opencode/big-pickle",
+        slug: "pi/big-pickle",
         name: "Big Pickle",
         isCustom: false,
         capabilities: null,
       } satisfies ServerProvider["models"][number];
       const projectModel = { ...machineModel, slug: "uni/medium-gpt", name: "Medium GPT" };
-      const addedModel = { ...machineModel, slug: "opencode/new", name: "New" };
+      const addedModel = { ...machineModel, slug: "pi/new", name: "New" };
       const provider = {
-        instanceId: ProviderInstanceId.make("opencode"),
-        driver: ProviderDriverKind.make("opencode"),
+        instanceId: ProviderInstanceId.make("pi"),
+        driver: ProviderDriverKind.make("pi"),
         status: "ready",
         enabled: true,
         installed: true,
@@ -722,10 +720,10 @@ it.layer(
       );
     });
 
-    it("drops stale OpenCode models missing from a successful refresh", () => {
+    it("drops stale Pi models missing from a successful refresh", () => {
       const previousProvider = {
-        instanceId: ProviderInstanceId.make("opencode"),
-        driver: ProviderDriverKind.make("opencode"),
+        instanceId: ProviderInstanceId.make("pi"),
+        driver: ProviderDriverKind.make("pi"),
         status: "ready",
         enabled: true,
         installed: true,
@@ -856,10 +854,10 @@ it.layer(
       },
     );
 
-    it("drops a delisted OpenCode model even when a listed model has the same name", () => {
+    it("drops a delisted Pi model even when a listed model has the same name", () => {
       const previousProvider = {
-        instanceId: ProviderInstanceId.make("opencode"),
-        driver: ProviderDriverKind.make("opencode"),
+        instanceId: ProviderInstanceId.make("pi"),
+        driver: ProviderDriverKind.make("pi"),
         status: "ready",
         enabled: true,
         installed: true,
@@ -893,10 +891,10 @@ it.layer(
       );
     });
 
-    it("retains stale OpenCode models when a refresh fails or lists none", () => {
+    it("retains stale Pi models while discovery is incomplete", () => {
       const previousProvider = {
-        instanceId: ProviderInstanceId.make("opencode"),
-        driver: ProviderDriverKind.make("opencode"),
+        instanceId: ProviderInstanceId.make("pi"),
+        driver: ProviderDriverKind.make("pi"),
         status: "ready",
         enabled: true,
         installed: true,
@@ -928,7 +926,7 @@ it.layer(
         auth: { status: "unknown" },
         checkedAt: "2026-07-17T00:01:00.000Z",
         models: [],
-        message: "Failed to refresh OpenCode models.",
+        message: "Failed to refresh Pi models.",
       } satisfies ServerProvider;
 
       assert.deepStrictEqual(
@@ -947,7 +945,7 @@ it.layer(
       const emptyCatalogProvider = {
         ...refreshedProvider,
         status: "warning",
-        message: "OpenCode 2 is running, but it did not list any models yet.",
+        message: "Pi model discovery is pending.",
         slashCommands: [],
         skills: [],
       } satisfies ServerProvider;
@@ -956,14 +954,17 @@ it.layer(
         emptyCatalogProvider,
       );
       assert.deepStrictEqual(mergedEmptyCatalog.models, [...previousProvider.models]);
-      assert.deepStrictEqual(mergedEmptyCatalog.slashCommands, previousProvider.slashCommands);
-      assert.deepStrictEqual(mergedEmptyCatalog.skills, previousProvider.skills);
+      const unauthenticated = { ...emptyCatalogProvider, auth: { status: "unauthenticated" } } as const;
+      assert.deepStrictEqual(
+        ProviderRegistry.mergeProviderSnapshot(previousProvider, unauthenticated).models,
+        [],
+      );
     });
 
-    it("classifies pending, uninstall, and reconnect OpenCode inventories", () => {
+    it("classifies pending, uninstall, and reconnect Pi inventories", () => {
       const previousProvider = {
-        instanceId: ProviderInstanceId.make("opencode"),
-        driver: ProviderDriverKind.make("opencode"),
+        instanceId: ProviderInstanceId.make("pi"),
+        driver: ProviderDriverKind.make("pi"),
         status: "ready",
         enabled: true,
         installed: true,
@@ -1004,7 +1005,7 @@ it.layer(
         checkedAt: "2026-07-17T00:01:00.000Z",
         version: null,
         models: [],
-        message: "OpenCode provider status has not been checked in this session yet.",
+        message: "Pi provider status has not been checked in this session yet.",
       } satisfies ServerProvider;
       const missingProvider = {
         ...previousProvider,
@@ -1014,7 +1015,7 @@ it.layer(
         checkedAt: "2026-07-17T00:03:00.000Z",
         version: null,
         models: [],
-        message: "OpenCode CLI (`opencode`) is not installed or not on PATH.",
+        message: "Pi CLI (`pi`) is not installed or not on PATH.",
       } satisfies ServerProvider;
       const authoritativeProvider = {
         ...previousProvider,
@@ -1027,7 +1028,7 @@ it.layer(
         auth: { status: "unknown" },
         checkedAt: "2026-07-17T00:05:00.000Z",
         models: [],
-        message: "Failed to refresh OpenCode models.",
+        message: "Failed to refresh Pi models.",
       } satisfies ServerProvider;
 
       assert.deepStrictEqual(
@@ -1036,7 +1037,7 @@ it.layer(
       );
       assert.deepStrictEqual(
         ProviderRegistry.mergeProviderSnapshot(previousProvider, missingProvider).models,
-        [],
+        [...previousProvider.models],
       );
 
       const afterRemoval = ProviderRegistry.mergeProviderSnapshot(
@@ -1771,7 +1772,7 @@ it.layer(
       withLateLoginShell((shell) => {
         const env: NodeJS.ProcessEnv = { PATH: host.path, SHELL: shell };
         return Effect.gen(function* () {
-          const driver = ProviderDriverKind.make("opencode");
+          const driver = ProviderDriverKind.make("pi");
           const makeInstance = (id: string, installed: boolean): ProviderInstance => {
             const instanceId = ProviderInstanceId.make(id);
             const provider = {
@@ -1790,7 +1791,7 @@ it.layer(
             return {
               instanceId,
               driverKind: driver,
-              continuationIdentity: { driverKind: driver, continuationKey: `opencode:${id}` },
+              continuationIdentity: { driverKind: driver, continuationKey: `pi:${id}` },
               displayName: undefined,
               enabled: true,
               snapshot: {
@@ -2335,14 +2336,14 @@ it.layer(
       }),
     );
 
-    it.effect("refreshes OpenCode catalogs and preserves other providers", () =>
+    it.effect("refreshes Pi catalogs and preserves other providers", () =>
       Effect.gen(function* () {
         const exampleDriver = ProviderDriverKind.make("example");
-        const openCodeDriver = ProviderDriverKind.make("opencode");
+        const piDriver = ProviderDriverKind.make("pi");
         const exampleInstanceId = ProviderInstanceId.make("example");
-        const openCodeInstanceId = ProviderInstanceId.make("opencode");
+        const piInstanceId = ProviderInstanceId.make("pi");
         const exampleRefreshCalls = yield* Ref.make(0);
-        const openCodeRefreshCalls = yield* Ref.make(0);
+        const piRefreshCalls = yield* Ref.make(0);
         const exampleProvider = {
           instanceId: exampleInstanceId,
           driver: exampleDriver,
@@ -2356,26 +2357,26 @@ it.layer(
           slashCommands: [],
           skills: [],
         } as const satisfies ServerProvider;
-        const failedOpenCodeProvider = {
-          instanceId: openCodeInstanceId,
-          driver: openCodeDriver,
+        const failedPiProvider = {
+          instanceId: piInstanceId,
+          driver: piDriver,
           status: "error",
           enabled: true,
           installed: true,
           auth: { status: "unknown" },
           checkedAt: "2026-06-10T00:00:00.000Z",
           version: "1.0.0",
-          message: "Failed to refresh OpenCode models.",
+          message: "Failed to refresh Pi models.",
           models: [],
           slashCommands: [],
           skills: [],
         } as const satisfies ServerProvider;
-        const recoveredOpenCodeProvider = {
-          ...failedOpenCodeProvider,
+        const recoveredPiProvider = {
+          ...failedPiProvider,
           status: "ready",
           auth: { status: "authenticated" },
           checkedAt: "2026-06-10T00:01:00.000Z",
-          message: "One upstream provider connected through OpenCode.",
+          message: "One upstream provider connected through Pi.",
           models: [
             {
               slug: "github/gpt-5",
@@ -2387,7 +2388,7 @@ it.layer(
           ],
         } as const satisfies ServerProvider;
         const changedCatalogProvider = {
-          ...recoveredOpenCodeProvider,
+          ...recoveredPiProvider,
           checkedAt: "2026-06-10T00:02:00.000Z",
           models: [
             {
@@ -2399,8 +2400,8 @@ it.layer(
             },
           ],
         } as const satisfies ServerProvider;
-        const catalogSnapshot = yield* Ref.make<ServerProvider>(recoveredOpenCodeProvider);
-        const currentOpenCodeSnapshot = yield* Ref.make<ServerProvider>(failedOpenCodeProvider);
+        const catalogSnapshot = yield* Ref.make<ServerProvider>(recoveredPiProvider);
+        const currentPiSnapshot = yield* Ref.make<ServerProvider>(failedPiProvider);
         const instances = [
           {
             instanceId: exampleInstanceId,
@@ -2430,11 +2431,11 @@ it.layer(
             textGeneration: {} as ProviderInstance["textGeneration"],
           },
           {
-            instanceId: openCodeInstanceId,
-            driverKind: openCodeDriver,
+            instanceId: piInstanceId,
+            driverKind: piDriver,
             continuationIdentity: {
-              driverKind: openCodeDriver,
-              continuationKey: "opencode:instance:opencode",
+              driverKind: piDriver,
+              continuationKey: "pi:instance:pi",
             },
             displayName: undefined,
             enabled: true,
@@ -2442,14 +2443,14 @@ it.layer(
               resolveMaintenance: () =>
                 Effect.succeed(
                   makeManualOnlyProviderMaintenanceCapabilities({
-                    provider: openCodeDriver,
+                    provider: piDriver,
                     packageName: null,
                   }),
                 ),
-              getSnapshot: Ref.get(currentOpenCodeSnapshot),
-              refresh: Ref.update(openCodeRefreshCalls, (count) => count + 1).pipe(
+              getSnapshot: Ref.get(currentPiSnapshot),
+              refresh: Ref.update(piRefreshCalls, (count) => count + 1).pipe(
                 Effect.andThen(Ref.get(catalogSnapshot)),
-                Effect.tap((snapshot) => Ref.set(currentOpenCodeSnapshot, snapshot)),
+                Effect.tap((snapshot) => Ref.set(currentPiSnapshot, snapshot)),
               ),
               streamChanges: Stream.empty,
               applyUsageLimits: () => Effect.void,
@@ -2487,15 +2488,15 @@ it.layer(
           const registry = yield* ProviderRegistry.ProviderRegistry;
           const initialProviders = yield* registry.getProviders;
           assert.strictEqual(
-            initialProviders.find((provider) => provider.instanceId === openCodeInstanceId)?.status,
+            initialProviders.find((provider) => provider.instanceId === piInstanceId)?.status,
             "error",
           );
 
           const recoveredProviders = yield* registry.refresh();
           assert.deepStrictEqual(
-            recoveredProviders.find((provider) => provider.instanceId === openCodeInstanceId)
+            recoveredProviders.find((provider) => provider.instanceId === piInstanceId)
               ?.models,
-            recoveredOpenCodeProvider.models,
+            recoveredPiProvider.models,
           );
           assert.deepStrictEqual(
             recoveredProviders.find((provider) => provider.instanceId === exampleInstanceId),
@@ -2505,7 +2506,7 @@ it.layer(
           yield* Ref.set(catalogSnapshot, changedCatalogProvider);
           const changedProviders = yield* registry.refresh();
           assert.deepStrictEqual(
-            changedProviders.find((provider) => provider.instanceId === openCodeInstanceId)?.models,
+            changedProviders.find((provider) => provider.instanceId === piInstanceId)?.models,
             changedCatalogProvider.models,
           );
           assert.deepStrictEqual(
@@ -2515,7 +2516,7 @@ it.layer(
         }).pipe(Effect.provide(runtimeServices));
 
         assert.strictEqual(yield* Ref.get(exampleRefreshCalls), 2);
-        assert.strictEqual(yield* Ref.get(openCodeRefreshCalls), 2);
+        assert.strictEqual(yield* Ref.get(piRefreshCalls), 2);
       }),
     );
 
@@ -3151,14 +3152,14 @@ it.layer(
     );
 
     it.effect(
-      "persists authoritative OpenCode removals without resurrecting them on a failed live refresh",
+      "persists authoritative Pi removals without resurrecting them on a failed live refresh",
       () =>
         Effect.gen(function* () {
-          const openCodeDriver = ProviderDriverKind.make("opencode");
-          const openCodeInstanceId = ProviderInstanceId.make("opencode");
+          const piDriver = ProviderDriverKind.make("pi");
+          const piInstanceId = ProviderInstanceId.make("pi");
           const initialProvider = {
-            instanceId: openCodeInstanceId,
-            driver: openCodeDriver,
+            instanceId: piInstanceId,
+            driver: piDriver,
             status: "ready",
             enabled: true,
             installed: true,
@@ -3195,15 +3196,15 @@ it.layer(
             auth: { status: "unknown" },
             checkedAt: "2026-07-17T00:02:00.000Z",
             models: [],
-            message: "Failed to refresh OpenCode models.",
+            message: "Failed to refresh Pi models.",
           } satisfies ServerProvider;
           const changes = yield* PubSub.unbounded<ServerProvider>();
           const instance = {
-            instanceId: openCodeInstanceId,
-            driverKind: openCodeDriver,
+            instanceId: piInstanceId,
+            driverKind: piDriver,
             continuationIdentity: {
-              driverKind: openCodeDriver,
-              continuationKey: "opencode:instance:opencode",
+              driverKind: piDriver,
+              continuationKey: "pi:instance:pi",
             },
             displayName: undefined,
             enabled: true,
@@ -3211,7 +3212,7 @@ it.layer(
               resolveMaintenance: () =>
                 Effect.succeed(
                   makeManualOnlyProviderMaintenanceCapabilities({
-                    provider: openCodeDriver,
+                    provider: piDriver,
                     packageName: null,
                   }),
                 ),
@@ -3227,7 +3228,7 @@ it.layer(
             ProviderInstanceRegistry.ProviderInstanceRegistry,
             {
               getInstance: (instanceId) =>
-                Effect.succeed(instanceId === openCodeInstanceId ? instance : undefined),
+                Effect.succeed(instanceId === piInstanceId ? instance : undefined),
               listInstances: Effect.succeed([instance]),
               listUnavailable: Effect.succeed([]),
               streamChanges: Stream.empty,
@@ -3243,7 +3244,7 @@ it.layer(
               Layer.provideMerge(layerInstanceRegistry),
               Layer.provideMerge(
                 ServerConfig.layerTest(process.cwd(), {
-                  prefix: "t3-provider-registry-opencode-authoritative-persist-",
+                  prefix: "t3-provider-registry-pi-authoritative-persist-",
                 }),
               ),
               Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -3255,7 +3256,7 @@ it.layer(
             const config = yield* ServerConfig.ServerConfig;
             const filePath = yield* resolveProviderStatusCachePath({
               cacheDir: config.providerStatusCacheDir,
-              instanceId: openCodeInstanceId,
+              instanceId: piInstanceId,
             });
 
             const authoritativePersisted = yield* awaitPersistedProvider(
@@ -3509,7 +3510,6 @@ it.layer(
             "tertiary",
             "secondary",
             "grok",
-            "opencode",
             "antigravity",
             "pi",
             "muse",
@@ -3565,7 +3565,6 @@ it.layer(
         Layer.mergeAll(
           SqlitePersistence.layerMemory,
           ServerSecretStore.layer,
-          OpenCodeRuntime.layer.pipe(Layer.provide(OpenCodeServerLedger.layerTest)),
         ).pipe(
           Layer.provideMerge(
             Layer.succeed(ServerSettingsModule.ServerSettingsService, serverSettings),
