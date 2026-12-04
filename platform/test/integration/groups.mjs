@@ -1,4 +1,4 @@
-/** Worker→ControlCell wiring of group permissions on celld. */
+/** Worker→ControlCell wiring of group permissions on workerd. */
 export async function checkGroups(req, check, admin, alice) {
   const API = "/api/baskule";
   const A = { cookie: admin.cookie };

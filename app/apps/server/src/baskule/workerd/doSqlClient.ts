@@ -1,4 +1,4 @@
-// baskule: one shared Effect SqlClient over Durable Object SQLite, with these celld limits:
+// baskule: one shared Effect SqlClient over Durable Object SQLite, with these workerd limits:
 // - Transactions use storage.transaction; nested closures act as savepoints, not SQL BEGIN/SAVEPOINT.
 // - Above 100 bindings, inline literals; compound SELECTs regroup into at most five terms per level.
 // - Tuning PRAGMAs/VACUUM are no-ops; size uses databaseSize; multi-statement bindings are forbidden.

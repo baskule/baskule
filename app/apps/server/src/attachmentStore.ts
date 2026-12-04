@@ -14,7 +14,18 @@ import {
   resolveAttachmentRelativePath,
 } from "./attachmentPaths.ts";
 import { inferImageExtension, SAFE_IMAGE_FILE_EXTENSIONS } from "./imageMime.ts";
-import { attachmentFs as NodeFS } from "./baskule/attachmentFs.ts"; // baskule
+import * as NodeFS from "node:fs";
+import type { AttachmentFsSync } from "./baskule/attachmentFs.ts";
+
+declare const BASKULE_WORKERD: boolean | undefined;
+
+function attachmentFileSystem(injected?: AttachmentFsSync): AttachmentFsSync {
+  if (injected) return injected;
+  if (typeof BASKULE_WORKERD !== "undefined" && BASKULE_WORKERD) {
+    throw new Error("SpaceCell requires an injected attachment filesystem");
+  }
+  return NodeFS;
+}
 
 const ATTACHMENT_FILENAME_EXTENSIONS = [...SAFE_IMAGE_FILE_EXTENSIONS, ".bin"];
 export const ATTACHMENT_ID_THREAD_SEGMENT_MAX_CHARS = 80;
@@ -177,10 +188,14 @@ export function resolveAttachmentPath(input: {
   });
 }
 
-export function resolveAttachmentPathById(input: {
-  readonly attachmentsDir: string;
-  readonly attachmentId: string;
-}): string | null {
+export function resolveAttachmentPathById(
+  input: {
+    readonly attachmentsDir: string;
+    readonly attachmentId: string;
+  },
+  injectedFs?: AttachmentFsSync,
+): string | null {
+  const fs = attachmentFileSystem(injectedFs);
   const normalizedId = normalizeAttachmentRelativePath(input.attachmentId);
   if (!normalizedId || normalizedId.includes("/") || normalizedId.includes(".")) {
     return null;
@@ -191,14 +206,14 @@ export function resolveAttachmentPathById(input: {
       attachmentsDir: input.attachmentsDir,
       relativePath: `${normalizedId}.${fileExtension.toLowerCase()}`,
     });
-    return filePath && NodeFS.existsSync(filePath) ? filePath : null;
+    return filePath && fs.existsSync(filePath) ? filePath : null;
   }
   for (const extension of ATTACHMENT_FILENAME_EXTENSIONS) {
     const maybePath = resolveAttachmentRelativePath({
       attachmentsDir: input.attachmentsDir,
       relativePath: `${normalizedId}${extension}`,
     });
-    if (maybePath && NodeFS.existsSync(maybePath)) {
+    if (maybePath && fs.existsSync(maybePath)) {
       return maybePath;
     }
   }
@@ -214,11 +229,14 @@ export type AttachmentClaimPlan =
     }
   | { readonly ok: false; readonly reason: string };
 
-export function planAttachmentClaim(input: {
-  readonly attachmentsDir: string;
-  readonly threadId: string;
-  readonly attachmentId: string;
-}): AttachmentClaimPlan {
+export function planAttachmentClaim(
+  input: {
+    readonly attachmentsDir: string;
+    readonly threadId: string;
+    readonly attachmentId: string;
+  },
+  fs?: AttachmentFsSync,
+): AttachmentClaimPlan {
   const uuid = parseAttachmentUuid(input.attachmentId);
   const requestedSegment = parseThreadSegmentFromAttachmentId(input.attachmentId);
   if (!uuid || !requestedSegment) {
@@ -232,10 +250,13 @@ export function planAttachmentClaim(input: {
     return { ok: false, reason: "attachment must be a pending upload" };
   }
 
-  const currentPath = resolveAttachmentPathById({
-    attachmentsDir: input.attachmentsDir,
-    attachmentId: input.attachmentId,
-  });
+  const currentPath = resolveAttachmentPathById(
+    {
+      attachmentsDir: input.attachmentsDir,
+      attachmentId: input.attachmentId,
+    },
+    fs,
+  );
   if (!currentPath) {
     return { ok: false, reason: "attachment not found (removed or expired)" };
   }
@@ -260,13 +281,17 @@ export function planAttachmentClaim(input: {
   };
 }
 
-export function sweepStalePendingAttachments(input: {
-  readonly attachmentsDir: string;
-  readonly nowMs: number;
-}): { readonly deleted: number } {
+export function sweepStalePendingAttachments(
+  input: {
+    readonly attachmentsDir: string;
+    readonly nowMs: number;
+  },
+  injectedFs?: AttachmentFsSync,
+): { readonly deleted: number } {
+  const fs = attachmentFileSystem(injectedFs);
   let entries: string[];
   try {
-    entries = NodeFS.readdirSync(input.attachmentsDir);
+    entries = fs.readdirSync(input.attachmentsDir);
   } catch {
     return { deleted: 0 };
   }
@@ -295,8 +320,8 @@ export function sweepStalePendingAttachments(input: {
     }
     try {
       const maxAgeMs = isPartial ? PARTIAL_UPLOAD_MAX_AGE_MS : PENDING_ATTACHMENT_MAX_AGE_MS;
-      if (input.nowMs - NodeFS.statSync(resolved).mtimeMs > maxAgeMs) {
-        NodeFS.unlinkSync(resolved);
+      if (input.nowMs - fs.statSync(resolved).mtimeMs > maxAgeMs) {
+        fs.unlinkSync(resolved);
         deleted += 1;
       }
     } catch {

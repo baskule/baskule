@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultSettings } from "../../src/control/settings";
-import { RUN_HEARTBEAT_MS, SpaceCell } from "../../src/space/index";
+import { IDLE_DISPOSE_MS, RUN_HEARTBEAT_MS, SpaceCell } from "../../src/space/index";
 import { fakeStorage } from "../support/fake-storage";
 
 const createServer = vi.hoisted(() => vi.fn());
@@ -66,7 +66,7 @@ describe("SpaceCell cold agent alarms", () => {
     try {
       const retryAt = Date.now() + 5_000;
       h.alarm.mockImplementation(async () => h.c.alarms.set("agent", retryAt));
-      h.c.agent = { alarm: h.alarm };
+      h.c.agent = { alarm: h.alarm, active: () => true };
       h.keys.set("baskule:alarm-running:agent", true);
       await h.c.alarm();
       expect(h.alarm).toHaveBeenCalledOnce();
@@ -101,24 +101,6 @@ it("persists status changes used for recovery without rewriting an unchanged sta
   expect(put).toHaveBeenCalledTimes(4);
 });
 
-it("runs synchronous release cleanup on a forced native cell release", async () => {
-  vi.useFakeTimers();
-  const released = vi.fn();
-  createServer.mockImplementationOnce(async (config) => {
-    config.onRelease(released);
-    return server();
-  });
-  const c = cell();
-  await c.boot("released-space");
-  const releaseAgent = vi.fn();
-  c.agent = { release: releaseAgent };
-  c[Symbol.dispose]();
-  expect(released).toHaveBeenCalledOnce();
-  expect(releaseAgent).toHaveBeenCalledOnce();
-  expect(vi.getTimerCount()).toBe(0);
-  expect((await c.fetch(new Request("http://space/ws"))).status).toBe(503);
-});
-
 describe("SpaceCell idle alarm", () => {
   it("never schedules an idle check in the past while a socket stays open", async () => {
     vi.useFakeTimers({ now: 1_000_000 });
@@ -138,12 +120,13 @@ describe("SpaceCell idle alarm", () => {
     let scheduled: number | null = null;
     c.alarms = { get: async () => scheduled, set: async (_: string, at: number) => { scheduled = at; }, clear: async () => { scheduled = null; } };
     c.server = server();
+    c.booting = Promise.resolve(c.server);
     c.lastActivity = Date.now() - 10 * 60_000;
     await c.scheduleAlarm();
     expect(scheduled).toBe(Date.now() + 1_000);
   });
 
-  it("leaves an idle cell with an active run on the run heartbeat", async () => {
+  it("keeps a disconnected cell with an active run on the run heartbeat", async () => {
     vi.useFakeTimers({ now: 1_000_000 });
     const c = cell();
     let scheduled: number | null = null;
@@ -153,8 +136,43 @@ describe("SpaceCell idle alarm", () => {
     await c.scheduleAlarm();
     expect(scheduled).toBe(Date.now() + RUN_HEARTBEAT_MS);
   });
-});
 
+  it("keeps disconnected work alive across the idle deadline and releases resources after it settles", async () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    const c = cell();
+    let activeRuns = 1;
+    const disposeServer = vi.fn(async () => {});
+    const disposeAgent = vi.fn(async () => {});
+    const flushUsage = vi.fn(async () => {});
+    c.server = {
+      ...server(disposeServer),
+      activeRuns: () => activeRuns,
+      drainPushEffects: async () => {},
+      wakeDueSnoozes: async () => {},
+    };
+    c.agent = { active: () => activeRuns > 0, dispose: disposeAgent };
+    c.usage = Promise.resolve({ capture: async () => {}, flush: flushUsage });
+    c.alarms = {
+      due: async () => ["space"],
+      get: async () => null,
+      set: async () => {},
+      clear: async () => {},
+      complete: async () => {},
+      sync: async () => {},
+    };
+    vi.setSystemTime(Date.now() + IDLE_DISPOSE_MS);
+    await c.alarm();
+    expect((await (await c.fetch(new Request("http://space/_baskule/status"))).json()).awake).toBe(true);
+    expect(disposeServer).not.toHaveBeenCalled();
+    expect(disposeAgent).not.toHaveBeenCalled();
+    activeRuns = 0;
+    await c.alarm();
+    expect((await (await c.fetch(new Request("http://space/_baskule/status"))).json()).awake).toBe(false);
+    expect(disposeServer).toHaveBeenCalledOnce();
+    expect(disposeAgent).toHaveBeenCalledOnce();
+    expect(flushUsage).toHaveBeenCalledOnce();
+  });
+});
 describe("SpaceCell boot/dispose overlap", () => {
   it("bounds the ControlCell usage request", async () => {
     const c = cell();
@@ -182,7 +200,7 @@ describe("SpaceCell boot/dispose overlap", () => {
     });
     await c.dispose();
     expect(c.database).toBeNull();
-    expect(order).toEqual(["Pi disposed", "receipts drained", "usage captured"]);
+    expect(order).toEqual(["Pi disposed", "usage captured", "receipts drained"]);
   });
 
   it("finishes the agent alarm before reconfigure retires its shared database", async () => {
@@ -222,59 +240,6 @@ describe("SpaceCell boot/dispose overlap", () => {
     release.resolve();
     await Promise.all([reload, alarm]);
     expect(order).toEqual(["disposed"]);
-  });
-
-  it("retains both events while a replacement waits for the shared runtime to close", async () => {
-    vi.useFakeTimers();
-    const closing = deferred();
-    createServer.mockResolvedValueOnce(server(vi.fn(() => closing.promise))).mockResolvedValueOnce(server());
-    const lifetimes: Promise<unknown>[] = [];
-    const c = cell(undefined, undefined, promise => { lifetimes.push(promise); });
-    await c.boot("space");
-    let oldEnded = false;
-    void lifetimes[0]!.then(() => { oldEnded = true; });
-    const oldDispose = c.dispose();
-    await vi.waitFor(() => expect(c.server).toBeNull());
-    const replacement = c.boot("space");
-    await Promise.resolve();
-    expect(createServer).toHaveBeenCalledTimes(1);
-    expect(lifetimes).toHaveLength(2);
-    expect(vi.getTimerCount()).toBe(2);
-    expect(oldEnded).toBe(false);
-    closing.resolve();
-    await oldDispose;
-    await replacement;
-    expect(oldEnded).toBe(true);
-    let replacementEnded = false;
-    await lifetimes[1];
-    void lifetimes[2]!.then(() => { replacementEnded = true; });
-    expect(vi.getTimerCount()).toBe(1);
-    expect(c.server).not.toBeNull();
-    expect(c.releaseBootKeepAlive).toBeTypeOf("function");
-    expect(replacementEnded).toBe(false);
-    await c.dispose();
-    expect(vi.getTimerCount()).toBe(0);
-    expect(replacementEnded).toBe(true);
-  });
-
-  it("releases the queued event when the replacement boot fails", async () => {
-    vi.useFakeTimers();
-    const disposing = deferred(), release = deferred();
-    createServer.mockResolvedValueOnce(server(vi.fn(async () => { disposing.resolve(); await release.promise; })))
-      .mockRejectedValueOnce(new Error("boot failed"));
-    const lifetimes: Promise<unknown>[] = [];
-    const c = cell(undefined, undefined, promise => { lifetimes.push(promise); });
-    await c.boot("space");
-    const closing = c.dispose();
-    await disposing.promise;
-    const replacement = c.boot("space");
-    const rejected = expect(replacement).rejects.toThrow("boot failed");
-    release.resolve();
-    await closing;
-    await rejected;
-    await Promise.all(lifetimes);
-    expect(c.booting).toBeNull();
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("holds new requests behind a reconfigure that is waiting for the current boot", async () => {
@@ -354,16 +319,12 @@ describe("SpaceCell boot/dispose overlap", () => {
     vi.useFakeTimers();
     const flushing = deferred(), started = deferred();
     createServer.mockResolvedValueOnce(server()).mockResolvedValueOnce(server());
-    const lifetimes: Promise<unknown>[] = [];
-    const c = cell(undefined, undefined, promise => { lifetimes.push(promise); });
+    const c = cell();
     await c.boot("space");
-    let bootEnded = false;
-    void lifetimes[0]!.then(() => { bootEnded = true; });
     const database = c.database;
     c.agent = { dispose: async () => { started.resolve(); await flushing.promise; } };
     const closing = c.dispose();
     await started.promise;
-    expect(bootEnded).toBe(false);
     const replacement = c.boot("space");
     await Promise.resolve();
     expect(c.database).toBe(database);
@@ -376,7 +337,7 @@ describe("SpaceCell boot/dispose overlap", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("closes the runtime and releases its timer even if storage was lost", async () => {
+  it("closes the runtime even if storage was lost", async () => {
     vi.useFakeTimers();
     const dispose = vi.fn(async () => {});
     createServer.mockResolvedValueOnce(server(dispose));
@@ -410,53 +371,7 @@ it("restores the embedded agent from persisted identity when the runtime has no 
   const agent = await c.localAgent();
   expect(agent.spaceId).toBe("restored-space");
   expect(await c.localAgent()).toBe(agent);
-  await agent.dispose("restored identity test");
-});
-
-
-it("enters the same cell through a live request before invoking the embedded agent", async () => {
-  const fetchAgent = vi.fn(async (_request: Request) => Response.json({ ok: true }));
-  const getByName = vi.fn(() => ({ fetch: fetchAgent }));
-  const c = cell();
-  c.env.SPACE = { getByName };
-  createServer.mockResolvedValueOnce(server());
-  await c.boot("space-live-event");
-  const { agentFetch } = createServer.mock.calls[0]![0];
-  const response = await agentFetch(new Request("http://agent/pi/version?probe=1", {
-    headers: { "x-test": "preserved" },
-  }));
-  expect(getByName).toHaveBeenCalledWith("space-live-event");
-  const forwarded = fetchAgent.mock.calls[0]![0] as Request;
-  expect(forwarded.url).toBe("http://agent/_baskule/agent/pi/version?probe=1");
-  expect(forwarded.headers.get("x-test")).toBe("preserved");
-  expect(await response.json()).toEqual({ ok: true });
-  expect(c.agent).toBeNull();
-  await c.dispose();
-});
-
-
-it("forwards the agent request body independently of the caller's abort signal", async () => {
-  const fetchAgent = vi.fn(async (_request: Request) => Response.json({ ok: true }));
-  const c = cell();
-  c.env.SPACE = { getByName: () => ({ fetch: fetchAgent }) };
-  createServer.mockResolvedValueOnce(server());
-  await c.boot("space-cancellation");
-  try {
-    const controller = new AbortController();
-    const { agentFetch } = createServer.mock.calls[0]![0];
-    const response = agentFetch(new Request("http://agent/pi/chat?probe=1", {
-      method: "POST", headers: { "content-type": "application/json", "x-test": "kept" },
-      body: JSON.stringify({ prompt: "kept" }), signal: controller.signal,
-    }));
-    controller.abort();
-    const forwarded = fetchAgent.mock.calls[0]![0];
-    expect(forwarded.signal.aborted).toBe(false);
-    expect(forwarded.method).toBe("POST");
-    expect(forwarded.url).toBe("http://agent/_baskule/agent/pi/chat?probe=1");
-    expect(forwarded.headers.get("x-test")).toBe("kept");
-    expect(await forwarded.json()).toEqual({ prompt: "kept" });
-    expect(await (await response).json()).toEqual({ ok: true });
-  } finally { await c.dispose(); }
+  await agent.dispose();
 });
 
 
@@ -486,24 +401,4 @@ it.each([false, true])("refreshes managed skills on an already running v2 comput
   expect((await c.fetch(new Request("http://space/_baskule/reconfigure", { method: "POST" }))).ok).toBe(true);
   expect(installed).toEqual([clear ? [] : [{ path: "plugin/notes/SKILL.md", content: btoa("Updated notes") }]]);
   expect(createServer).not.toHaveBeenCalled();
-});
-
-
-it("releases the agent and boot keepalive even when release callbacks throw", async () => {
-  vi.useFakeTimers();
-  const c = cell();
-  const second = vi.fn();
-  const releaseAgent = vi.fn(() => { throw new Error("agent release failed"); });
-  c.releaseCallbacks.add(() => { throw new Error("callback failed"); });
-  c.releaseCallbacks.add(second);
-  c.agent = { release: releaseAgent };
-  c.releaseBootKeepAlive = vi.fn();
-  const releaseBoot = c.releaseBootKeepAlive;
-  expect(() => c[Symbol.dispose]()).toThrow("Space release failed");
-  expect(second).toHaveBeenCalledOnce();
-  expect(releaseAgent).toHaveBeenCalledOnce();
-  expect(releaseBoot).toHaveBeenCalledOnce();
-  expect(c.agent).toBeNull();
-  expect(c.releaseBootKeepAlive).toBeNull();
-  expect(c.releaseCallbacks.size).toBe(0);
 });

@@ -1,13 +1,13 @@
 # Install Baskule
 
 Use a Linux x86-64 machine with Docker Engine 25+, Compose 2.24.4+, and curl. computerd uses the host Docker socket.
-For several machines, use the [Kubernetes installation](install-kubernetes.md), the only cluster install.
+Compose runs two workerd nodes on one machine. For several machines, use the [Kubernetes installation](install-kubernetes.md).
 
 To try one running computer at a time, use at least 2 CPU cores, 8 GiB RAM, and 20 GB free disk.
 Set these limits in `.env` next to the Compose file:
 
 ```dotenv
-CELLD_MEMORY=2g
+WORKERD_MEMORY=2g
 COMPUTER_MEMORY=2Gi
 ```
 
@@ -20,8 +20,7 @@ Start with 20 GB free disk for either size. Released images use about 4.8 GB, an
 used about 0.3 GB in volumes. Allow more for files, backups and their temporary copies, up to 2 GiB of local
 cache per platform node, and retained image sets after updates. Prune old images after verifying an update.
 
-For 0.5.1 and earlier, under `baskule-rustfs` in the downloaded Compose file, change `mem_limit: 1g`
-to `mem_limit: 2g` to avoid out-of-memory restarts.
+The first workerd release starts with an empty installation. See [the cutover procedure](runtime.md#first-installation-on-workerd).
 
 ```sh
 curl -fLO https://github.com/baskule/baskule/releases/latest/download/docker-compose.yml
@@ -59,16 +58,13 @@ To change defaults, create `.env` next to the compose file, uncomment what you n
 # S3 region (default us-east-1).
 #S3_REGION=us-east-1
 # Shared bucket (default baskule).
-#CELLD_BUCKET_NAME=baskule
+#WORKERD_BUCKET_NAME=baskule
 # External S3 access key (default generated local RustFS key).
 #S3_ACCESS_KEY=YOUR_ACCESS_KEY
 # External S3 secret key (default generated local RustFS secret).
 #S3_SECRET_KEY=YOUR_SECRET_KEY
 # Memory cap for each of the two platform nodes (default 3g).
-#CELLD_MEMORY=3g
-# Idle Space eviction defaults to 900 s. Set 0 to preserve disabled eviction on upgrade.
-# Existing installations must choose this explicitly before upgrading.
-#CELLD_IDLE_EVICT_S=900
+#WORKERD_MEMORY=3g
 # Memory cap per computer (default 3Gi).
 #COMPUTER_MEMORY=3Gi
 # Trace UI bind (default 127.0.0.1), independent of BASKULE_BIND; requires COMPOSE_PROFILES=traces.
@@ -161,9 +157,9 @@ The example above lists common settings. All settings are optional:
 | `PUBLIC_URL` | `https://<BASKULE_DOMAIN>` if set, otherwise `http://127.0.0.1:<BASKULE_PORT>` | Address printed in the setup link |
 | `PUBLIC_ORIGINS` | unset | Additional allowed origins; set for SSO or an untrusted outer proxy |
 | `AUTH_CONFIG` | password sign-in | Authentication JSON; `publicOrigin` fixes SSO callback URLs |
-| `S3_ENDPOINT`, `S3_REGION`, `CELLD_BUCKET_NAME` | local RustFS, `us-east-1`, `baskule` | Shared storage |
+| `S3_ENDPOINT`, `S3_REGION`, `WORKERD_BUCKET_NAME` | local RustFS, `us-east-1`, `baskule` | Shared storage |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | generated local keys | External storage credentials |
-| `CELLD_MEMORY`, `COMPUTER_MEMORY` | `3g`, `3Gi` | Memory caps |
+| `WORKERD_MEMORY`, `COMPUTER_MEMORY` | `3g`, `3Gi` | Memory caps |
 | `COMPOSE_PROFILES` | unset | Set `traces` to enable the trace collector |
 | `BASKULE_TRACES_BIND`, `BASKULE_TRACES_PORT` | `127.0.0.1`, `47098` | Trace UI listener, independent of the HTTP and HTTPS edge |
 
@@ -187,12 +183,7 @@ documented steps; existing data must be removed.
 
 ## External S3
 
-Before first start, set all five storage values in the example. The local RustFS container stays idle while the
-platform uses the external endpoint. Bootstrap waits only for that configured endpoint; local RustFS health does
-not block external storage. The bucket must support celld's conditional writes and consistency. Verify it with
-`celld diagnose` as described in [S3 conditional-write compatibility](storage-conformance.md). The bootstrap job
-creates it if absent; pre-create it if credentials forbid creation. Changing buckets selects another
-installation. Computer disks stay local. Back up the external bucket separately.
+Create a dedicated bucket before starting Baskule, then set the five storage values in the example. Workerd verifies conditional writes during startup. The Compose bootstrap creates the default RustFS bucket. Computer disks stay local. Back up the external bucket separately. [Bucket requirements](storage-conformance.md)
 
 ## Backup and restore
 
@@ -268,45 +259,16 @@ volume only after verifying every migrated disk, or as part of a full installati
 
 - `docker compose ps -a` shows health and one-shot exit status.
 - `docker compose logs setup baskule-bootstrap baskule-deploy` shows setup, storage, and deployment failures.
-- `docker compose logs baskule-celld-a baskule-celld-b` shows platform errors.
+- `docker compose logs baskule-workerd-a baskule-workerd-b` shows platform errors.
 - `docker compose logs baskule-computerd` shows computer startup errors.
-- A new platform node cannot become healthy before the first deployment. Check the deploy job and S3 first.
+- A node reports ready on its private peer port after joining the cluster and verifying the bucket. Check the node and storage logs if startup fails.
 - A GHCR permission error can come from stale credentials. Run `docker logout ghcr.io`, then retry the pull.
 
-For optional traces, set `COMPOSE_PROFILES=traces`, `BASKULE_CELLD_OTEL=http://baskule-traces:4318`,
+For optional traces, set `COMPOSE_PROFILES=traces` and
 `BASKULE_OTLP_TRACES_URL=http://baskule-traces:4318/v1/traces` in `.env`. The trace UI defaults to `127.0.0.1:47098`;
 `BASKULE_TRACES_BIND` and `BASKULE_TRACES_PORT` change it independently of the edge. Restarting it clears traces.
 Starting with `--profile '*'` is unsupported: it also starts the edge inheritance templates. Use named profiles such as `traces`.
 
-## Idle Space eviction
+## Idle spaces
 
-The default is 900 seconds, as decided under
-[#87](https://github.com/baskule/baskule/issues/87). Helm exposes
-`celld.idleEvictSeconds`. Compose reads `CELLD_IDLE_EVICT_S` from `deploy/.env` or
-the environment, and the worktree stack accepts the same variable through the
-shell, a profile, or `scripts/stack up --set CELLD_IDLE_EVICT_S=900`.
-
-Positive values configure celld's idle-eviction age in seconds. Set the Helm value
-or Compose/stack setting to `0` to disable idle eviction. Helm omits the native
-variable, and the Compose and local celld launchers remove it before starting celld,
-because the native parser accepts only positive seconds or an absent variable.
-
-**Upgrade choice:** previous shipped configurations left idle eviction disabled.
-A plain Helm upgrade adopts the new default and enables eviction after 15 minutes.
-With `helm upgrade --reuse-values`, Helm reuses the previous release's values;
-if `celld.idleEvictSeconds` was absent, it stays absent and eviction stays disabled.
-Set `--set celld.idleEvictSeconds=900` to opt in explicitly, or `0` to disable it.
-With `--reset-values`, Helm adopts the new defaults, including 900 seconds.
-Compose adopts its default unless the operator overrides `CELLD_IDLE_EVICT_S`.
-Before upgrading, the installation operator must choose whether to enable this
-behavior, select another positive age, or preserve disabled eviction with an explicit
-`0`. Existing installations opt in during their authorized rollout; choose explicitly
-instead of relying on how the upgrade command merges values.
-Apply the chosen setting consistently to every node during an authorized rollout.
-
-Eviction frees idle Spaces' per-cell memory and open database connections. A retained
-isolate reuses the evaluated application graph; a fresh heap must compile and
-evaluate it again. Pressure eviction retains no heap. The
-[runtime patch guide](celld-runtime-patch.md#bounded-cell-isolate-retention)
-defines retention eligibility and its memory bounds. Timing results belong in the
-pull requests' verification evidence.
+Workerd can evict an object after ten seconds without active references. Baskule closes its embedded T3 and Pi runtimes after five minutes without requests, sockets or active runs. The next request boots the space from durable storage. [Space lifecycle](runtime.md#space-lifecycle)

@@ -74,6 +74,7 @@ export class T3McpProxy {
     config: { url: string; headers?: Record<string, string> },
     private readonly cache: T3McpCache,
     private readonly log: (l: string) => void = () => {},
+    private readonly upstreamFetch: typeof fetch = fetch,
   ) {
     this.upstream = { url: config.url, headers: config.headers ?? {} };
   }
@@ -87,7 +88,7 @@ export class T3McpProxy {
   }
 
   private post(body: Json, sessionId: string | null, signal?: AbortSignal) {
-    return fetch(this.upstream.url, {
+    return this.upstreamFetch(this.upstream.url, {
       method: "POST",
       headers: {
         ...this.upstream.headers,

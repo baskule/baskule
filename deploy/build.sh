@@ -3,8 +3,8 @@
 #   1. the hosted web bundle        T3 fork worktree, apps/web, VITE_BASKULE_HOSTED=1   (skipped if the fork is unchanged)
 #   2. the T3 space-cell bundle     platform/src/space/sync-bundle.sh --minify, T3_APP_DIR  (skipped if the fork is unchanged)
 #   3. the platform bundle          platform/: scripts/build.mjs, minified (worker + web) + dist/web/version.json
-#   4. the images                   images.sh: computer, celld, computerd when their sources changed
-#   5. up.sh (start what is not running) + deploy.sh (celld deploy of platform/, nodes reload)
+#   4. the images                   images.sh: computer, workerd, computerd when their sources changed
+#   5. up.sh (start what is not running) + deploy.sh (rolling restart of the image-baked app)
 #
 # Usage: deploy/build.sh [--no-deploy] [--force]
 #   T3_APP_DIR   fork checkout to build (default: <root>/app)
@@ -61,9 +61,9 @@ step "platform bundle"
 (cd "$PLATFORM" && BASKULE_MINIFY=$MINIFY BASKULE_WEB_DIR="$APP/apps/web/dist" nice -n 10 node scripts/build.mjs 2>&1 | tail -3 >&2)
 
 # ---------------------------------------------------------------------------------------------- 4. images
-step "images"
-rebuilt=$("$DEPLOY_DIR/images.sh")
-[ -n "$rebuilt" ] && step "rebuilt: $(echo $rebuilt)"
+step "computer images"
+rebuilt=$("$DEPLOY_DIR/images.sh" --computers)
+[ -z "$rebuilt" ] || step "rebuilt: $rebuilt"
 
 # Version stamp, served as a static file by the Worker.
 img_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null | cut -c8-19; }
@@ -75,20 +75,16 @@ jq -n --arg version "${BASKULE_VERSION:-$(<"$ROOT/VERSION")}" --arg umbrella "$(
     images:{computer:$computer, computerd:$computerd}}' >"$PLATFORM/dist/web/version.json"
 step "version: $(jq -c '{umbrella, fork}' "$PLATFORM/dist/web/version.json")"
 
+step "workerd image"
+"$DEPLOY_DIR/images.sh" --workerd
+
 [ $DEPLOY = 1 ] || { step "built (no deploy)"; exit 0; }
 
 # ---------------------------------------------------------------------------------------------- 5. up + deploy
 stack_lock_check
-was_up=0
-[ "$(docker inspect -f '{{.State.Running}}' baskule-celld-a 2>/dev/null)" = true ] && was_up=1
-if [ $was_up = 1 ]; then
-  # Running stack: recreate only services whose image changed (compose compares image ids), then deploy once.
-  step "refresh running services"
-  dc up -d --no-build --remove-orphans baskule-traces baskule-edge baskule-computerd baskule-celld-a baskule-celld-b >&2
-  step "deploy.sh"
-  "$DEPLOY_DIR/deploy.sh" 2>&1 | tail -2 >&2
+if [ "$(docker inspect -f '{{.State.Running}}' baskule-workerd-a 2>/dev/null)" = true ]; then
+  "$DEPLOY_DIR/deploy.sh"
 else
-  step "up.sh"
   "$DEPLOY_DIR/up.sh"
 fi
 b=$(env_get BASKULE_BIND); p=$(env_get BASKULE_PORT); url=http://${b:-127.0.0.1}:${p:-47090}

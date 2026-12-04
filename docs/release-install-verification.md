@@ -1,16 +1,12 @@
 # Verify released installation assets
 
-Build the backend images with `deploy/build.sh --no-deploy` using [the build environment](building.md), with source tag
-`:local`. Keep test tags separate from an installation. The source celld image only contains tools; build the
-`release` target to include the generated platform bundle, then tag the other two host images:
+Build the backend images with `deploy/build.sh --no-deploy` using [the build environment](building.md), with source tag `:local`. Tag the three images for the disposable installation:
 
 ```sh
 source scripts/env.sh
 export BASKULE_INSTALL_REGISTRY=ghcr.io/baskule
 export BASKULE_INSTALL_VERSION=local
-scripts/docker-build.sh celld --network host --target release -f deploy/celld/Dockerfile \
-  -t "$BASKULE_INSTALL_REGISTRY/baskule-celld:$BASKULE_INSTALL_VERSION" .
-for name in computerd computer; do
+for name in workerd computerd computer; do
   docker tag "baskule-$name:local" "$BASKULE_INSTALL_REGISTRY/baskule-$name:$BASKULE_INSTALL_VERSION"
 done
 node e2e/release-install.mjs
@@ -20,7 +16,7 @@ Choose a different registry prefix or tag with `BASKULE_INSTALL_REGISTRY` and `B
 All three images need these tags; Compose fetches the computer image through its one-shot image service. These commands do not
 push images or contact a model provider.
 
-The driver creates unique Compose projects under `.run/`. The single-machine target uses the default loopback
+The driver creates unique Compose projects under `.run/`. The single-machine target uses a free loopback
 port 47090; proxy and external-storage targets select free ports. Its single-machine install directory
 starts with only the released Compose file. `.env` and a config directory are not required. It runs Compose directly, with no
 source-build override. The fake LLM is a separate fixture. Checks cover default password authentication, admin
@@ -85,7 +81,7 @@ missing keys, explicit overrides, and conditional setup-link output. Use `script
 
 `scripts/check kubernetes` uses kind, Calico and the fake model. It runs RustFS as a test-only fixture outside the chart, installs the chart
 with normal S3 values, and checks admin setup, streamed chat, computer execution, PVC persistence,
-network isolation, celld takeover and stable tokens after a Helm upgrade. The release
+network isolation, workerd takeover and stable tokens after a Helm upgrade. The release
 factory runs it in a separate `install-kubernetes` job with the retained image archives.
 Kubernetes pulls the computer image directly; Compose pulls it through the pull-only `baskule-computer-image` service; the pre-pull DaemonSet caches it on each node.
 See [the Kubernetes guide](install-kubernetes.md#verify-a-source-change) for local source verification with kind.

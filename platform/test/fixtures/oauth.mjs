@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 
-/** Separate fake resource and AS, shared by unit and stock-celld component checks. */
+/** Separate fake resource and AS, shared by unit and workerd component checks. */
 export async function fakeOAuth() {
   const state = { identity: "fixture", refreshes: 0, exchanges: 0, registrations: 0, invalidGrant: false, shortLived: false, scopes: "files.read", dcr: true, resourceMismatch: false, issuerMismatch: false, pkce: true, metadata: true, resourceParameter: true, advertisedIssuer: /** @type {string | null} */ (null), onRefresh: /** @type {null | (() => Promise<void>)} */ (null), onExchange: /** @type {null | (() => Promise<void>)} */ (null) };
   const codes = new Map();

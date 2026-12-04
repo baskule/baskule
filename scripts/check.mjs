@@ -36,14 +36,14 @@ Tiers
                     --live adds the full live suite incl. @slow (release candidates, when explicitly selected)
 
 Component loops (local, no live stack; wait for a host lock, then check ports)
-  worker    Worker + ControlCell on celld dev, stub SpaceCell: auth, sessions, origin, routing, revocation   ~30 s
+  worker    Worker + ControlCell on workerd, stub SpaceCell: auth, sessions, origin, routing, revocation   ~30 s
   space     merged SpaceCell + embedded Pi, fake computerd + fake LLM: files, webhook,
             schedule alarm, restart persistence, isolation                                                  ~1.5 min
   agent     embedded agent runtime through the SpaceCell, real computerd + Docker computers           ~2 min
   features  real platform app + real computers: queue/steer, inbox, snooze, questions, delegation,
             webhook schedules, MCP app                                                                      ~6 min
   migration forward computer-volume migration
-  kubernetes disposable kind cluster: Helm install, RustFS, fake chat, computers, PVCs and celld takeover
+  kubernetes disposable kind cluster: Helm install, RustFS, fake chat, computers, PVCs and workerd takeover
   computerd computerd against the Docker computers: exec, kill, files, CDP, idle, delete         ~40 s
   web       hosted web client: unit tests, (build), mock stack page checks + screenshots                    ~1.5-3.5 min
   <loop>:<checks>   only some checks of worker, space, agent or features, e.g. worker:transcriptions
@@ -113,8 +113,8 @@ const LOOPS = {
 };
 const LOOP_ONLY = {
   "space:schedules": ["space", "webhook,schedule-fires-via-alarm"],
-  "space:lifecycle": ["space", "persistence-across-restart,status-without-boot"],
-  "agent:lifecycle": ["agent", "plain-chat-no-computer,persistence-across-celld-restart,restart-mid-chat-keeps-toolset,heartbeat-and-idle-dispose"],
+  "space:lifecycle": ["space", "space-isolation-after-disposal,disconnected-run-outlives-native-idle-delay,persistence-across-restart,status-without-boot"],
+  "agent:lifecycle": ["agent", "plain-chat-no-computer,persistence-across-workerd-restart,restart-mid-chat-keeps-toolset,heartbeat-and-idle-dispose"],
   "features:3-schedules": ["features", "3-schedules"],
 };
 
@@ -199,15 +199,15 @@ function plan(files, base) {
   const mjs = pick(/\.mjs$/).filter((f) => existsSync(join(ROOT, f)) && !f.startsWith("vendor/") && !f.startsWith("app/") && !f.startsWith("platform/"));
   if (mjs.length) add("scripts: syntax", "bash", ["-c", mjs.map((f) => `node --check '${f}'`).join(" && ")], ".");
   if (has(/^scripts\/worktree(?:[.-]|$)/)) add("worktree: setup regression tests", "node", ["--test", "scripts/worktree.test.mjs"], ".");
-  if (has(/^scripts\/(?:check(?:[.-]|$)|stack(?:[.-]|$)|celld(?:[.-]|$)|lint(?:[.-]|$)|feature-map(?:[.-]|$)|run-feature\.mjs$|release-plan(?:[.-]|$)|no-fixed-sleep\.mjs$)|^platform\/dev\/fake-llm\/|^\.oxlintrc\.json$/)) add("scripts/check: harness tests", "node", ["--test", "scripts/check-lock.test.mjs", "scripts/check-evidence.test.mjs", "scripts/release-plan.test.mjs", "scripts/celld.test.mjs", "scripts/lint.test.mjs", "scripts/stack.test.mjs", "scripts/feature-map.test.mjs", "platform/dev/fake-llm/server.test.mjs"], ".");
+  if (has(/^scripts\/(?:check(?:[.-]|$)|stack(?:[.-]|$)|workerd(?:[.-]|$)|lint(?:[.-]|$)|feature-map(?:[.-]|$)|run-feature\.mjs$|release-plan(?:[.-]|$)|no-fixed-sleep\.mjs$)|^platform\/dev\/fake-llm\/|^\.oxlintrc\.json$/)) add("scripts/check: harness tests", "node", ["--test", "scripts/check-lock.test.mjs", "scripts/check-evidence.test.mjs", "scripts/release-plan.test.mjs", "scripts/lint.test.mjs", "scripts/stack.test.mjs", "scripts/feature-map.test.mjs", "platform/dev/fake-llm/server.test.mjs"], ".");
   if (has(/^e2e\/llm\/|^scripts\/ci\/llm\.test\.mjs$/)) add("LLM router: configuration checks", "node", ["--test", "scripts/ci/llm.test.mjs"], ".");
   if (has(/^deploy\/(?:docker-compose|\.env\.example)|^scripts\/check-compose\.sh$/)) add("deploy: compose config", "bash", ["scripts/check-compose.sh"], ".");
-  if (has(/^deploy\/celld\//)) add("deploy: startup jobs", "node", ["--test", "deploy/celld/jobs.test.mjs"], ".");
+  if (has(/^deploy\/workerd\//)) add("deploy: startup jobs", "node", ["--test", "deploy/workerd/jobs.test.mjs"], ".");
   if (has(/^deploy\/helm\/|^scripts\/helm-package\.sh$/)) add("Kubernetes: chart rendering", "bash", ["e2e/kubernetes-local.sh", "lint"], ".");
   if (has(/^scripts\/ci\/(publish-images|check-public-images|image-config-id)|^scripts\/release-backend\.sh$/)) add("release: publication preflight", "node", ["--test", "scripts/ci/publish-images.test.mjs"], ".");
   if (has(/^scripts\/ci\/assemble-release[.-]|^\.github\/workflows\/release/)) add("release: asset assembly", "node", ["--test", "scripts/ci/assemble-release.test.mjs"], ".");
   if (has(/^e2e\/kubernetes|^scripts\/ci\/kubernetes\.test\.mjs$/)) add("Kubernetes: harness tests", "node", ["--test", "scripts/ci/kubernetes.test.mjs"], ".");
-  if (has(/^deploy\/(celld|docker-compose)/)) tags.add("lifecycle");
+  if (has(/^deploy\/(workerd|docker-compose)/)) tags.add("lifecycle");
   if (has(/^(deploy|computer)\//)) tags.add("infra");
   const docs = files.filter((f) => /\.md$/.test(f)).filter((f) => existsSync(join(ROOT, f)) && !f.startsWith("vendor/") && !f.startsWith("app/"));
   if (docs.length) steps.push({ label: `docs: relative links in ${docs.length} changed file(s)`, fn: () => checkLinks(docs) });
@@ -433,7 +433,7 @@ function warnStaleDeploy() {
 function unitSteps() {
   const vp = join(ROOT, "app/node_modules/.bin/vp");
   return [
-    { label: "scripts/check: harness tests", cmd: "node", args: ["--test", "scripts/check-lock.test.mjs", "scripts/check-evidence.test.mjs", "scripts/release-plan.test.mjs", "scripts/celld.test.mjs", "scripts/lint.test.mjs", "scripts/stack.test.mjs", "scripts/worktree.test.mjs", "scripts/feature-map.test.mjs", "platform/dev/fake-llm/server.test.mjs"], cwd: "." },
+    { label: "scripts/check: harness tests", cmd: "node", args: ["--test", "scripts/check-lock.test.mjs", "scripts/check-evidence.test.mjs", "scripts/release-plan.test.mjs", "scripts/lint.test.mjs", "scripts/stack.test.mjs", "scripts/worktree.test.mjs", "scripts/feature-map.test.mjs", "platform/dev/fake-llm/server.test.mjs"], cwd: "." },
     ...plan(["platform/src/x.ts", "computerd/src/x.ts", "desktop/x", "e2e/x.ts"], "HEAD").steps
       .map((s) => (s.label.startsWith("platform: unit") ? { ...s, label: "platform: all unit tests", args: ["exec", "vitest", "run"], evidence: ev(PLATFORM_IN, ["platform-unit"], "platform-unit") } : s)),
     { label: "app/apps/server: Baskule unit tests", cmd: vp, args: ["test", "run", ...BASKULE_TESTS["app/apps/server"]], cwd: "app/apps/server", evidence: ev(["app"], ["server-baskule"], "server-baskule") },

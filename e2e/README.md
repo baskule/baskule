@@ -81,7 +81,7 @@ assuming a fixed tool count.
 | `01`, `05`, `06` | Administrator onboarding, authentication, space isolation, origin checks, membership revocation |
 | `03`, `10`, `14` | Computer tools, file bytes, uploads, native attachments, search and path confinement |
 | `04`, `15` | Team streaming and queueing, shared browser control and viewer revocation |
-| `07`, `08`, `09`, `17` | Idle wake, restart persistence, celld failover, tools/files in the same resumed chat, lazy computer creation |
+| `07`, `08`, `09`, `17` | Idle wake, restart persistence, workerd failover, tools/files in the same resumed chat, lazy computer creation |
 | `12`, `16` | Phone layout and administrator computer-health status |
 | `13` | Explicit real-provider arithmetic, shell/file output, and native PDF input |
 | `18` | Direct configured-provider greeting and DOCX/PDF creation in one chat |

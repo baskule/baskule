@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Platform feature runner: product capabilities (docs/development-workflow.md)
-// end to end on the real platform app (scripts/stack: celld dev + real computers + fake LLM).
+// end to end on the real platform app (scripts/stack: workerd + real computers + fake LLM).
 //   node test/features/run.mjs [--only a,b] [--list]
 // Every check prints PASS/FAIL with evidence; the summary is written to test/features/.run/results.json.
 import { mkdirSync, writeFileSync } from "node:fs";

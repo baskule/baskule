@@ -233,7 +233,7 @@ const make = Effect.gen(function* () {
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const managedEndpoint = yield* CloudManagedEndpointRuntime;
-  const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+  const { attachmentsDir, attachmentFs } = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
   const analytics = yield* AnalyticsService.AnalyticsService;
@@ -679,7 +679,7 @@ const make = Effect.gen(function* () {
     const path =
       attachmentId === undefined
         ? null
-        : resolveAttachmentPathById({ attachmentsDir, attachmentId });
+        : resolveAttachmentPathById({ attachmentsDir, attachmentId }, attachmentFs);
     if (reference === undefined || path === null) return yield* unavailable;
     return { path, title: reference.title };
   });

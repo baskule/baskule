@@ -30,7 +30,7 @@ provenance = {
     "signing": "unsigned",
 }
 if sys.argv[2] == "backend":
-    provenance["toolchains"].update({"z3": "5.1.0", "celld": "0.6.3"})
+    provenance["toolchains"].update({"z3": "5.1.0", "workerd": "1.20261202.1"})
 (directory / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
 PY
 (cd "$directory" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum -c SHA256SUMS)

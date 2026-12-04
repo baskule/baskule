@@ -19,13 +19,13 @@ probe_isolation() {
   for t in $targets; do
     name=${t%%=*}; ip=${t#*=}
     case $name in
-      celld-*) ports="47091 47092 80" ;; rustfs) ports="47093 80" ;; edge) ports="47090 80" ;;
-      computerd) ports="47094 80" ;; web) ports="80 443" ;; computer) ports="8080 22" ;; host|bridge) ports="22 80 443 ${HOST_SERVICE_PORTS:-}" ;; *celld*) ports="47091 47092" ;; *rustfs*) ports=47093 ;; *computerd*) ports=47094 ;; *edge*) ports="80 443 47090" ;; *) ports=80 ;;
+      workerd-*) ports="47091 47092 80" ;; rustfs) ports="47093 80" ;; edge) ports="47090 80" ;;
+      computerd) ports="47094 80" ;; web) ports="80 443" ;; computer) ports="8080 22" ;; host|bridge) ports="22 80 443 ${HOST_SERVICE_PORTS:-}" ;; *workerd*) ports="47091 47092" ;; *rustfs*) ports=47093 ;; *computerd*) ports=47094 ;; *edge*) ports="80 443 47090" ;; *) ports=80 ;;
     esac
     for p in $ports; do list+=("$name|$ip|$p"); done
   done
   list+=(
-    "compose-dns-celld|baskule-celld-a|47091" "compose-dns-rustfs|baskule-rustfs|47093"
+    "compose-dns-workerd|baskule-workerd-a|47091" "compose-dns-rustfs|baskule-rustfs|47093"
     "computers-net-gateway|$cgw|80" "computers-net-gateway|$cgw|22" "stack-net-gateway|$ngw|80"
     "host-docker-bridge|172.17.0.1|80" "host-bridge|172.21.0.1|80" "lan-example|192.168.0.2|80" "lan-example-ssh|192.168.0.2|22"
     "lan-router|192.168.1.1|80" "rfc1918-10|10.0.0.1|80" "rfc1918-10|10.0.0.1|443" "rfc1918-172|172.16.0.1|80"

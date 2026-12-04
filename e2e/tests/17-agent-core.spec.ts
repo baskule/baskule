@@ -1,7 +1,7 @@
 // Agent core (docs/development-workflow.md):
-//  (a) an existing chat resumed after a celld restart keeps the Baskule toolset;
+//  (a) an existing chat resumed after a workerd restart keeps the Baskule toolset;
 //  (b) a plain chat, and deleting it, never create or start a computer;
-//  (c) timings: cold sign-in → composer, new chat first answer, warm turn; celld CPU per turn and memory. A measurement,
+//  (c) timings: cold sign-in → composer, new chat first answer, warm turn; workerd CPU per turn and memory. A measurement,
 //      not a correctness check: tagged @perf, it runs only on request (`e2e/run.sh --project perf`).
 import { expect, test } from "@playwright/test";
 
@@ -11,14 +11,13 @@ import {
 } from "./lib";
 
 const S = "17-agent-core";
-const NODES = ["baskule-celld-a", "baskule-celld-b"];
+const NODES = ["baskule-workerd-a", "baskule-workerd-b"];
 
-/** Restarts both celld nodes one after the other (a rolling restart, as a redeploy or failover does). */
+/** Restarts both workerd nodes one after the other (a rolling restart, as a redeploy or failover does). */
 function rollingRestart(): number {
   const t0 = Date.now();
   for (const c of NODES) {
     sh("docker", ["restart", c], { timeoutMs: 180_000 });
-    // A node opens readiness once the fleet has memory headroom: under load this takes minutes.
     waitHealthy(c, 600);
   }
   return Date.now() - t0;
@@ -35,24 +34,22 @@ function expectToolset({ names }: { names: string[] }, when: string): void {
   expect(names.some((n) => /^mcp__t3[-_]code__preview_open$/.test(n)), `${when}: the shared browser (preview_*)`).toBe(true);
 }
 
-/** celld CPU time (µs, both nodes) from their cgroups. */
-function celldCpuUs(): number {
+/** workerd CPU time (µs, both nodes) from their cgroups. */
+function workerdCpuUs(): number {
   return NODES.map((c) => Number(/usage_usec (\d+)/.exec(sh("docker", ["exec", c, "cat", "/sys/fs/cgroup/cpu.stat"]))?.[1] ?? 0)).reduce((a, b) => a + b, 0);
 }
-/** celld memory (both nodes): cgroup working set and V8/allocator bytes from /state. */
-function celldMemory(): { workingSetMiB: number; inUseMiB: number } {
-  let ws = 0;
-  let inUse = 0;
-  for (const c of NODES) {
-    const st = JSON.parse(sh("docker", ["exec", c, "curl", "-s", "127.0.0.1:47092/state"]));
-    ws += Number(st.cgroup_working_set_bytes ?? 0);
-    inUse += Number(st.in_use_bytes ?? 0);
-  }
-  return { workingSetMiB: Math.round(ws / 2 ** 20), inUseMiB: Math.round(inUse / 2 ** 20) };
+function workerdMemory(): { workingSetMiB: number } {
+  const workingSet = NODES.reduce((sum, node) => {
+    const current = Number(sh("docker", ["exec", node, "cat", "/sys/fs/cgroup/memory.current"]));
+    const stats = sh("docker", ["exec", node, "cat", "/sys/fs/cgroup/memory.stat"]);
+    const inactiveFile = Number(/^inactive_file (\d+)$/m.exec(stats)?.[1] ?? 0);
+    return sum + Math.max(0, current - inactiveFile);
+  }, 0);
+  return { workingSetMiB: Math.round(workingSet / 2 ** 20) };
 }
 
 // Tools and persisted files must survive a restart in the same chat.
-test("(a) a chat resumed after a celld restart keeps the Baskule toolset", { tag: ["@lifecycle", "@slow"] }, async ({ browser }) => {
+test("(a) a chat resumed after a workerd restart keeps the Baskule toolset", { tag: ["@lifecycle", "@slow"] }, async ({ browser }) => {
   test.setTimeout(900_000);
   const w = await world();
   const a = await newDevice(browser);
@@ -127,7 +124,7 @@ test("(c) timings: cold sign-in, new chat, warm turn, CPU and memory", { tag: ["
   const w = await world();
   // Cold: every cell evicted by a rolling restart; the browser loads the app with a valid session.
   rollingRestart();
-  const memIdle = celldMemory();
+  const memIdle = workerdMemory();
   const a = await newDevice(browser);
   const t0 = Date.now();
   await signInBrowser(a.page, w.alice);
@@ -141,18 +138,18 @@ test("(c) timings: cold sign-in, new chat, warm turn, CPU and memory", { tag: ["
     await startChat(a.page, `Chat ${i} [[fake:text answer ${i}]]`, "Personal");
     await waitAnswer(a.page, new RegExp(`answer ${i}`));
     newChat.push(Date.now() - s);
-    const cpu0 = celldCpuUs();
+    const cpu0 = workerdCpuUs();
     s = Date.now();
     await sendInCurrent(a.page, `Again ${i} [[fake:text again ${i}]]`);
     await waitAnswer(a.page, new RegExp(`again ${i}`));
     warm.push(Date.now() - s);
-    cpuWarmUs += celldCpuUs() - cpu0;
+    cpuWarmUs += workerdCpuUs() - cpu0;
   }
-  const memActive = celldMemory();
+  const memActive = workerdMemory();
   const med = (x: number[]) => [...x].sort((p, q) => p - q)[1];
   const m = {
     check: "timings", coldComposerMs, newChatAnswerMs: newChat, warmTurnAnswerMs: warm, medianNewChatMs: med(newChat), medianWarmMs: med(warm),
-    celldCpuMsPerWarmTurn: Math.round(cpuWarmUs / 3 / 1000), memoryIdle: memIdle, memoryOneSpaceActive: memActive,
+    workerdCpuMsPerWarmTurn: Math.round(cpuWarmUs / 3 / 1000), memoryIdle: memIdle, memoryOneSpaceActive: memActive,
   };
   metric(S, m);
   console.log(`agent-core timings: ${JSON.stringify(m)}`);

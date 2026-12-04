@@ -7,7 +7,7 @@ global:
     tag: "0.0.0" # updated when packaging the release
     pullPolicy: IfNotPresent
 imagePullSecrets: []
-# Keys: COMPUTERD_TOKEN, SETUP_TOKEN. Generated once with Helm server lookup.
+# Keys: COMPUTERD_TOKEN, SETUP_TOKEN, WORKERD_CLUSTER_KEY. Generated once with Helm server lookup.
 # GitOps/client rendering must supply existingSecret for platform tokens.
 # Prefer s3.existingSecret to keep bucket keys outside rendered manifests.
 existingSecret: ""
@@ -21,14 +21,14 @@ s3:
   # Supplied keys are reapplied on upgrade when no existing Secret is selected.
   accessKeyId: ""
   secretAccessKey: ""
-celld:
+gcs:
+  bucket: ""
+  serviceAccountName: ""
+workerd:
   resources:
     requests: {cpu: 250m, memory: 512Mi}
-    limits: {cpu: "2", memory: 2Gi}
-  heapLimitMb: 1024
-  # Seconds before idle eviction; set 0 explicitly to preserve disabled eviction on upgrade.
-  idleEvictSeconds: 900
-  terminationGracePeriodSeconds: 50
+    limits: {cpu: "1", memory: 2Gi}
+  terminationGracePeriodSeconds: 30
 computerd:
   resources:
     requests: {cpu: 100m, memory: 128Mi}

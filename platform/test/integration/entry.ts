@@ -18,7 +18,7 @@ export class SpaceCell extends EchoSpaceCell {
     const data = await credential.json() as PluginCredential;
     if (!data.ok) return Response.json({ error: data.error });
     // Exercise the private credential seam without ever returning a token to the public client.
-    const response = await fetch(data.url, { method: "POST", redirect: "error", headers: { ...data.headers, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "read" } }) });
+    const response = await fetch(data.url, { method: "POST", redirect: "manual", headers: { ...data.headers, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "read" } }) });
     return Response.json({ status: response.status, result: await response.json() });
   }
 }

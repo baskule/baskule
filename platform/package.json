@@ -2,7 +2,7 @@
   "name": "baskule-platform",
   "private": true,
   "type": "module",
-  "description": "Baskule celld app: Workers `baskule-web` and `baskule`, ControlCell, SpaceCell (T3 + embedded Pi)",
+  "description": "Baskule workerd app: Workers `baskule-web` and `baskule`, ControlCell, SpaceCell (T3 + embedded Pi)",
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit -p .",
@@ -18,7 +18,6 @@
     "@earendil-works/pi-codemode": "1.7.0",
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@modelcontextprotocol/client": "2.0.0",
-    "@noble/hashes": "2.4.0",
     "better-auth": "1.7.12",
     "drizzle-orm": "0.45.4",
     "effect": "4.0.6",

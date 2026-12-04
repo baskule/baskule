@@ -156,7 +156,7 @@ function directClient(w) {
   const name = `${w.project}-direct-client`;
   containers.set(name, "proxy");
   command(["run", "-d", "--name", name, "--network", `${w.project}_baskule-net`, "--entrypoint", "sh",
-    `${registry}/baskule-celld:${version}`, "-c", "exec tail -f /dev/null"]);
+    `${registry}/baskule-workerd:${version}`, "-c", "exec tail -f /dev/null"]);
   const post = (body, extra = {}) => {
     const headers = { Host: "direct.baskule.test", Origin: "http://direct.baskule.test", "Content-Type": "application/json", ...extra };
     const result = command(["exec", "-i", name, "curl", "-sS", "--max-time", "20", "-o", "/dev/null", "-w", "%{http_code}",
@@ -417,7 +417,7 @@ async function fresh() {
     const base = `http://127.0.0.1:${p}`;
     const w = world(`single-${attempt}`, { BASKULE_PORT: p });
     w.dc(["up", "-d"]);
-    await health(w, ["baskule-celld-a", "baskule-celld-b", "baskule-computerd"]);
+    await health(w, ["baskule-workerd-a", "baskule-workerd-b", "baskule-computerd"]);
     await ready(`${base}/version.json`);
     await completeSetup(w, base);
     await createApi({ urls: { loopback: base, front: base }, admin }).adminSession();
@@ -428,10 +428,11 @@ async function fresh() {
   }
 }
 async function single() {
-  const base = "http://127.0.0.1:47090";
-  const w = world("single", {});
+  const p = await port();
+  const base = `http://127.0.0.1:${p}`;
+  const w = world("single", { BASKULE_PORT: p });
   w.dc(["up", "-d"]);
-  await health(w, ["baskule-celld-a", "baskule-celld-b", "baskule-computerd"]);
+  await health(w, ["baskule-workerd-a", "baskule-workerd-b", "baskule-computerd"]);
   const llm = await fake(w);
   const result = await exercise(w, base, llm.endpoint);
   const secrets = secretHash(w);
@@ -447,7 +448,7 @@ async function single() {
   const backup = resolve(evidence, "single-backup.tar.gz");
   w.dc(["run", "--rm", "-T", "backup"], { output: backup });
   w.dc(["up", "-d"]);
-  await health(w, ["baskule-celld-a", "baskule-celld-b", "baskule-computerd"]);
+  await health(w, ["baskule-workerd-a", "baskule-workerd-b", "baskule-computerd"]);
   await ready(`${base}/version.json`);
   await persisted(base, result);
   pass("single-machine down/up preserves chat and computer disk");
@@ -455,7 +456,7 @@ async function single() {
   purgeComputers(w);
   w.dc(["run", "--rm", "-T", "restore"], { inputFile: backup });
   w.dc(["up", "-d"]);
-  await health(w, ["baskule-celld-a", "baskule-celld-b", "baskule-computerd"]);
+  await health(w, ["baskule-workerd-a", "baskule-workerd-b", "baskule-computerd"]);
   await ready(`${base}/version.json`);
   await persisted(base, result);
   expect(secretHash(w)).toBe(secrets);

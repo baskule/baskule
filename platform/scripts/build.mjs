@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds native celld workers: dist/runtime/index.js, dist/web-worker/index.js, and dist/web assets.
+// Builds workerd services: dist/runtime/index.js, dist/web-worker/index.js, and dist/web assets.
 //   BASKULE_WEB_DIR        directory of the web build to serve (default: web-placeholder/)
 //   BASKULE_ENTRY          Worker entry (default: src/worker.ts; the integration test uses its own)
 //   BASKULE_OUT            output dir (default: dist)
@@ -9,10 +9,11 @@ import { build } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { builtinModules, createRequire } from "node:module";
+import { builtinModules } from "node:module";
 import { createHash } from "node:crypto";
 import { nativeEffectContinuations } from "../../app/apps/server/src/baskule/workerd/nativeEffectContinuations.mjs";
 import { embeddedPi } from "../src/agent/pi/build.mjs";
+import { writeWorkerdConfig } from "./workerd-config.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(root, process.env.BASKULE_OUT ?? "dist");
@@ -34,17 +35,6 @@ rmSync(join(out, "worker.js"), { force: true });
 const t0 = Date.now();
 const aliased = ["async_hooks", "crypto", "buffer", "events", "util", "stream", "path", "fs", "os"];
 const bareBuiltins = builtinModules.filter((m) => !m.startsWith("_") && !aliased.includes(m));
-const nodeUrlShim = join(root, "src/agent/node-url.js");
-const celldCompat = {
-  name: "celld-compat",
-  setup(b) {
-    b.onResolve({ filter: /^(pkce-challenge|debug)$/ }, (args) => ({
-      path: join(dirname(createRequire(args.importer).resolve(args.path)), args.path === "debug" ? "browser.js" : "index.browser.js"),
-    }));
-    b.onResolve({ filter: /^(node:)?url$/ }, (args) =>
-      args.importer === nodeUrlShim ? { path: "node:url", external: true } : { path: nodeUrlShim });
-  },
-};
 const result = await build({
   entryPoints: { index: entry },
   outdir: runtime,
@@ -53,20 +43,22 @@ const result = await build({
   format: "esm",
   platform: "neutral",
   target: "es2023",
-  conditions: ["workerd", "worker", "import"],
+  conditions: ["workerd", "worker", "browser", "import"],
   mainFields: ["module", "main"],
-  external: ["cloudflare:*", "node:*", ...bareBuiltins],
-  plugins: [embeddedPi, celldCompat, nativeEffectContinuations],
-  define: { __BASKULE_T3_BUILD__: JSON.stringify(t3Build) ?? "undefined" },
+  external: ["cloudflare:*", "workerd:*", "node:*", ...bareBuiltins],
+  plugins: [embeddedPi, nativeEffectContinuations],
+  define: {
+    __BASKULE_T3_BUILD__: JSON.stringify(t3Build) ?? "undefined",
+    "import.meta.url": '"file:///baskule/runtime/index.js"',
+  },
   loader: { ".sql": "text", ".wasm": "copy" },
-  // Better Auth / deps import bare node builtins in a few places: map them to node: (celld has nodejs_compat).
+  // CommonJS dependencies use both bare and node:-prefixed builtin names.
   alias: Object.fromEntries(aliased.map((m) => [m, `node:${m}`])),
   logLevel: "warning",
   legalComments: "none",
   minify,
   keepNames: false,
-  // no_bundle skips celld's esbuild pass, including its lexical bridge for
-  // CommonJS dependencies that require node builtins. Keep the same boundary.
+  // esbuild emits an ESM bundle with CommonJS dependencies that still call require.
   banner: { js: `var require = (id) => {
   const name = String(id);
   const builtin = process.getBuiltinModule(name);
@@ -80,9 +72,6 @@ const result = await build({
 });
 if (process.env.BASKULE_METAFILE) writeFileSync(process.env.BASKULE_METAFILE, JSON.stringify(result.metafile));
 
-// celld captures service versions in the frontend's deployment graph. Backend code changes must also change
-// the frontend artifact, even when its routing source is unchanged. Deployment handles backend vars separately.
-const backendHash = createHash("sha256").update(readFileSync(join(runtime, "index.js"))).digest("hex");
 await build({
   entryPoints: { index: join(root, "src/web.ts") },
   outdir: webWorker,
@@ -94,13 +83,14 @@ await build({
   legalComments: "none",
   minify,
   keepNames: false,
-  banner: { js: `// Baskule backend artifact sha256: ${backendHash}` },
 });
 
 // Static web bundle.
 rmSync(join(out, "web"), { recursive: true, force: true });
 if (!existsSync(webDir)) throw new Error(`BASKULE_WEB_DIR not found: ${webDir}`);
 cpSync(webDir, join(out, "web"), { recursive: true });
+
+writeWorkerdConfig(out, { component: process.env.BASKULE_COMPONENT });
 
 const version = process.env.BASKULE_VERSION ?? readFileSync(join(root, "../VERSION"), "utf8").trim();
 writeFileSync(join(out, "web", "version.json"), JSON.stringify({ version }));

@@ -18,7 +18,11 @@ export async function send(fetcher: Fetcher, target: string, init: RequestInit &
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetcher(url.href, { ...rest, redirect: "error", signal: controller.signal });
+    const response = await fetcher(url.href, { ...rest, redirect: "manual", signal: controller.signal });
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new OutboundError(null);
+    }
     const bytes = await readBounded(response.body, limit, pluginError(413, "plugin_too_large"), controller.signal);
     return { status: response.status, headers: response.headers, text: new TextDecoder().decode(bytes) };
   } catch { throw new OutboundError(null); }

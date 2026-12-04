@@ -44,7 +44,7 @@ try {
   assert.match(state.sessionFile, /\/userdata\/pi\/sessions\/.*\.jsonl$/);
   await client.close();
   client = undefined;
-  execFileSync(fileURLToPath(new URL("./devstack.sh", import.meta.url)), ["restart-celld"], { stdio: "inherit" });
+  execFileSync(fileURLToPath(new URL("./devstack.sh", import.meta.url)), ["restart-workerd"], { stdio: "inherit" });
   client = await open(["--session", state.sessionFile, "--no-tools"]);
   const { messages } = await client.request({ type: "get_messages" });
   assert.match(JSON.stringify(messages), /pi-plain-answer/);

@@ -3,7 +3,7 @@
 //
 // Mounts, by path prefix:
 // - `${baseDir}/**` (T3's home: settings, secrets, environment id, attachments, logs) lives in
-//   DO SQLite, so it survives a cell restart or a failover to another celld node;
+//   DO SQLite, so it survives a cell restart or a failover to another workerd node;
 // - `${chatsRoot}` and the chat folders directly under it are records in DO SQLite. T3 stats a
 //   chat's cwd on every turn, so answering from DO SQLite keeps chatting from waking the
 //   computer. A folder is created on the computer lazily: the first write under it (or the
@@ -19,6 +19,7 @@ import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as Stream from "effect/Stream";
 
+import type { AttachmentFsSync } from "../attachmentFs.ts";
 import { ComputerFsError, type ComputerFs } from "./computerFs.ts";
 import type { DoSqlStorage } from "./doSqlClient.ts";
 
@@ -473,11 +474,10 @@ export interface SpaceFileSystem {
     readonly readAll: (path: string) => Promise<Uint8Array>;
     readonly writeAll: (path: string, data: Uint8Array) => Promise<void>;
   };
-  /** Synchronous access to T3's home in DO SQLite (attachments; see baskule/attachmentFs.ts). */
+  readonly attachmentFs: AttachmentFsSync;
+  /** Synchronous access to T3's home in DO SQLite for Pi session files. */
   readonly homeSync: {
     readonly stat: (path: string) => NodeInfo | undefined;
-    readonly list: (path: string) => ReadonlyArray<string>;
-    readonly remove: (path: string) => void;
     readonly append: (path: string, data: Uint8Array) => void;
   };
 }
@@ -962,6 +962,10 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
       lift("writeFile", path, () => writeFile(path, data, options?.flag)),
   });
 
+  const statHome = (raw: string) => {
+    const path = normalizePath(raw);
+    return isUnder(path, baseDir) ? homeTable.get(path) : undefined;
+  };
   return {
     fileSystem,
     materializeChatFolder: async (raw) => {
@@ -992,17 +996,22 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
           mtimeMs: Date.now(),
         });
       },
-      stat: (raw) => {
-        const path = normalizePath(raw);
-        return isUnder(path, baseDir) ? homeTable.get(path) : undefined;
+      stat: statHome,
+    },
+    attachmentFs: {
+      existsSync: (raw) => statHome(raw) !== undefined,
+      statSync: (raw) => {
+        const info = statHome(raw);
+        if (!info) throw notFound(raw);
+        return info;
       },
-      list: (raw) => {
+      readdirSync: (raw) => {
         const path = normalizePath(raw);
         if (!isUnder(path, baseDir)) throw new FsError("PermissionDenied", path, `EACCES: ${path}`);
         if (path !== baseDir && homeTable.get(path)?.type !== "Directory") throw notFound(path);
         return homeTable.children(path).map((c) => baseName(c.path));
       },
-      remove: (raw) => {
+      unlinkSync: (raw) => {
         const path = normalizePath(raw);
         if (!isUnder(path, baseDir) || !homeTable.get(path)) throw notFound(path);
         homeTable.delete(path);

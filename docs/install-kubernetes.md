@@ -1,6 +1,6 @@
 # Install a Baskule cluster on Kubernetes
 
-The Helm chart runs celld as a StatefulSet and computerd as a Deployment. Each space's
+The Helm chart runs workerd as a StatefulSet and computerd as a Deployment. Each space's
 computer runs as an Agent Sandbox `Sandbox` with a persistent disk. For a single-machine
 installation, see [Install Baskule](install.md).
 
@@ -19,7 +19,7 @@ Prepare these cluster resources:
 - A CNI that enforces ingress and egress NetworkPolicy.
 - A block-backed CSI StorageClass supporting ReadWriteOnce volumes. Set it as the cluster
   default or name it in `computers.storageClass`. Nodes must be in zones where these volumes can attach.
-- An external S3-compatible bucket with [atomic conditional writes](storage-conformance.md).
+- An external S3-compatible or native GCS bucket with [atomic conditional writes](storage-conformance.md).
   The chart does not provision a bucket or include an object store.
 - Agent Sandbox CRDs and controller. Installing these cluster-wide resources requires
   cluster administration privileges; the chart creates only namespaced resources.
@@ -93,19 +93,14 @@ helm install baskule oci://ghcr.io/baskule/charts/baskule --version X \
   --namespace baskule --values values.yaml --timeout 10m
 ```
 
-Do not add `--wait` to the first install: celld becomes ready after the post-install
-hook deploys the application. Open the private setup link printed by Helm and create
-the first administrator. Configure your model provider in Administration.
+Open the private setup link printed by Helm after the workerd pods become ready. For a native GCS bucket, use `gcs.bucket` and `gcs.serviceAccountName` in place of the `s3` values. Grant the Kubernetes service account identity bucket access through Workload Identity. Use a fresh release for the first workerd deployment. [Cutover procedure](runtime.md#first-installation-on-workerd)
 
-Keep the release name and namespace stable. Computer and disk names derive from the
-release name, and computerd discovers resources in its namespace. After installation,
-check the bucket using the pod's configured credentials:
+Keep the release name and namespace stable. Computer and disk names derive from the release name. Check startup and bucket validation with:
 
 ```sh
-kubectl -n baskule exec baskule-celld-0 -- sh -ec 'celld diagnose --json --bucket "$CELLD_BUCKET" --endpoint "$S3_ENDPOINT" --region "$AWS_REGION"'
+kubectl -n baskule rollout status statefulset/baskule-workerd
+kubectl -n baskule logs baskule-workerd-0
 ```
-
-The `bucket conditional write` check must report `ok`.
 
 ## Expose the application
 
@@ -154,12 +149,12 @@ Gateway listener must accept routes from the Baskule namespace. Configure TLS,
 upload limits, buffering, and WebSocket support on the controller separately.
 `exposure.serviceAnnotations` applies controller-specific annotations to the Worker Service.
 
-Verify WebSocket upgrades, immediate SSE/NDJSON delivery, uploads up to 1 GiB, and
-streams lasting longer than the controller's default timeout. The chart's nginx annotations
-set this upload limit; configure the equivalent on other controllers.
-An accepted route or healthy backend alone does not prove these behaviors.
+Verify WebSocket upgrades, immediate SSE/NDJSON delivery, a small attachment round trip,
+and streams lasting longer than the controller's default timeout. The 1 GiB nginx setting
+is a proxy limit. The bundled workerd can reject uploads around 1 MiB with HTTP 500
+because of a replicated SQLite write failure. [Runtime and storage details](runtime.md#services-and-storage)
 
-Client IP handling depends on the proxy's forwarded headers. celld trusts forwarded
+Client IP handling depends on the proxy's forwarded headers. workerd trusts forwarded
 headers, and Baskule currently takes the last X-Forwarded-For entry. A proxy that appends
 its own address puts all users in one authentication rate-limit bucket: 10
 `/sign-in/email` requests per 60 seconds and 200 auth requests per minute. Successful
@@ -205,9 +200,9 @@ Prefer RFC 1918 Pod and Service CIDRs, and add any publicly addressed cluster ra
 
 Keep `networkPolicy.enabled: true` with an enforcing CNI:
 
-- celld accepts Worker traffic on 47091 from any source. Peer port 47092 admits only
-  this release's celld and deploy pods.
-- computerd port 47094 admits only this release's celld pods.
+- workerd accepts Worker traffic on 47091 from any source. Peer port 47092 admits only
+  this release's workerd pods.
+- computerd port 47094 admits only this release's workerd pods.
 - Computers accept no ingress. DNS egress on TCP/UDP 53 reaches kube-dns and
   NodeLocal DNSCache pods in `kube-system`, plus `computers.dnsServerCidrs`.
 - Computer IPv4 egress permits public destinations but excludes private, CGNAT,
@@ -229,7 +224,7 @@ resolver addresses as `/32` or `/128` CIDRs. Inspect the cluster resolver with:
 kubectl -n baskule exec deploy/baskule-computerd -- cat /etc/resolv.conf
 ```
 
-Plugin MCP requests originate in celld, so computer egress rules do not govern them.
+Plugin MCP requests originate in workerd, so computer egress rules do not govern them.
 Worker source isolation requires additional controller-specific NetworkPolicy or firewall
 rules based on observed source and health-check addresses. The chart does not restrict
 Worker ingress to trusted proxies.
@@ -244,20 +239,19 @@ the packaged version.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `publicUrl` | `http://localhost:47090` | Public origin, setup link, and route host |
-| `replicas` | `2` | celld replicas and deploy-hook reload targets |
+| `replicas` | `2` | workerd nodes, with a minimum of two |
 | `global.image.registry` | `ghcr.io/baskule` | Platform and default computer image registry |
 | `global.image.tag` | `"0.0.0"` | Replaced with the chart version during release packaging |
 | `global.image.pullPolicy` | `IfNotPresent` | Image pull policy |
-| `imagePullSecrets` | `[]` | Registry Secrets for celld, computerd, and deploy jobs |
+| `imagePullSecrets` | `[]` | Registry Secrets for workerd and computerd |
 | `existingSecret` | `""` | Platform token Secret; empty generates `<release>-secrets` |
 | `authConfig` | `{"version":1,"mode":"authenticated","password":true}` | Authentication JSON; see [installation settings](installation-settings.md) |
 | `s3.endpoint`, `s3.bucket` | `""` | Required external S3 endpoint and existing bucket |
 | `s3.region` | `us-east-1` | S3 signing region |
 | `s3.existingSecret` | `""` | Existing bucket-credential Secret |
 | `s3.accessKeyId`, `s3.secretAccessKey` | `""` | Required when no existing S3 Secret is selected |
-| `celld.resources` | Request 250m CPU/512Mi; limit 2 CPU/2Gi | celld pod resources |
-| `celld.heapLimitMb` | `1024` | V8 heap limit in MiB |
-| `celld.terminationGracePeriodSeconds` | `50` | Cell handoff grace; minimum 40 seconds |
+| `workerd.resources` | Request 250m CPU/512Mi; limit 1 CPU/2Gi | workerd pod resources |
+| `workerd.terminationGracePeriodSeconds` | `30` | Shutdown grace in seconds, minimum 13 |
 | `computerd.resources` | Request 100m CPU/128Mi; limit 512Mi | computerd pod resources |
 | `exposure.mode` | `none` | Port-forward, `ingress`, or `gateway` exposure |
 | `exposure.serviceAnnotations` | `{}` | Worker Service annotations |
@@ -276,15 +270,14 @@ the packaged version.
 | `computers.blockedCidrs` | `[]` | Additional IPv4/IPv6 destinations denied to computers |
 | `computers.ipv6` | `false` | Enable public IPv6 egress with exclusions |
 
-Helm generates `COMPUTERD_TOKEN` and `SETUP_TOKEN` once, preserving
+Helm generates `COMPUTERD_TOKEN`, `SETUP_TOKEN` and `WORKERD_CLUSTER_KEY` once, preserving
 them with server lookup on upgrades. For GitOps or repeated client-side rendering, set
-`existingSecret` to a Secret containing those two keys and manage it separately.
-Client-side rendering cannot preserve generated tokens through lookup. Verify your
-GitOps controller's hook ordering before relying on it.
+`existingSecret` to a Secret containing those three keys and manage it separately.
+Client-side rendering cannot preserve generated tokens through lookup.
 
 Without `s3.existingSecret`, both `s3.accessKeyId` and `s3.secretAccessKey` are required
 and reapplied on upgrades. Prefer an existing Secret. Pods read keys at startup; after a
-credentials-only Secret change, restart the celld StatefulSet. Moving buckets requires
+credentials-only Secret change, restart the workerd StatefulSet. Moving buckets requires
 copying the complete bucket before switching values. Keep `authConfig` values containing
 SSO client secrets private because Helm retains the values.
 
@@ -301,31 +294,30 @@ helm upgrade baskule oci://ghcr.io/baskule/charts/baskule --version X \
 image tag. Plain `--reuse-values` retains the previous default tag. An explicit
 `global.image.tag` stays pinned until you update or remove it.
 
-Set `replicas` in the saved values and use Helm to scale so the deploy hook's reload
-list follows the replica count. celld updates one pod at a time. computerd has one replica;
+Set `replicas` in the saved values and use Helm to scale. Workerd updates one pod at a time. Computerd has one replica and
 its restart interrupts active exec, file, and CDP streams, while computers keep running
 and are adopted on startup. `helm rollback` alone cannot undo application or bucket changes.
 
 ## Back up and restore
 
-A recovery point needs the whole celld bucket, chart version, Helm values, platform and
+A recovery point needs the whole workerd bucket, chart version, Helm values, platform and
 S3 Secrets, and every computer PVC. The chart-managed Secrets are `<release>-secrets`
 and `<release>-s3`; back up the supplied Secrets instead when `existingSecret` or
 `s3.existingSecret` is set. The bucket contains platform records; it does not
 contain the computer disks. Keep backups and snapshots outside the installation's lifecycle.
 
-For a consistent backup, stop incoming traffic and scale celld and computerd to zero.
+For a consistent backup, stop incoming traffic and scale workerd and computerd to zero.
 Replace `<namespace>` and `<release>` below with the installation's namespace and release name:
 
 ```sh
-kubectl -n <namespace> scale statefulset/<release>-celld deployment/<release>-computerd --replicas=0
+kubectl -n <namespace> scale statefulset/<release>-workerd deployment/<release>-computerd --replicas=0
 ```
 
 Set each running Sandbox's `spec.operatingMode` to `Suspended` and wait until no pods
 labeled `baskule.computer=true` remain. Preserve the Sandboxes and PVCs. Copy the
 complete bucket and take CSI snapshots of the stopped disks,
 recording each PVC name, access modes, StorageClass, and storage request. Save the Secrets
-with that recovery point. Restart computerd at one replica and celld at the saved replica
+with that recovery point. Restart computerd at one replica and workerd at the saved replica
 count; computers resume on next use.
 
 Disk restore requires VolumeSnapshot CRDs, a snapshot-capable CSI driver, and its
@@ -347,8 +339,8 @@ VolumeSnapshotClass. Keep traffic stopped and prevent concurrent computer ensure
 Use bearer `COMPUTERD_TOKEN` for that API. The installation's operator can reach it with
 `kubectl -n baskule port-forward svc/baskule-computerd 47094:47094`.
 For a complete recovery, keep traffic stopped and restore the bucket and Secrets while
-celld and computerd are stopped. Start computerd only, at one replica, restore the disks
-through its API as above, then start celld at the saved replica count. Verify chat history
+workerd and computerd are stopped. Start computerd only, at one replica, restore the disks
+through its API as above, then start workerd at the saved replica count. Verify chat history
 and file bytes before reopening traffic. Validate restore with your CSI driver. The kind
 check proves PVC persistence, not snapshot restore or cross-cluster disaster recovery.
 
@@ -373,7 +365,7 @@ Follow [Build server, web, and images](building.md#build-server-web-and-images) 
 
 ```sh
 source scripts/env.sh
-scripts/docker-build.sh celld --network host --target release -t baskule-celld:kubernetes -f deploy/celld/Dockerfile .
+scripts/docker-build.sh workerd --network host --target release -t baskule-workerd:kubernetes -f deploy/workerd/Dockerfile .
 for image in computerd computer; do
   docker tag "baskule-$image:local" "baskule-$image:kubernetes"
 done
@@ -385,7 +377,7 @@ The local check requires Docker, kind, kubectl, Helm, Python 3, and jq. It creat
 disposable kind cluster with Calico, Agent Sandbox, and RustFS as a test-only S3 fixture
 outside the chart. Checks cover
 setup, conditional writes, fake streamed chat, computer execution, stop/start and pod
-replacement with persistent file bytes, network isolation, CDP, celld takeover, space/PVC
+replacement with persistent file bytes, network isolation, CDP, workerd takeover, space/PVC
 deletion, and Helm upgrade token stability. It also checks the image-tag merge using two
 packaged chart versions. That fixture does not prove cross-release schema migration.
 
@@ -413,7 +405,7 @@ BASKULE_K8S_JOURNEY=full bash e2e/kubernetes-install.sh
 ```
 
 `full` is the default and expects a fresh installation with setup still required.
-After a full pass with unchanged inputs, `failover` repeats chat, file, celld takeover,
+After a full pass with unchanged inputs, `failover` repeats chat, file, workerd takeover,
 and space/PVC deletion checks while skipping the full computer lifecycle/isolation checks.
 `upgrade` skips the application journey and runs install and Helm upgrade checks only.
 The `full` journey uses `BASKULE_K8S_CROSS_NODE=1` to cordon the computer's node and
