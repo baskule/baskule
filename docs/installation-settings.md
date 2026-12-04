@@ -148,9 +148,7 @@ OIDC discovery must provide an issuer and JWKS for ID-token verification. Its ca
 `/auth/callback/company`. Additional JSON-compatible generic OAuth options can configure scopes, token-endpoint
 authentication and provider parameters. Verification and admission controls are managed by Baskule.
 
-SAML is unsupported because the pinned celld runtime lacks the synchronous certificate and signature APIs
-required by Better Auth's SAML integration. Use your identity provider's OIDC connection. Unsupported provider types
-fail validation at startup.
+Baskule supports OIDC for custom identity providers.
 
 `trustedProviders` explicitly trusts a provider to assert an existing account's email even without a verified
 email flag. Leave it empty for social/OIDC providers that reliably return verified emails. Public provider-registration/configuration endpoints are blocked;
@@ -215,7 +213,7 @@ See [background push integration](background-push-integration.md) to configure m
 ## Infrastructure stays in deployment configuration
 
 Listener/bind address, ports, public origins, TLS/proxy settings, storage credentials, internal service tokens,
-CPU/memory limits, celld heap/timeouts, and the setup token stay in `.env`/Compose or Helm values. computerd reads the
+CPU/memory limits, workerd process limits and shutdown timeouts, and the setup token stay in `.env`/Compose or Helm values. computerd reads the
 current idle policy through its authenticated runtime-settings endpoint. If that read fails, that idle check
 does not stop computers using a guessed policy.
 

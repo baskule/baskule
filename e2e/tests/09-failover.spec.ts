@@ -1,4 +1,4 @@
-// (i) celld node failover while idle: each node in turn is killed (docker kill = crash) between two turns of an open
+// (i) workerd node failover while idle: the cluster loses a node after a crash and during graceful shutdown between two turns of an open
 // chat; the chat continues on the surviving node (cells respawn from the bucket), then the node rejoins.
 import { expect, test } from "@playwright/test";
 
@@ -6,7 +6,7 @@ import { BASE, personApi, until, metric, newDevice, sendInCurrent, sh, shot, sig
 
 const S = "09-failover";
 
-test("(i) killing a celld node during idle: the chat continues", { tag: ["@lifecycle", "@slow"] }, async ({ browser }) => {
+test("(i) a chat continues after a workerd crash and graceful shutdown", { tag: ["@lifecycle", "@slow"] }, async ({ browser }) => {
   test.setTimeout(900_000);
   const w = await world();
   const a = await newDevice(browser);
@@ -17,11 +17,12 @@ test("(i) killing a celld node during idle: the chat continues", { tag: ["@lifec
   const aliceApi = await personApi(w.alice);
   const bobApi = await personApi(w.bob);
   const timings: Record<string, number> = {};
-  for (const node of ["a", "b"]) {
-    const c = `baskule-celld-${node}`;
-    sh("docker", ["kill", c]);
+  for (const [node, signal] of [["a", "KILL"], ["b", "TERM"]]) {
+    const c = `baskule-workerd-${node}`;
     const t0 = Date.now();
+    sh("docker", ["kill", "--signal", signal, c]);
     try {
+      sh("docker", ["wait", c], { timeoutMs: 40_000 });
       // The tab's socket to the dead node drops; while it reconnects the composer ignores Enter (the text stays).
       // A user presses send again: so does the test, until the message is accepted.
       const text = `After losing node ${node} [[fake:text answered without node ${node}]]`;
@@ -58,7 +59,7 @@ test("(i) killing a celld node during idle: the chat continues", { tag: ["@lifec
       timings[`node${node}${label}RecoveryMs`] = Date.now() - recoveredAt;
     }
     // Both nodes back before the next drill (the edge's health check marks it up within seconds).
-    for (const n of ["a", "b"]) waitHealthy(`baskule-celld-${n}`, 180);
+    for (const n of ["a", "b"]) waitHealthy(`baskule-workerd-${n}`, 180);
   }
   // After both drills, a last turn on the healed fleet.
   await sendInCurrent(a.page, "Fleet healed? [[fake:text healed]]");

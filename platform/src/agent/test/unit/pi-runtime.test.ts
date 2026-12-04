@@ -54,7 +54,7 @@ describe("Pi virtual stdin and stdout", () => {
       checked.resolve();
       await h.drain();
       expect(dispatched).toEqual(["prompt", "steer"]);
-    } finally { h.runtime.release(); }
+    } finally { await h.runtime.dispose(); }
   });
 
   it("returns a command failure by id and accepts a later command", async () => {
@@ -76,7 +76,7 @@ describe("Pi virtual stdin and stdout", () => {
         type: "response", id: "bad", command: "switch_session", success: false, error: "session unavailable",
       });
       expect((await h.send('{"id":"next","type":"get_state"}\n')).status).toBe(204);
-    } finally { h.runtime.release(); }
+    } finally { await h.runtime.dispose(); }
   });
 
   it("does not dispatch a prompt cancelled during preflight", async () => {
@@ -95,7 +95,7 @@ describe("Pi virtual stdin and stdout", () => {
       checked.resolve();
       await h.drain();
       expect(dispatched).toEqual(["abort"]);
-    } finally { h.runtime.release(); }
+    } finally { await h.runtime.dispose(); }
   });
 
   it("holds message_end until the corresponding session append is durable", async () => {
@@ -117,10 +117,10 @@ describe("Pi virtual stdin and stdout", () => {
       persisted.resolve();
       await message;
       expect(wasDurable).toBe(true);
-    } finally { h.runtime.release(); }
+    } finally { await h.runtime.dispose(); }
   });
 
-  it("uses a fresh driver when an open overlaps idle cleanup", async () => {
+  it("opens a new session after idle cleanup", async () => {
     const pluginClosing = deferred();
     const cleanup = deferred();
     const proxy = vi.spyOn(PluginMcpProxy.prototype, "close").mockImplementationOnce(async () => {
@@ -143,7 +143,7 @@ describe("Pi virtual stdin and stdout", () => {
       await alarm;
       expect((await reopened).status).toBe(200);
       expect((await h.send('{"type":"get_state"}\n', "replacement")).status).toBe(204);
-    } finally { h.runtime.release(); proxy.mockRestore(); }
+    } finally { await h.runtime.dispose(); proxy.mockRestore(); }
   });
 });
 

@@ -15,9 +15,13 @@ app.kubernetes.io/part-of: baskule
 {{- if not (hasKey .Values "_secretData") -}}
 {{- $existing := lookup "v1" "Secret" .Release.Namespace (include "baskule.secretName" .) -}}
 {{- $data := dict -}}
-{{- range $key := list "COMPUTERD_TOKEN" "SETUP_TOKEN" -}}
+{{- range $key := list "COMPUTERD_TOKEN" "SETUP_TOKEN" "WORKERD_CLUSTER_KEY" -}}
 {{- if $existing -}}
-{{- $_ := set $data $key (required (printf "existing Secret missing %s" $key) (index $existing.data $key)) -}}
+{{- $value := index $existing.data $key -}}
+{{- if and (eq $key "WORKERD_CLUSTER_KEY") (not $value) -}}
+{{- $value = randAlphaNum 64 | b64enc -}}
+{{- end -}}
+{{- $_ := set $data $key (required (printf "existing Secret missing %s" $key) $value) -}}
 {{- else -}}
 {{- $_ := set $data $key (randAlphaNum 64 | b64enc) -}}
 {{- end -}}
@@ -25,9 +29,6 @@ app.kubernetes.io/part-of: baskule
 {{- $_ := set .Values "_secretData" $data -}}
 {{- end -}}
 {{ toYaml .Values._secretData }}
-{{- end -}}
-{{- define "baskule.s3Endpoint" -}}
-{{ required "s3.endpoint is required; supply an S3 bucket with conditional writes" .Values.s3.endpoint }}
 {{- end -}}
 {{- define "baskule.s3Env" -}}
 - name: AWS_ACCESS_KEY_ID
@@ -37,7 +38,8 @@ app.kubernetes.io/part-of: baskule
   valueFrom:
     secretKeyRef: {name: {{ include "baskule.s3SecretName" . }}, key: AWS_SECRET_ACCESS_KEY}
 - {name: AWS_REGION, value: {{ .Values.s3.region | quote }}}
-- {name: S3_ENDPOINT, value: {{ include "baskule.s3Endpoint" . | quote }}}
-- {name: CELLD_BUCKET_NAME, value: {{ (required "s3.bucket is required" .Values.s3.bucket) | quote }}}
-- {name: CELLD_BUCKET, value: {{ printf "s3://%s" (required "s3.bucket is required" .Values.s3.bucket) | quote }}}
+{{- with .Values.s3.endpoint }}
+- {name: AWS_ENDPOINT_URL, value: {{ . | quote }}}
+{{- end }}
+- {name: WORKERD_CLUSTER_BUCKET, value: {{ printf "s3://%s/baskule-v1" (required "s3.bucket is required" .Values.s3.bucket) | quote }}}
 {{- end -}}

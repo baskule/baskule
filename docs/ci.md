@@ -10,6 +10,8 @@ Workflows run on standard GitHub-hosted runners. Deployment to an existing insta
 - `Tests` runs platform, Baskule server, hosted-web unit, and shared client package tests.
 - `Mobile tests` runs the mobile unit/React tests, the longest suite, on its own runner.
 
+The Tests job also runs the Worker integration and the two-space eviction check using the pinned workerd binary.
+
 Each suite has its own step. Once setup succeeds, later suites still run after an earlier failure unless the run is canceled. `CI required` succeeds only when all three jobs succeed. The platform, server, web, mobile, and shared Vitest commands use up to four workers, one per hosted-runner vCPU.
 
 All jobs restore pinned tools and package stores using the same key. Only `Checks` saves a missing key, after installation. PR runs can reuse the default branch's cache. Dependency installation still uses frozen lockfiles.
@@ -56,7 +58,7 @@ gh workflow run release.yml --repo baskule/baskule --ref main
 
 Manual factory runs also post a `Release factory` commit status, linking the candidate to the full run. [GitHub excludes workflow-dispatch job checks from PR checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks). This status is separate from the routine `CI required` gate.
 
-Within backend verification, computer and computerd archives build alongside hosted web. Backend packaging waits for both, copies the runtime archives byte for byte, and adds celld. All backend check shards consume that one packaged result. Native builds, upstream suites and routine CI run alongside the backend workflow.
+Within backend verification, computer and computerd archives build alongside hosted web. Backend packaging waits for both, copies the runtime archives byte for byte, and adds workerd. All backend check shards consume that one packaged result. Native builds, upstream suites and routine CI run alongside the backend workflow.
 
 The release factory builds `backend-<version>` once, then downloads the same archive artifact into isolated GitHub-hosted runners. Each consumer checks `SHA256SUMS`, loads the three published image archives, checks their IDs against `images.txt`, and restores the packaged SpaceCell bundle. Install checks use the packaged Compose assets through `BASKULE_INSTALL_ASSETS`, without checkout mounts or regenerated operator files.
 
@@ -72,7 +74,7 @@ Build caches accelerate packaging but do not replace verification. Every release
 
 Run the manual factory on `main` before tagging to populate caches visible to future release tags. GitHub scopes caches by ref: temporary-branch and tag-only caches do not warm unrelated future tags. The first run populates caches and builds cold. Image export, transfer and container startup remain on the critical path after a warm build.
 
-App installers remain GitHub release assets. Settings → Desktop app derives its download links from the running `/version.json`; the current list offers Linux x64, with other platforms added when their installable assets are published. No app archives or download manifest are embedded in celld.
+App installers remain GitHub release assets. Settings → Desktop app derives its download links from the running `/version.json`; the current list offers Linux x64, with other platforms added when their installable assets are published. No app archives or download manifest are embedded in workerd.
 
 Verified image archives and checksums pass to a separate publish job after every check and final asset assembly passes. Only that job requests `packages: write`. Version-tag pushes publish the images and OCI chart. Compose and Kubernetes pull the computer image from GHCR. Publication skips existing tags whose contents match, refuses differing ones, and fails on registry authentication or transport errors.
 
@@ -124,7 +126,7 @@ The always-running `factory-status` job writes a summary with the source SHA, ve
 
 Repository administrators must enable Actions package publishing and allow `GITHUB_TOKEN` to write packages for this repository.
 After the first publishing run, make these GHCR packages public once in each
-package's settings: `baskule-celld`, `baskule-computerd`, `baskule-computer`, and the OCI chart `charts/baskule`. The workflow links
+package's settings: `baskule-workerd`, `baskule-computerd`, `baskule-computer`, and the OCI chart `charts/baskule`. The workflow links
 their source to this repository. The separate `public-packages` job checks anonymous
 pulls and can be rerun after changing visibility **within 24 hours**, while the
 backend Actions artifact is retained; it never republishes artifacts.

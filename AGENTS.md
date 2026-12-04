@@ -9,7 +9,7 @@ These guidelines apply to contributors and coding assistants. Read [CONTRIBUTING
 - Client/server compatibility follows `app/packages/contracts/release-compatibility.json`. Keep code needed within that window and remove it when support ends. Do not add dead flags or test substitutes for retired layouts.
 - Released installations hold real user data. Schema and data-layout changes need forward migrations. Changes without a migration require maintainer approval and documented deployment steps, including affected data. Installation operators must authorize changes to their installations.
 - Keep the fewest moving parts. Propose new cells, Durable Object classes, bindings, services, processes, or abstractions in an issue before implementing them; architecture changes need maintainer agreement.
-- Keep one shared SQL client per SpaceCell, the multiplexed alarm, and the same-cell self-request required by [celld issue #258](https://github.com/denoland/celld/issues/258). See [the embedded runtime README](platform/src/agent/README.md).
+- Keep one shared SQL client and one multiplexed alarm per SpaceCell. Workerd shares a Worker isolate across objects, so bind space-owned state to its object or server instance. See [the embedded runtime README](platform/src/agent/README.md).
 - Keep maintained explanations and reproducible contributor guidance in `docs/`. Put temporary experiments, logs, and verification evidence under ignored `.run/`. Do not add probe routes or flags to runtime code.
 - READMEs describe the current design. Keep private host details, credentials, logs, and user data outside tracked documentation.
 

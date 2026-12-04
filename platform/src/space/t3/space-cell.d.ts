@@ -14,7 +14,7 @@ export interface DoSqlStorage {
 
 export interface SpaceDatabase { readonly client: unknown; readonly stats: SpaceServer["sqlStats"]; }
 export function makePiSessionFiles(storage: DoSqlStorage, sql: unknown, baseDir: string): import("../../agent/pi/session-files").PiSessionFiles;
-export function createSpaceSqlClient(storage: DoSqlStorage, onStorageLost?: () => void): Promise<SpaceDatabase>;
+export function createSpaceSqlClient(storage: DoSqlStorage): Promise<SpaceDatabase>;
 
 export interface SpaceServerConfig {
   readonly onRelease?: (release: () => void) => () => void;
@@ -31,7 +31,6 @@ export interface SpaceServerConfig {
   readonly logLevel?: "Debug" | "Info" | "Warn" | "Error" | undefined;
   readonly onSocketOpen?: (() => () => void) | undefined;
   readonly waitUntil: (promise: Promise<unknown>) => void;
-  readonly onStorageLost?: (() => void) | undefined;
   readonly publicOrigin?: string | undefined;
 }
 

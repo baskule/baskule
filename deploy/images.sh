@@ -35,15 +35,19 @@ build_one() {
   [ "$(docker image inspect -f '{{.Id}}' "$img")" = "$before" ] || echo "$img"
 }
 
-# The computer carries the fork's shared-browser bridge: its key is that bundle, not the whole fork (a fork change
-# outside the bridge used to rebuild the image and recreate every computer). Built from $ROOT so the bundle's path
-# comments are the same in every checkout.
-mkdir -p "$ROOT/computer/browser"
-(cd "$ROOT" && nice -n 10 node "$BASKULE_T3_FORK/apps/server/src/baskule/browser/build.mjs" computer/browser/bridge.mjs)
-bridge=$(sha256sum "$ROOT/computer/browser/bridge.mjs" | cut -c1-16)
+if [[ $MODE != --workerd ]]; then
+  # The computer carries the fork's shared-browser bridge: its key is that bundle, not the whole fork (a fork change
+  # outside the bridge used to rebuild the image and recreate every computer). Built from $ROOT so the bundle's path
+  # comments are the same in every checkout.
+  mkdir -p "$ROOT/computer/browser"
+  (cd "$ROOT" && nice -n 10 node "$BASKULE_T3_FORK/apps/server/src/baskule/browser/build.mjs" computer/browser/bridge.mjs)
+  bridge=$(sha256sum "$ROOT/computer/browser/bridge.mjs" | cut -c1-16)
 
-build_one "baskule-computer:$TAG" '"$ROOT/computer/build.sh" -q >/dev/null' "$bridge" "$ROOT/computer"
-# Source nodes mount the app at deploy time; bundle changes never rebuild their image.
-build_one "baskule-celld:$TAG" 'nice -n 10 docker build --target source --network host -q -t "baskule-celld:$TAG" -f "$DEPLOY_DIR/celld/Dockerfile" "$ROOT" >/dev/null' "" "$DEPLOY_DIR/celld/Dockerfile" "$DEPLOY_DIR/celld/patches" "$DEPLOY_DIR/celld/tests" "$DEPLOY_DIR/celld/backup.sh" "$DEPLOY_DIR/celld/jobs.sh"
-# Hash the shared lock as a whole: platform/e2e dependency changes may also rebuild computerd.
-build_one "baskule-computerd:$TAG" 'nice -n 10 docker build --network host -q -t "baskule-computerd:$TAG" -f "$ROOT/computerd/Dockerfile" "$ROOT" >/dev/null' "" "$ROOT/computerd" "$ROOT/package.json" "$ROOT/pnpm-workspace.yaml" "$ROOT/pnpm-lock.yaml"
+  build_one "baskule-computer:$TAG" '"$ROOT/computer/build.sh" -q >/dev/null' "$bridge" "$ROOT/computer"
+  # Hash the shared lock as a whole: platform/e2e dependency changes may also rebuild computerd.
+  build_one "baskule-computerd:$TAG" 'nice -n 10 docker build --network host -q -t "baskule-computerd:$TAG" -f "$ROOT/computerd/Dockerfile" "$ROOT" >/dev/null' "" "$ROOT/computerd" "$ROOT/package.json" "$ROOT/pnpm-workspace.yaml" "$ROOT/pnpm-lock.yaml"
+fi
+if [[ $MODE != --computers ]]; then
+  bundle=$(find "$ROOT/platform/dist" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+  build_one "baskule-workerd:$TAG" 'nice -n 10 docker build --network host -q -t "baskule-workerd:$TAG" -f "$DEPLOY_DIR/workerd/Dockerfile" "$ROOT" >/dev/null' "$bundle" "$DEPLOY_DIR/workerd" "$ROOT/scripts/install-workerd.sh" "$ROOT/LICENSE" "$ROOT/THIRD_PARTY_NOTICES.md"
+fi

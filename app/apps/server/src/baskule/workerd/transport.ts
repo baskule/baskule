@@ -124,28 +124,16 @@ export const handleUpgrade = (
       Effect.forkIn(hooks.scope),
       Effect.flatMap(Fiber.await),
     );
-    const releaseKeepAlive = keepAlive();
     hooks.waitUntil(
-      Effect.runPromiseWith(context)(run)
-        .then((exit) => {
-          if (!upgraded && Exit.isFailure(exit)) {
-            resolve(
-              Cause.hasInterrupts(exit.cause)
-                ? failure(503, "Space restarting")
-                : failure(500, `WebSocket handler failed: ${String(exit.cause).slice(0, 300)}`),
-            );
-          }
-        })
-        .finally(releaseKeepAlive),
+      Effect.runPromiseWith(context)(run).then((exit) => {
+        if (!upgraded && Exit.isFailure(exit)) {
+          resolve(
+            Cause.hasInterrupts(exit.cause)
+              ? failure(503, "Space restarting")
+              : failure(500, `WebSocket handler failed: ${String(exit.cause).slice(0, 300)}`),
+          );
+        }
+      }),
     );
   });
-};
-
-/**
- * `celld #258` bypass: an interval started in the event that creates long-lived
- * continuations keeps that event's driver alive, so their I/O settles. Returns the canceller.
- */
-export const keepAlive = (intervalMs = 5_000): (() => void) => {
-  const timer = setInterval(() => {}, intervalMs);
-  return () => clearInterval(timer);
 };

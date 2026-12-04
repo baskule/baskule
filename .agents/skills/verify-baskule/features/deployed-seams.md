@@ -9,7 +9,7 @@ liveOnly: true
 
 ## Sub-features
 
-Edge routing, two-node celld fleet, restart persistence, and failover.
+Edge routing, two-node workerd fleet, restart persistence, and failover.
 
 ## Open the feature
 

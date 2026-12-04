@@ -8,7 +8,7 @@ checks: ["scripts/check kubernetes"]
 ## Sub-features
 
 Helm installation and upgrades, streamed fake chat, computer execution, PVC persistence,
-network isolation, and celld takeover.
+network isolation, and workerd takeover.
 
 ## Open the feature
 

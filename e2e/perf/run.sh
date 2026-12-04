@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cold/warm timings of the live stack (see coldwarm.mjs). Restarts both celld nodes once per run.
+# Cold/warm timings of the live stack (see coldwarm.mjs). Restarts both workerd nodes once per run.
 #   e2e/perf/run.sh <label> [runs=3]        e.g. e2e/perf/run.sh before 5
 # Holds the stack lock (deploy/.stack-lock) for its duration; STACK_ROOT names the checkout that runs the stack
 # when this one is a worktree (default: this checkout). PERF_WORLD / PERF_EMAIL / PERF_PASSWORD pick the person

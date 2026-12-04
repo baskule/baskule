@@ -21,11 +21,12 @@ if [ "${1:-}" = --purge ]; then
   docker run --rm --network host --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --read-only --tmpfs /run --entrypoint node "$(printf '%s' "$config" | jq -r '.services["baskule-computerd"].image')" --input-type=module -e 'import {guardGcScript} from "./src/guard.ts"; import {execFileSync} from "node:child_process"; execFileSync("sh", ["-ec", guardGcScript()], {stdio:"inherit"});'
   # An external bucket (docs/install.md#external-s3) holds the cells' data outside the volumes: empty it too.
   if [ -n "$(env_get S3_ENDPOINT)" ]; then
+    bucket=$(env_get WORKERD_BUCKET_NAME); bucket=${bucket:-baskule}
     docker run --rm -e AWS_ACCESS_KEY_ID="$(env_get S3_ACCESS_KEY)" -e AWS_SECRET_ACCESS_KEY="$(env_get S3_SECRET_KEY)" \
       -e AWS_DEFAULT_REGION="$(env_get S3_REGION)" \
       amazon/aws-cli@sha256:c8156a0e74e13929a42d7e60f0d4e14e7d28d980cd21822505d4bff80e5460c1 \
-      s3 rm "s3://$(env_get CELLD_BUCKET_NAME)" --recursive --only-show-errors --endpoint-url "$(env_get S3_ENDPOINT)"
-    log "bucket $(env_get CELLD_BUCKET_NAME) emptied"
+      s3 rm "s3://$bucket/baskule-v1/" --recursive --only-show-errors --endpoint-url "$(env_get S3_ENDPOINT)"
+    log "bucket prefix $bucket/baskule-v1 emptied"
   fi
 else
   dc down --remove-orphans

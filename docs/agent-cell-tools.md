@@ -9,7 +9,7 @@ its own T3 MCP credentials and exposes tools such as the shared browser and
 delegation. Calls appear as individual tool items in the conversation.
 
 Build the runtime and run the fake-model component loop to check a plain
-turn, a shell command, interruption, and a follow-up after a celld restart.
+turn, a shell command, interruption, and a follow-up after a workerd restart.
 
 ```sh
 scripts/worktree runtime

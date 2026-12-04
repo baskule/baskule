@@ -1,4 +1,4 @@
-// baskule: the identity the Baskule front (the celld Worker) forwards with every request to a
+// baskule: the identity the Baskule front (the workerd Worker) forwards with every request to a
 // space (ground rules, "Worker → SpaceCell"). The Worker strips any inbound copy and has already
 // checked Origin, session and membership, so the cell trusts the header as is.
 import * as Schema from "effect/Schema";

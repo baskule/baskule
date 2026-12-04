@@ -122,7 +122,7 @@ also disable relay tracing, which reads that variable directly.
 
 The platform's `SpaceCell` owns T3 and the embedded Pi runtime in one cell.
 Keep one shared SQL client, the multiplexed alarm and the same-cell agent request needed
-for native I/O ownership on celld. See the [embedded runtime guide](../platform/src/agent/README.md).
+for native I/O ownership on workerd. See the [embedded runtime guide](../platform/src/agent/README.md).
 
 The workerd integration lives in `apps/server/src/baskule/workerd/`:
 

@@ -228,28 +228,7 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
   });
 });
 
-let activeMcpSessionRegistry: McpSessionRegistryShape | undefined;
-
-const make = Effect.acquireRelease(
-  makeWithOptions().pipe(
-    Effect.tap((registry) =>
-      Effect.sync(() => {
-        activeMcpSessionRegistry = registry;
-      }),
-    ),
-  ),
-  (registry) =>
-    Effect.sync(() => {
-      if (activeMcpSessionRegistry === registry) {
-        activeMcpSessionRegistry = undefined;
-      }
-    }),
-);
-
-export const layer = Layer.effect(McpSessionRegistry, make);
-
-export const touchActiveMcpThread = (threadId: ThreadId): Effect.Effect<void> =>
-  activeMcpSessionRegistry ? activeMcpSessionRegistry.touch(threadId) : Effect.void;
+export const layer = Layer.effect(McpSessionRegistry, makeWithOptions());
 
 export const __testing = {
   make: makeWithOptions,

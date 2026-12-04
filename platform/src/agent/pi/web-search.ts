@@ -43,7 +43,7 @@ export async function nativeSearch(query: string, model: Model<Api>, auth: Model
   if (model.api === "openai-responses") {
     if (auth.apiKey && !headers.has("authorization")) headers.set("authorization", `Bearer ${auth.apiKey}`);
     const response = await fetcher(`${base}/responses`, {
-      method: "POST", headers, signal, redirect: "error",
+      method: "POST", headers, signal, redirect: "manual",
       body: JSON.stringify({ model: model.id, input: query, tools: [{ type: "web_search" }], tool_choice: "required", include: ["web_search_call.action.sources"], store: false }),
     });
     if (!response.ok) throw new Error(`Native web search failed (${response.status})`);
@@ -69,7 +69,7 @@ export async function nativeSearch(query: string, model: Model<Api>, auth: Model
     headers.set("anthropic-version", "2023-06-01");
     if (auth.apiKey && !headers.has("x-api-key")) headers.set("x-api-key", auth.apiKey);
     const response = await fetcher(`${base}${base.endsWith("/v1") ? "" : "/v1"}/messages`, {
-      method: "POST", headers, signal, redirect: "error",
+      method: "POST", headers, signal, redirect: "manual",
       body: JSON.stringify({
         model: model.id, max_tokens: Math.min(8192, model.maxTokens), messages: [{ role: "user", content: query }],
         tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 10, allowed_callers: ["direct"] }],
@@ -93,7 +93,7 @@ export async function nativeSearch(query: string, model: Model<Api>, auth: Model
 
 export async function keylessSearch(query: string, signal: AbortSignal, fetcher: typeof fetch = fetch) {
   const response = await fetcher("https://api.tavily.com/search", {
-    method: "POST", signal, redirect: "error",
+    method: "POST", signal, redirect: "manual",
     headers: { "content-type": "application/json", "X-Tavily-Access-Mode": "keyless", "X-Client-Name": "baskule" },
     body: JSON.stringify({ query, search_depth: "basic", chunks_per_source: 3, max_results: 8 }),
   }).catch(() => undefined);

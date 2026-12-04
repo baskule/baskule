@@ -282,7 +282,7 @@ describe("Worker cache policy", () => {
   });
 
   it("returns the runtime's WebSocket upgrade response unchanged", async () => {
-    // Node cannot construct status 101; model the response supplied by the celld runtime.
+    // Node cannot construct status 101; model the response supplied by the workerd runtime.
     const upgrade = new Response(null);
     Object.defineProperty(upgrade, "status", { value: 101 });
     Object.defineProperty(upgrade, "webSocket", { value: {} });

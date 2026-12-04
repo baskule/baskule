@@ -37,7 +37,7 @@ docker exec -d "$peer" python3 -m http.server 8080
 targets="computer=$(ip_of "$peer")"
 # Inspect other services read-only; never restart or remove their resources.
 while read -r id name; do
-  case "$name" in *celld*|*rustfs*|*computerd*|*edge*|*web*)
+  case "$name" in *workerd*|*rustfs*|*computerd*|*edge*|*web*)
     for ip in $(ip_of "$id"); do targets+=" ${name}=$ip"; done;;
   esac
 done < <(docker ps --format '{{.ID}} {{.Names}}')

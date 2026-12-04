@@ -2,17 +2,13 @@
 
 SpaceCell runs T3 and the Pi coding-agent SDK 1.7.0. T3's Pi provider uses its normal
 JSONL protocol through a virtual child process. The cell spawner accepts `pi`
-and routes it back to the same SpaceCell.
+and invokes Pi inside the owning SpaceCell.
 
 ```text
-T3 Pi provider → ChildProcessSpawner → /_baskule/agent/pi/<process> → Pi RPC
+T3 Pi provider → ChildProcessSpawner → the space’s Pi runtime
 ```
 
-celld buffers request bodies created in JavaScript. The spawner opens a streamed
-stdout response and sends stdin in finite requests. A retained boot event owns
-SDK continuations and stream keepalives for [celld issue #258](https://github.com/denoland/celld/issues/258).
-SpaceCell multiplexes the agent and T3 alarm deadlines and closes their scopes
-when it disposes the space. The public Worker blocks access to the internal route.
+The spawner receives stdout as a stream and sends stdin in finite requests. The Pi instance owns its MCP transport and session state. SpaceCell multiplexes the agent and T3 alarm deadlines and closes their scopes on disposal.
 
 Pi handles session history and branch operations. The build replaces its session
 filesystem calls with an in-memory view for each process. Writes go through the
@@ -33,9 +29,7 @@ Zen uses a public token. The shell and file tools start the space
 computer on demand and execute through computerd. Plain chat can run without it.
 
 Web fetch rejects URLs with private hostnames, including redirect targets.
-workerd resolves DNS and opens the connection. The Helm celld policy isolates
-ingress. A celld egress policy also applies to its cluster, storage, computerd
-and configured private plugin connections.
+workerd resolves DNS and opens the connection. The Helm NetworkPolicy limits peer and computer service ingress. [Network requirements](../../../docs/install-kubernetes.md)
 
 ## Local verification
 
@@ -50,4 +44,4 @@ node platform/src/agent/test/pi-rpc.mjs
 platform/src/agent/test/devstack.sh stop
 ```
 
-The Pi checks cover plain chat, a shell tool, abort, and a follow-up after restarting celld.
+The Pi checks cover plain chat, a shell tool, abort, and a follow-up after restarting workerd.

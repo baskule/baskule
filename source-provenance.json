@@ -9,11 +9,11 @@
       "upstreamCommit": "bc0f04da94f64b5e487c598761a43b4cf06b2ac9"
     },
     {
-      "path": "deploy/celld/patches",
-      "upstream": "https://github.com/denoland/celld",
-      "license": "deploy/celld/upstream-LICENSE",
-      "upstreamTag": "v0.6.3",
-      "upstreamCommit": "8702f6d186c77698dbfb30cf29e3b1922a88f008"
+      "path": "deploy/workerd",
+      "upstream": "https://github.com/cloudflare/workerd",
+      "license": "deploy/workerd/upstream-LICENSE",
+      "upstreamTag": "v1.20261202.1",
+      "upstreamCommit": "2358d16361402f5f378d05940fdda4a46e5e8df7"
     },
     {
       "path": "platform/src/control/plugins",

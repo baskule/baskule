@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-image=${BACKUP_TEST_IMAGE:-baskule-celld:local}
-if [ -z "${BACKUP_TEST_IMAGE:-}" ]; then scripts/docker-build.sh celld --network host --target source -t "$image" -f deploy/celld/Dockerfile .; fi
+image=${BACKUP_TEST_IMAGE:-baskule-workerd:local}
+if [ -z "${BACKUP_TEST_IMAGE:-}" ]; then scripts/docker-build.sh workerd --network host --target source -t "$image" -f deploy/workerd/Dockerfile .; fi
 legacy="backup-test-$(openssl rand -hex 5)"
 stage=$(mktemp -d)
 cleanup() { docker volume rm "$legacy" >/dev/null; rm -rf "$stage"; }
@@ -13,7 +13,7 @@ mkdir -p /disk/volumes/baskule-space-old/_data/home /disk/volumes/baskule-space-
 echo retained > /disk/volumes/baskule-space-old/_data/home/data
 '
 job() {
- docker run --rm -i --network none --entrypoint bash  -e COMPUTERD_INSTANCE="$legacy" -e COMPUTER_LEGACY_VOLUME="$legacy" -e BACKUP_IMAGE="$image"  -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/deploy/celld/backup.sh:/test.sh:ro"  -v "$stage/platform:/backup" "$image" /test.sh "$1"
+ docker run --rm -i --network none --entrypoint bash  -e COMPUTERD_INSTANCE="$legacy" -e COMPUTER_LEGACY_VOLUME="$legacy" -e BACKUP_IMAGE="$image"  -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/deploy/workerd/backup.sh:/test.sh:ro"  -v "$stage/platform:/backup" "$image" /test.sh "$1"
 }
 mkdir -p "$stage/platform/storage"
 job backup > "$stage/backup.tar.gz"

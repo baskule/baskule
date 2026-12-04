@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SpaceCell cell-level test runner. One command:
 //   node src/space/test/run.mjs [--sync] [--keep] [--only a,b] [--skip-schedule]
-// It starts the fake LLM (the platform's, :47551), a fake computerd (:47552) and `celld dev` on the test
+// It starts the fake LLM (the platform's, :47551), a fake computerd (:47552) and workerd on the test
 // harness (:47550, clean state), then drives spaces the way the Worker and the web client do.
 // --sync rebuilds the T3 bundle first (sync-bundle.sh; T3_APP_DIR selects the fork checkout).
 // Everything it started is stopped at the end, unless --keep.
@@ -19,7 +19,7 @@ const PORT = 47550;
 const LLM_PORT = 47551;
 const COMPUTERD_PORT = 47552;
 const BASE = `http://127.0.0.1:${PORT}`;
-const CELLD = join(ROOT, "scripts/celld.sh");
+const WORKERD = join(ROOT, "scripts/workerd.sh");
 const args = process.argv.slice(2);
 const only = args.includes("--only") ? new Set(args[args.indexOf("--only") + 1].split(",")) : null;
 
@@ -48,17 +48,21 @@ async function stop(name) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function startCelld({ clean }) {
-  const env = {
-    ...process.env,
-    CELLD_ESBUILD: process.env.CELLD_ESBUILD ?? join(PLATFORM, "node_modules/.bin/esbuild"),
-    CELLD_OTEL: "0",
-    DO_NOT_TRACK: "1",
-    CELLD_V8_HEAP_LIMIT_MB: "1024",
-    CELLD_FETCH_TIMEOUT_S: "3600",
-  };
-  start("celld", CELLD, ["dev", ".", "--port", String(PORT), "--no-watch", "--logs", ...(clean ? ["--clean"] : [])], { cwd: join(RUN, "app"), env });
-  await waitFor("celld ready", async () => (await fetch(`${BASE}/`).then((r) => r.ok, () => false)), 120_000, 500);
+async function startWorkerd({ clean }) {
+  const app = join(RUN, "app");
+  const directory = join(app, "state");
+  if (clean) rmSync(directory, { recursive: true, force: true });
+  mkdirSync(directory, { recursive: true });
+  const vars = JSON.parse(readFileSync(join(HERE, "harness/vars.json"), "utf8"));
+  start("workerd", WORKERD, ["serve", "--experimental", "config.capnp",
+    "--socket-addr", `http=127.0.0.1:${PORT}`, "--directory-path", `do-storage=${directory}`],
+    { cwd: app, env: { ...process.env, ...vars } });
+  await waitFor("workerd ready", async () => {
+    if (procs.workerd.exitCode !== null) throw new Error(`workerd exited: ${procs.workerd.exitCode}`);
+    const response = await fetch(BASE).catch(() => null);
+    await response?.body?.cancel();
+    return response?.ok;
+  }, 30_000);
 }
 
 async function check(name, fn) {
@@ -152,12 +156,12 @@ async function main() {
   }
   if (!existsSync(join(HERE, "../t3/space-cell.js"))) throw new Error("SpaceCell is not prepared. Run scripts/worktree runtime from the repository root (or pass --sync).");
   rmSync(join(RUN, "computers"), { recursive: true, force: true });
-  for (const f of ["celld", "fake-llm", "computerd"]) rmSync(join(RUN, `${f}.log`), { force: true });
+  for (const f of ["workerd", "fake-llm", "computerd"]) rmSync(join(RUN, `${f}.log`), { force: true });
   const built = spawnSync(join(HERE, "devstack.sh"), ["build"], { stdio: "inherit" });
   if (built.status !== 0) throw new Error("space harness build failed");
   start("fake-llm", process.execPath, [join(PLATFORM, "dev/fake-llm/server.mjs"), "--port", String(LLM_PORT)]);
   start("computerd", process.execPath, [join(HERE, "fake-computerd.mjs"), "--port", String(COMPUTERD_PORT), "--root", join(RUN, "computers")]);
-  await startCelld({ clean: true });
+  await startWorkerd({ clean: true });
   log("stack up");
 
   let alicePrimary;
@@ -178,35 +182,87 @@ async function main() {
     thread.stop();
   }
 
-  await check("native-release", async () => {
-    const response = await http("/s/native-release/api/orchestration/shell", { headers: { ...as(alice), "x-t3-orchestration-protocol": "2" } });
-    if (!response.ok) throw new Error(`real Space failed to boot: ${response.status} ${await response.text()}`);
-    await response.arrayBuffer();
-    const version = await http("/control/native-release/_baskule/agent/pi/version", {
-      method: "POST",
-      body: JSON.stringify({ args: ["--version"], env: {} }),
-    });
-    assert(version.ok, `embedded Pi version probe: ${version.status}`);
-    assert((await version.text()).trim() === "1.7.0", "embedded Pi reported an unexpected version");
-    const stopped = await http("/control/native-release/_baskule/stop", { method: "POST" });
-    assert(stopped.ok, `Space stop failed: ${stopped.status}`);
-    await stopped.arrayBuffer();
-    const logs = () => readFileSync(join(RUN, "celld.log"), "utf8");
-    const address = logs().match(/internal listening on (\S+)/)?.[1];
-    assert(address, "native internal listener was not reported");
-    const state = () => fetch(`http://${address}/state`).then(response => response.json());
-    const scopes = Object.keys((await state()).deployment.cells).filter(scope => scope.startsWith("SpaceCell:"));
-    assert(scopes.length === 1, `expected only the release fixture Space: ${scopes.length}`);
-    await waitFor("native cell eviction", async () => {
-      const response = await fetch(`http://${address}/evict/${scopes[0]}`, { method: "POST" });
-      const detail = await response.text();
-      if (response.status === 409) return false;
-      assert(response.ok, `native eviction failed: ${response.status} ${detail}`);
-      return true;
-    }, 30_000);
-    await waitFor("real SpaceCell synchronous disposal", () => logs().includes('"event":"space.released","spaceId":"native-release","failures":0'), 10_000);
-    assert(!(scopes[0] in (await state()).deployment.cells), "native cell remained resident");
-    return "real T3 started, Pi reported its version, and celld invoked SpaceCell[Symbol.dispose]";
+  await check("space-isolation-after-disposal", async () => {
+    const ids = ["dispose-alice", "dispose-bob"];
+    const identities = [alice, bob];
+    const clients = await Promise.all(ids.map((id, i) => RpcClient.open(BASE, id, identities[i])));
+    const replies = ["orchid-one", "maple-two"];
+    try {
+      const projects = await Promise.all(clients.map(client => client.ok("projects.ensureScratch", {})));
+      const threads = await Promise.all(clients.map((client, i) =>
+        launch(client, projects[i].projectId, `[[fake:text ${replies[i]}]]`, replies[i])));
+      const turns = clients.map((client, i) => watchThread(client, threads[i]));
+      await waitFor("both Pi turns to finish", () => turns.every(turn => turn.settled()), 45_000);
+      for (let i = 0; i < clients.length; i++) {
+        const projection = await clients[i].ok("orchestration.getThreadProjection", { threadId: threads[i] });
+        assert(JSON.stringify(projection).includes(replies[i]), "wrong reply in its own space");
+      }
+      turns[0].stop();
+      clients[0].close();
+      await clients[0].closed;
+      const boots = id => readFileSync(join(RUN, "workerd.log"), "utf8").split("\n")
+        .filter(line => line.includes('"event":"space.booted"') && line.includes(`"spaceId":"${id}"`)).length;
+      const before = ids.map(boots);
+      assert(before.every(count => count === 1), "expected one boot per space");
+      const readThread = async () => {
+        const started = performance.now();
+        const response = await http(`/s/${ids[0]}/api/orchestration/threads/${threads[0]}`, {
+          headers: { ...as(alice), "x-t3-orchestration-protocol": "2" },
+        });
+        assert(response.ok && (await response.text()).includes(replies[0]), "persisted reply unavailable");
+        return Math.round(performance.now() - started);
+      };
+      const warmMs = await readThread();
+      const stopped = await http(`/control/${ids[0]}/_baskule/stop`, { method: "POST" });
+      assert(stopped.ok, `stop failed: ${stopped.status} ${await stopped.text()}`);
+      const status = await (await http(`/control/${ids[0]}/_baskule/status`)).json();
+      assert(status.awake === false && status.sockets === 0, `stop left a live runtime: ${JSON.stringify(status)}`);
+      const coldMs = await readThread();
+      const cold = await RpcClient.open(BASE, ids[0], alice);
+      try {
+        for (const [i, client] of [cold, clients[1]].entries()) {
+          const own = await client.ok("orchestration.getThreadProjection", { threadId: threads[i] });
+          assert(JSON.stringify(own).includes(replies[i]), "reply did not survive disposal");
+          const shell = watchShell(client);
+          await waitFor("shell snapshot", () => shell.ready);
+          assert(shell.threads.has(threads[i]) && !shell.threads.has(threads[1 - i]), "cross-space thread state");
+        }
+        assert(boots(ids[0]) === before[0] + 1, "disposed space did not boot again");
+        assert(boots(ids[1]) === before[1], "the other space rebooted");
+        log(`HTTP thread read: ${warmMs} ms warm, ${coldMs} ms after disposal`);
+      } finally { cold.close(); }
+    } finally { for (const client of clients) client.close(); }
+    return "both Pi replies persisted, and only the disposed runtime booted again";
+  });
+
+  await check("disconnected-run-outlives-native-idle-delay", async () => {
+    const id = "disconnected-run";
+    const client = await RpcClient.open(BASE, id, alice);
+    let threadId;
+    try {
+      const { projectId } = await client.ok("projects.ensureScratch", {});
+      threadId = await launch(client, projectId, "[[fake:long 22]] [[fake:delay 750]]");
+      const turn = watchThread(client, threadId);
+      await waitFor("fake reply starts streaming", () => turn.assistantText().includes("word1"));
+    } finally {
+      client.close();
+      await client.closed;
+    }
+    const started = Date.now();
+    const status = async () => (await http(`/control/${id}/_baskule/status`)).json();
+    const disconnected = await status();
+    assert(disconnected.sockets === 0 && disconnected.activeRuns === 1, JSON.stringify(disconnected));
+    await waitFor("disconnected run settles", async () => (await status()).activeRuns === 0, 40_000, 12_000);
+    const reconnect = await RpcClient.open(BASE, id, alice);
+    try {
+      const turn = watchThread(reconnect, threadId);
+      await waitFor("completed reply after reconnect", () => turn.settled());
+      assert([...turn.runs.values()].some(run => run.status === "completed"), "turn did not complete");
+      assert(/word22$/.test(turn.assistantText()), `truncated reply: ${turn.assistantText()}`);
+    } finally { reconnect.close(); }
+    const elapsed = Date.now() - started;
+    assert(elapsed > 10_000, `disconnected window only ${elapsed} ms`);
+    return `complete reply after ${elapsed} ms without a WebSocket`;
   });
 
   await check("identity-required", async () => {
@@ -482,8 +538,15 @@ async function main() {
   await check("persistence-across-restart", async () => {
     await seedPrimary();
     const environmentIdBefore = (await (await http("/s/sp1/.well-known/t3/environment", { headers: as(alice) })).json()).environmentId;
-    await stop("celld");
-    await startCelld({ clean: false });
+    const active = await RpcClient.open(BASE, "sp1", alice);
+    let closed;
+    void active.closed.then(value => { closed = value; });
+    const stopped = await http("/control/sp1/_baskule/stop", { method: "POST" });
+    assert(stopped.ok, `stop failed: ${stopped.status} ${await stopped.text()}`);
+    const close = await waitFor("space stop closes its open socket", () => closed, 10_000);
+    assert(close.code === 1001, `wrong stop close code: ${close.code}`);
+    await stop("workerd");
+    await startWorkerd({ clean: false });
     const c = await RpcClient.open(BASE, "sp1", alice);
     const envAfter = await (await http("/s/sp1/.well-known/t3/environment", { headers: as(alice) })).json();
     assert(envAfter.environmentId && envAfter.environmentId === environmentIdBefore, `environmentId changed: ${environmentIdBefore} → ${envAfter.environmentId}`);
@@ -580,8 +643,8 @@ async function main() {
       }, 60_000);
       c.close();
       await c.closed;
-      await stop("celld");
-      await startCelld({ clean: false });
+      await stop("workerd");
+      await startWorkerd({ clean: false });
       c = await RpcClient.open(BASE, "spquestion", alice);
       const recovered = await waitFor("recover persisted question", async () => (await projection()).runtimeRequests.find((r) => r.id === request.id && r.status === "pending" && r.responseCapability.type === "message"), 30_000);
       const priorMessageIds = new Set((await projection()).messages.map((message) => message.id));

@@ -1,4 +1,4 @@
-// Bindings and vars of the `baskule` Worker (platform/wrangler.json). All values are strings (celld vars).
+// Bindings and vars of the `baskule` Worker defined by the generated config.
 export interface Env {
   CONTROL: DurableObjectNamespace;
   SPACE: DurableObjectNamespace;
@@ -18,7 +18,7 @@ export interface Env {
   COMPUTERD_TOKEN?: string;
 }
 
-/** The public asset worker forwards backend routes through celld's native service binding. */
+/** The public asset worker forwards backend routes through workerd's native service binding. */
 export interface WebEnv {
   ASSETS: Fetcher;
   BACKEND: Fetcher;

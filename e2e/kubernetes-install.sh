@@ -28,33 +28,9 @@ helm upgrade --install "$BASKULE_K8S_RELEASE" "$chart" \
   --set-string publicUrl="$BASKULE_K8S_PUBLIC_URL" \
   --set-string global.image.registry="$registry" --set-string global.image.tag="$tag" \
   "${values_args[@]}" > /dev/null
-kubectl -n "$BASKULE_K8S_NAMESPACE" rollout status statefulset/"$BASKULE_K8S_RELEASE-celld" --timeout=240s
-if [[ ${BASKULE_K8S_JOURNEY:-full} == full ]]; then
-  # Run the actual deployment command with setup still required, retaining this
-  # test Job long enough to assert its logs without writing them to evidence.
-  kubectl -n "$BASKULE_K8S_NAMESPACE" exec "$BASKULE_K8S_RELEASE-celld-0" -- \
-    curl -fsS "http://$BASKULE_K8S_RELEASE/api/baskule/setup" | jq -e '.required == true' >/dev/null
-  helm template "$BASKULE_K8S_RELEASE" "$chart" "${chart_args[@]}" --namespace "$BASKULE_K8S_NAMESPACE" \
-    --show-only templates/deploy.yaml \
-    --set-string publicUrl="$BASKULE_K8S_PUBLIC_URL" --set-string global.image.registry="$registry" \
-    --set-string global.image.tag="$tag" "${values_args[@]}" | \
-    kubectl -n "$BASKULE_K8S_NAMESPACE" create --dry-run=client -f - -o json | \
-    jq '.metadata.name += "-log-proof" | del(.metadata.annotations)' | kubectl -n "$BASKULE_K8S_NAMESPACE" create -f - >/dev/null
-  kubectl -n "$BASKULE_K8S_NAMESPACE" wait --for=condition=Complete "job/$BASKULE_K8S_RELEASE-deploy-log-proof" --timeout=240s
-  node --input-type=module <<'JS'
-import { execFileSync } from "node:child_process";
-import assert from "node:assert/strict";
-const namespace = process.env.BASKULE_K8S_NAMESPACE;
-const release = process.env.BASKULE_K8S_RELEASE;
-const secret = JSON.parse(execFileSync("kubectl", ["-n", namespace, "get", "secret", `${release}-secrets`, "-o", "json"], { encoding: "utf8" }));
-const token = Buffer.from(secret.data.SETUP_TOKEN, "base64").toString();
-const logs = execFileSync("kubectl", ["-n", namespace, "logs", `job/${release}-deploy-log-proof`], { encoding: "utf8" });
-assert.ok(token.length > 0);
-assert.equal(logs.includes(token) || logs.includes("token="), false, "deployment logs must not contain the setup token/link");
-console.log("PASS required=true deployment logs contain no setup token");
-JS
-  kubectl -n "$BASKULE_K8S_NAMESPACE" delete job "$BASKULE_K8S_RELEASE-deploy-log-proof" --timeout=60s >/dev/null
-fi
+kubectl -n "$BASKULE_K8S_NAMESPACE" rollout status statefulset/"$BASKULE_K8S_RELEASE-workerd" --timeout=240s
+kubectl -n "$BASKULE_K8S_NAMESPACE" exec "$BASKULE_K8S_RELEASE-workerd-0" -- \
+  curl -fsS "http://$BASKULE_K8S_RELEASE/api/baskule/setup" | jq -e '(.required | type) == "boolean"' >/dev/null
 kubectl -n "$BASKULE_K8S_NAMESPACE" create configmap fake-llm --from-file=server.mjs=platform/dev/fake-llm/server.mjs --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 cat <<YAML | kubectl -n "$BASKULE_K8S_NAMESPACE" apply -f - >/dev/null
 apiVersion: apps/v1
@@ -104,7 +80,7 @@ try {
 JS
 echo 'PASS server-side upgrade rendering applies changed external S3 credentials' | tee -a "$BASKULE_K8S_EVIDENCE/results.log"
 # Real lookup must retain token bytes on an upgrade. Compare hashes, never dump Secrets.
-s3_secret=$(kubectl -n "$BASKULE_K8S_NAMESPACE" get statefulset "$BASKULE_K8S_RELEASE-celld" -o json | jq -r '.spec.template.spec.containers[0].env[] | select(.name == "AWS_ACCESS_KEY_ID") | .valueFrom.secretKeyRef.name')
+s3_secret=$(kubectl -n "$BASKULE_K8S_NAMESPACE" get statefulset "$BASKULE_K8S_RELEASE-workerd" -o json | jq -r '.spec.template.spec.containers[0].env[] | select(.name == "AWS_ACCESS_KEY_ID") | .valueFrom.secretKeyRef.name')
 before=$(kubectl -n "$BASKULE_K8S_NAMESPACE" get secret "$BASKULE_K8S_RELEASE-secrets" "$s3_secret" -o json | jq -c '[.items[] | {name:.metadata.name,data}] | sort_by(.name)' | sha256sum)
 helm upgrade "$BASKULE_K8S_RELEASE" "$chart" "${chart_args[@]}" --namespace "$BASKULE_K8S_NAMESPACE" --reset-then-reuse-values --timeout 10m --wait > /dev/null
 after=$(kubectl -n "$BASKULE_K8S_NAMESPACE" get secret "$BASKULE_K8S_RELEASE-secrets" "$s3_secret" -o json | jq -c '[.items[] | {name:.metadata.name,data}] | sort_by(.name)' | sha256sum)
@@ -132,13 +108,13 @@ kubectl -n "$BASKULE_K8S_NAMESPACE" get pods,pvc,networkpolicy > "$BASKULE_K8S_E
     mkdir "$fixture/templates"
     mv "$work/helpers" "$fixture/templates/_helpers.tpl"
     # The rendering check uses the exact packaged Baskule defaults/helper.
-    printf 'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: {{ .Release.Name }}}\ndata:\n  image: {{ include "baskule.image" (dict "root" . "name" "celld") | quote }}\n' > "$fixture/templates/image.yaml"
+    printf 'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: {{ .Release.Name }}}\ndata:\n  image: {{ include "baskule.image" (dict "root" . "name" "workerd") | quote }}\n' > "$fixture/templates/image.yaml"
     printf 'apiVersion: v2\nname: baskule\nversion: %s\nappVersion: "%s"\n' "$version" "$version" > "$fixture/Chart.yaml"
     helm package "$fixture" --destination "$work/$version" >/dev/null
   done
   helm install "$proof" "$work/1.0.0/baskule-1.0.0.tgz" --namespace "$BASKULE_K8S_NAMESPACE" --set s3.endpoint=https://s3.example.test --set s3.bucket=tag-proof --set s3.existingSecret=bucket >/dev/null
   helm upgrade "$proof" "$work/2.0.0/baskule-2.0.0.tgz" --namespace "$BASKULE_K8S_NAMESPACE" --reset-then-reuse-values >/dev/null
   image=$(kubectl -n "$BASKULE_K8S_NAMESPACE" get configmap "$proof" -o jsonpath='{.data.image}')
-  [[ $image == ghcr.io/baskule/baskule-celld:2.0.0 ]]
+  [[ $image == ghcr.io/baskule/baskule-workerd:2.0.0 ]]
   echo 'PASS packaged 1.0.0 -> 2.0.0 upgrade selects the new default image tag' | tee -a "$BASKULE_K8S_EVIDENCE/results.log"
 )

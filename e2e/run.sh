@@ -69,7 +69,7 @@ if [ "${BUILD:-0}" = 1 ]; then
   # Nodes adopt a new deployment by moving resident cells (forced after 60 s); a turn started in that window can be
   # lost. Let the deployment settle before starting a turn.
   say "waiting 75 s for the cells to move to the new deployment"; sleep 75
-elif [ "$(docker inspect -f '{{.State.Running}}' baskule-celld-a 2>/dev/null)" != true ]; then
+elif [ "$(docker inspect -f '{{.State.Running}}' baskule-workerd-a 2>/dev/null)" != true ]; then
   say "stack is down: deploy/up.sh"
   "$DEPLOY_DIR/up.sh" || exit 1
 fi
