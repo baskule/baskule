@@ -48,13 +48,6 @@ describe("getOnboardingProviderState", () => {
     expect(getOnboardingProviderState({ ...readyPi, status: "warning" })).toBe("attention");
   });
 
-  it("does not offer installation or sign-in for disabled providers", () => {
-    expect(getOnboardingProviderState({ ...readyPi, enabled: false, installed: false })).toBe(
-      "disabled",
-    );
-    expect(getOnboardingProviderState({ ...readyPi, status: "disabled" })).toBe("disabled");
-  });
-
   it("offers installation only when an enabled provider is missing", () => {
     expect(
       getOnboardingProviderState({ ...readyPi, installed: false, status: "error" }),

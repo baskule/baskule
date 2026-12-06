@@ -5,7 +5,7 @@ import type { ModelOption } from "../lib/modelOptions";
 import { resolveProviderOptionDescriptors } from "../lib/providerOptions";
 import { AppText as Text } from "./ui/AppText";
 import { ComposerInlineControl } from "./ComposerToolbar";
-import { ProviderIcon, ProviderInstanceIcon, providerInstanceNameLabel } from "./ProviderIcon";
+import { ProviderIcon, ProviderInstanceIcon } from "./ProviderIcon";
 
 export function ComposerModelControl(props: {
   readonly modelOption: ModelOption | null;
@@ -31,20 +31,12 @@ export function ComposerModelControl(props: {
       }).label
     : "";
   const badge = props.modelOption?.providerBadge;
-  const label = props.modelOption?.label ?? props.selection?.model ?? gt("Choose model");
-  const providerNameLabel = badge
-    ? providerInstanceNameLabel({
-        provider: props.modelOption?.providerDriver,
-        iconUrl: props.modelOption?.providerIconUrl,
-        displayName: badge.displayName,
-        showBadge: badge.showBadge,
-      })
-    : null;
+  const label = props.modelOption?.label ?? props.selection?.model ?? gt`Choose model`;
   const shortLabel = props.modelOption?.shortName ?? label;
   return (
     <ComposerInlineControl
       accessibilityLabel={[
-        gt("Model and reasoning settings"),
+        gt`Model and reasoning settings`,
         label,
         badge?.showBadge ? badge.displayName : null,
         summary,
@@ -73,12 +65,12 @@ export function ComposerModelControl(props: {
           />
         )
       }
-      label={providerNameLabel ?? shortLabel}
-      labelEllipsizeMode={providerNameLabel ? "middle" : undefined}
+      label={badge?.showBadge ? badge.displayName : shortLabel}
+      labelEllipsizeMode={badge?.showBadge ? "middle" : undefined}
       iconOnly={props.iconOnly}
-      suffixWidth={providerNameLabel ? 96 : undefined}
+      suffixWidth={badge?.showBadge ? 96 : undefined}
       suffix={
-        providerNameLabel ? (
+        badge?.showBadge ? (
           <Text
             className={
               props.size === "large"

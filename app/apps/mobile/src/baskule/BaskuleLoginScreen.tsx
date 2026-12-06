@@ -266,7 +266,7 @@ export function BaskuleLoginScreen(props: {
     if (!runningRef.current) handleLink(server);
   };
   const title = confirm
-    ? t(msg("Connect to {name}?"), { name: confirm.name })
+    ? t(msg`Connect to ${{ name: confirm.name }}?`)
     : methods
       ? t(msg("Sign in"))
       : t(msg("Connect to your server"));

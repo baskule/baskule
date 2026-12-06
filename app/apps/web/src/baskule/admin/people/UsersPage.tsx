@@ -1,5 +1,5 @@
 import { m as resolveMessage } from "../../../i18n/messages";
-import { msg, useMessages } from "gt-react";
+import { msg, useMessages, part, plural } from "gt-react";
 
 // baskule: People → Users: everyone who can sign in, their role and their access. What a person
 // may do beyond their role (create team spaces, use plugins) comes from their groups.
@@ -89,7 +89,7 @@ export function UsersPage() {
   return (
     <>
       <PageSection
-        title={data.data ? t(msg("People ({length})"), { length: list.length }) : t(msg("People"))}
+        title={data.data ? t(msg`People (${{ length: list.length }})`) : t(msg("People"))}
         description={
           <>
             {t(msg("Plugins and permissions such as creating team spaces come from groups."))}{" "}
@@ -139,7 +139,7 @@ export function UsersPage() {
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={t(msg("Options for {name}"), { name: person.name })}
+                          aria-label={t(msg`Options for ${{ name: person.name }}`)}
                           disabled={busyId === person.id}
                         />
                       }
@@ -281,7 +281,9 @@ export function UsersPage() {
                     {" · "}
                     {person.activeSessions === 0
                       ? t(msg("Signed out"))
-                      : t(msg("{count, plural, one {Signed in on {activeSessions} device} other {Signed in on {activeSessions} devices}}"), { activeSessions: person.activeSessions, count: person.activeSessions })}
+                      : t(
+                          msg`${plural({ count: person.activeSessions }, { one: part`Signed in on ${{ activeSessions: person.activeSessions }} device`, other: part`Signed in on ${{ activeSessions: person.activeSessions }} devices` })}`,
+                        )}
                   </span>
                 ) : null}
               </span>

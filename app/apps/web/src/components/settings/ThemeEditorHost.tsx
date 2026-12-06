@@ -52,7 +52,7 @@ export function ThemeEditorHost() {
         stackedThreadToast({
           type: "success",
           title: `${savedTheme.label} updated`,
-          description: gt("Its {mergedAppearance} palette was added.", { mergedAppearance }),
+          description: gt`Its ${{ mergedAppearance }} palette was added.`,
         }),
       );
       return true;
@@ -69,8 +69,8 @@ export function ThemeEditorHost() {
           type: "success",
           title: `${savedTheme.label} saved`,
           description: wasActive
-            ? gt("Your changes are now active.")
-            : gt("Your changes are saved."),
+            ? gt`Your changes are now active.`
+            : gt`Your changes are saved.`,
         }),
       );
       return true;
@@ -90,7 +90,7 @@ export function ThemeEditorHost() {
       stackedThreadToast({
         type: "success",
         title: `${savedTheme.label} created`,
-        description: gt("It’s now active."),
+        description: gt`It’s now active.`,
       }),
     );
     return true;

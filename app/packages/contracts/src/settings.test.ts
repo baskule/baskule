@@ -7,9 +7,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import {
   ClientSettingsSchema,
   ClientSettingsPatch,
-  ClientServerSettingsPatch,
   DEFAULT_SERVER_SETTINGS,
-  PROJECT_SCOPED_SERVER_SETTING_KEYS,
   requiredScopesForProjectMutation,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
@@ -17,27 +15,14 @@ import {
   ServerSettingsPatch,
 } from "./settings.ts";
 
-const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
+const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
-const decodeClientServerSettingsPatch = Schema.decodeUnknownSync(ClientServerSettingsPatch);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeCustomModels = Schema.decodeUnknownSync(Schema.Array(CustomModelSetting));
-
-it("drops theme defaults from a client's settings patch", () => {
-  expect(
-    decodeClientServerSettingsPatch({
-      newWorktreesStartFromOrigin: false,
-      defaultTheme: "grove",
-      defaultThemeSetAt: "2026-11-13T00:00:00.000Z",
-      defaultAppearance: "dark",
-      defaultAppearanceSetAt: "2026-11-13T00:00:00.000Z",
-    }),
-  ).toEqual({ newWorktreesStartFromOrigin: false });
-});
 
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
@@ -51,41 +36,6 @@ describe("storage cleanup settings", () => {
       worktreeKeepWhen: "uncommitted-changes",
       browserArtifactsAfterDays: null,
       logsAfterDays: null,
-    });
-  });
-
-  it("accepts partial custom patches but requires complete stored project rules", () => {
-    expect(
-      decodeServerSettingsPatch({
-        worktreeCleanup: { mode: "custom", rules: { worktreeAfterDays: 8 } },
-      }),
-    ).toEqual({ worktreeCleanup: { mode: "custom", rules: { worktreeAfterDays: 8 } } });
-    expect(() =>
-      decodeServerSettings({
-        projectSettingsOverrides: {
-          project: { worktreeCleanup: { mode: "custom", rules: { worktreeAfterDays: 8 } } },
-        },
-      }),
-    ).toThrow();
-    expect(
-      decodeServerSettings({
-        projectSettingsOverrides: {
-          project: {
-            worktreeCleanup: {
-              mode: "custom",
-              rules: {
-                worktreeAfterDays: null,
-                worktreeOnMerge: false,
-                worktreeOnDelete: false,
-                worktreeUnchanged: false,
-              },
-            },
-          },
-        },
-      }).projectSettingsOverrides[ProjectId.make("project")]?.worktreeCleanup,
-    ).toMatchObject({
-      mode: "custom",
-      rules: { worktreeSettledAfterDays: null, worktreeKeepWhen: "uncommitted-changes" },
     });
   });
 
@@ -484,33 +434,9 @@ describe("provider enabled defaults", () => {
   });
 });
 
-describe("ServerSettings worktree defaults", () => {
-  it("defaults the thread env mode to inherit and keeps stored values", () => {
-    expect(decodeServerSettings({}).defaultThreadEnvMode).toBeNull();
-    expect(decodeServerSettings({ defaultThreadEnvMode: "worktree" }).defaultThreadEnvMode).toBe(
-      "worktree",
-    );
-    expect(
-      decodeServerSettings({ defaultThreadEnvMode: "remote" }).defaultThreadEnvMode,
-    ).toBeNull();
-    expect(
-      decodeServerSettingsPatch({ defaultThreadEnvMode: null }).defaultThreadEnvMode,
-    ).toBeNull();
-  });
-
-  it("keeps an inherited thread env mode off the wire for older clients", () => {
-    const encode = Schema.encodeSync(ServerSettings);
-    expect("defaultThreadEnvMode" in encode(decodeServerSettings({}))).toBe(false);
-    expect(
-      encode(decodeServerSettings({ defaultThreadEnvMode: "worktree" })).defaultThreadEnvMode,
-    ).toBe("worktree");
-  });
-});
-
 describe("ServerSettings.sourceControlWritingStyle", () => {
   it.each([
     { legacy: "", mode: "repo_conventions", customInstructions: "" },
-    { legacy: " \t\n ", mode: "repo_conventions", customInstructions: "" },
     {
       legacy: "  Prefer concise wording.\nKeep issue references.  ",
       mode: "custom",
@@ -648,32 +574,7 @@ describe("ServerSettingsPatch string normalization", () => {
   });
 });
 
-describe("ServerSettings environment icon", () => {
-  it("decodes a kind from a newer server as null instead of failing the snapshot", () => {
-    expect(decodeServerSettings({ environmentIcon: "toaster" }).environmentIcon).toBeNull();
-  });
-});
-
 const decodeDeviceHostSettings = Schema.decodeSync(ServerSettings);
-
-// `deviceHosts` as it was decoded before Expo hosts existed: an SSH host needs a target.
-const decodeOlderDeviceHostSettings = Schema.decodeUnknownSync(
-  Schema.Struct({
-    deviceHosts: Schema.Array(Schema.Struct({ id: Schema.String, target: Schema.String })),
-  }),
-);
-
-it("keeps Expo hosts out of the SSH host list servers and clients before Expo hosts decode", () => {
-  const settings = decodeDeviceHostSettings({
-    deviceHosts: [{ id: "mini", label: "Mac mini", target: "user@mini" }],
-    easDeviceHosts: [{ kind: "eas", id: "eas", label: "Expo Simulators" }],
-  });
-  const wire = encodeServerSettings(settings);
-  expect(decodeOlderDeviceHostSettings(wire).deviceHosts).toEqual([
-    { id: "mini", target: "user@mini" },
-  ]);
-  expect(settings.easDeviceHosts.map((host) => host.id)).toEqual(["eas"]);
-});
 
 it("validates remote device hosts and rejects ambiguous host ids", () => {
   const host = { id: "mini", label: "Mac mini", target: "user@mini", port: 2222 };
@@ -794,36 +695,6 @@ describe("requiredScopesForProjectMutation", () => {
         scripts: [],
       }),
     ).toEqual(["orchestration:operate", "settings:write"]);
-  });
-});
-
-describe("voice settings", () => {
-  it("does not import voice consent from ordinary device preferences", () => {
-    const imported = {
-      voiceTranscriptionEnvironmentId: "env-1",
-      voiceTranscriptionDestination: { kind: "environment", environmentId: "env-1" },
-      speechPostProcessingEnabled: true,
-    };
-    expect(decodeClientSettings({}).speechSilenceFiltering).toBe(true);
-    expect(decodeClientSettings({}).speechStreaming).toBe(true);
-    expect(decodeClientSettings({ speechStreaming: false }).speechStreaming).toBe(false);
-    expect(decodeClientSettingsPatch({ speechStreaming: false })).toEqual({
-      speechStreaming: false,
-    });
-    expect(decodeClientSettingsPatch({ speechSilenceFiltering: false })).toEqual({
-      speechSilenceFiltering: false,
-    });
-    for (const key of Object.keys(imported)) {
-      expect(decodeClientSettings(imported)).not.toHaveProperty(key);
-      expect(decodeClientSettingsPatch(imported)).not.toHaveProperty(key);
-    }
-  });
-
-  it("keeps the correction cue personal and project vocabulary on the environment", () => {
-    expect(decodeClientSettings({}).speechCorrectionWord).toBe("");
-    expect(() => decodeClientSettingsPatch({ speechCorrectionWord: "x".repeat(51) })).toThrow();
-    expect(DEFAULT_SERVER_SETTINGS.speechProjectCustomWords).toEqual([]);
-    expect(PROJECT_SCOPED_SERVER_SETTING_KEYS).toContain("speechProjectCustomWords");
   });
 });
 

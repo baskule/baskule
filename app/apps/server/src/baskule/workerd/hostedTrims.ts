@@ -80,6 +80,7 @@ export const layerNativeTelemetry = Layer.succeed(NativeTelemetryClient.NativeTe
   setHostPowerState: () => Effect.void,
   sampleNow: unavailable,
   processTable: unavailable,
+  memoryPressureLevel: Effect.succeed(null),
   retry: Effect.succeed(false),
   health: Effect.succeed(health),
   subscribeHealth: Effect.succeed({ latest: health, changes: Stream.never }),

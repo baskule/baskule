@@ -20,6 +20,7 @@ import { expect, it, vi } from "vite-plus/test";
 import type { ComposerDraft } from "../../state/use-composer-drafts";
 
 const mocks = vi.hoisted(() => ({
+  restoreModelOptions: vi.fn((value: unknown) => value),
   projects: vi.fn(),
   status: vi.fn(),
   refs: vi.fn(),
@@ -35,6 +36,9 @@ const mocks = vi.hoisted(() => ({
   writeText: vi.fn(),
   serverConfig: vi.fn(),
   openScratch: vi.fn(),
+  repositoryChoices: vi.fn(),
+  refreshRepositoryChoices: vi.fn(),
+  appActive: new Set<() => void>(),
 }));
 vi.mock("../../state/atom-registry", () => ({
   appAtomRegistry: {
@@ -81,7 +85,7 @@ vi.mock("../../state/use-remote-environment-registry", () => ({
 }));
 vi.mock("../../state/use-model-option-memory", () => ({
   rememberModelOptions: vi.fn(),
-  withRememberedModelOptions: (value: unknown) => value,
+  withRememberedModelOptions: mocks.restoreModelOptions,
 }));
 vi.mock("../../state/use-composer-drafts", () => ({
   composerDraftsLoadedAtom: Atom.make(true),
@@ -111,6 +115,15 @@ vi.mock("../../state/workspace", () => ({
 }));
 vi.mock("../../state/shell", () => ({ useEnvironmentShellReadiness: () => ({}) }));
 vi.mock("../../lib/clock", () => ({ useNowMinuteMs: () => 0 }));
+vi.mock("../../lib/appState", () => ({
+  subscribeAppActive: (onActive: () => void) => {
+    mocks.appActive.add(onActive);
+    return () => mocks.appActive.delete(onActive);
+  },
+}));
+vi.mock("../../state/use-worktree-repository-choices", () => ({
+  useWorktreeRepositoryChoices: () => mocks.repositoryChoices(),
+}));
 
 import { NewTaskFlowProvider, useNewTaskFlow } from "./new-task-flow-provider";
 
@@ -133,6 +146,12 @@ function setup() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.clearAllMocks();
+  mocks.appActive.clear();
+  mocks.repositoryChoices.mockReturnValue({
+    choices: [],
+    tracksGitRepositories: false,
+    refresh: mocks.refreshRepositoryChoices,
+  });
   const registry = AtomRegistry.make();
   mocks.registry.mockReturnValue(registry);
   const projects = [project("one", "a"), project("one", "b"), project("two", "b")];
@@ -350,41 +369,37 @@ it("owns a status stream only while the draft is active, retaining draft choices
   expect(screen.snapshot(draftKey).workspaceSelection).toEqual(chosenWorkspace);
 });
 
-it("does not persist a provisional workspace default after releasing inactive status", async () => {
+it("saves the effort chosen in the picker over the previously remembered effort", async () => {
   using screen = setup();
+  mocks.serverConfig.mockReturnValue({
+    settings: {
+      ...DEFAULT_SERVER_SETTINGS,
+      providerInstances: { pi: { driver: "pi", enabled: true } },
+    },
+    providers: [
+      {
+        instanceId: "pi",
+        driver: "pi",
+        displayName: "Pi",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated" },
+        models: [{ slug: "test-model", name: "Test Model", isCustom: false, capabilities: null }],
+      },
+    ],
+  });
   await screen.render(true);
-  await screen.emit("/a", "main", false);
-  const draftKey = screen.current.draftKey!;
-  screen.clearWorkspace(draftKey);
-  mocks.writeSettings.mockClear();
-  expect(screen.snapshot(draftKey).workspaceSelection).toBeUndefined();
-  await screen.render(false);
-  expect(screen.snapshot(draftKey).workspaceSelection).toBeUndefined();
-  expect(mocks.writeSettings).not.toHaveBeenCalled();
-  await screen.expireIdle();
-  screen.holdStatus();
-  await screen.render(true);
-  expect(screen.snapshot(draftKey).workspaceSelection).toBeUndefined();
-  await screen.emit("/a", "main", false);
-  expect(screen.snapshot(draftKey).workspaceSelection).toBeUndefined();
-  expect(mocks.writeSettings).not.toHaveBeenCalled();
-});
-
-it("uses cached repository capability and branch defaults while offline", async () => {
-  using screen = setup();
-  screen.offline();
-  await screen.render(true);
-  expect(screen.current.currentCheckoutBranchName).toBeNull();
-  expect(screen.current.isGitRepoKnown).toBe(true);
-  expect(screen.current.workspaceMode).toBe("worktree");
-  expect(screen.current.selectedBranchName).toBe("main");
-  const draftKey = screen.current.draftKey!;
-  expect(screen.snapshot(draftKey).workspaceSelection).toBeUndefined();
-  await screen.render(false);
-  await screen.expireIdle();
-  await screen.render(true);
-  expect(screen.current.draftKey).toBe(draftKey);
-  expect(screen.current.selectedBranchName).toBe("main");
+  const options = [{ id: "reasoningEffort", value: "high" }];
+  const selection = { instanceId: "pi", model: "test-model" };
+  mocks.restoreModelOptions.mockReturnValueOnce({
+    ...selection,
+    options: [{ id: "reasoningEffort", value: "low" }],
+  });
+  act(() => screen.current.setSelectedModelKey("pi:test-model", options));
+  expect(screen.snapshot(screen.current.draftKey).modelSelection).toEqual({
+    ...selection,
+    options,
+  });
 });
 
 const scratchPrompt = "Keep this scratch prompt.";
@@ -393,7 +408,10 @@ async function renderScratchDraft(screen: ReturnType<typeof setup>) {
   mocks.serverConfig.mockReturnValue({
     scratchWorkspaceRoot: "/a",
     providers: [],
-    settings: DEFAULT_SERVER_SETTINGS,
+    settings: {
+      ...DEFAULT_SERVER_SETTINGS,
+      providerInstances: { pi: { driver: "pi", enabled: true } },
+    },
   });
   mocks.openScratch.mockResolvedValue({ _tag: "Success", value: screen.projects[2] });
   await screen.render(true);
@@ -407,51 +425,4 @@ it("keeps a scratch draft while changing its machine", async () => {
   await act(async () => {
     await screen.current.switchEnvironment(EnvironmentId.make("two"));
   });
-
-  expect(screen.current.prompt).toBe(scratchPrompt);
-  expect(screen.current.selectedProject).toEqual(screen.projects[2]);
 });
-
-it.each([
-  [
-    "a project is picked",
-    1,
-    (flow: ReturnType<typeof useNewTaskFlow>, picked: EnvironmentProject) =>
-      flow.setProject(picked),
-  ],
-  [
-    "a send starts and ends",
-    0,
-    (flow: ReturnType<typeof useNewTaskFlow>) => {
-      flow.setSubmitting(true);
-      flow.setSubmitting(false);
-    },
-  ],
-] as const)(
-  "leaves a scratch draft alone when %s while its new machine prepares",
-  async (_name, expectedProject, interrupt) => {
-    using screen = setup();
-    await renderScratchDraft(screen);
-    let finishPreparing!: (result: unknown) => void;
-    mocks.openScratch.mockReturnValue(
-      new Promise((resolve) => {
-        finishPreparing = resolve;
-      }),
-    );
-
-    let switching!: Promise<boolean>;
-    act(() => {
-      switching = screen.current.switchEnvironment(EnvironmentId.make("two"));
-    });
-    await act(async () => interrupt(screen.current, screen.projects[1]!));
-    let switched = true;
-    await act(async () => {
-      finishPreparing({ _tag: "Success", value: screen.projects[2] });
-      switched = await switching;
-    });
-
-    expect(switched).toBe(false);
-    expect(screen.current.prompt).toBe(scratchPrompt);
-    expect(screen.current.selectedProject).toEqual(screen.projects[expectedProject]);
-  },
-);

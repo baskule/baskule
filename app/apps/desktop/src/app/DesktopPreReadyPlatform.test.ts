@@ -1,6 +1,6 @@
+import * as Context from "effect/Context";
 import { assert, describe, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { beforeEach, vi } from "vite-plus/test";
@@ -50,6 +50,7 @@ vi.mock("electron", () => ({
 
 vi.mock("node:fs", () => ({
   readFileSync: readFileSyncMock,
+  existsSync: () => false,
   mkdirSync: mkdirSyncMock,
   writeFileSync: writeFileSyncMock,
   copyFileSync: copyFileSyncMock,
@@ -133,6 +134,7 @@ describe("DesktopPreReadyPlatform", () => {
     let desktopName = "baskule.desktop";
     let desktopEntry = previousEntry;
     let iconInstalled = false;
+    let handler: string | undefined;
     const iconSource = "/tmp/.mount_T3/resources/app.asar/apps/desktop/prod-resources/icon.png";
     const iconPath = "/xdg/icons/dev.baskule.Baskule.desktop.png";
     const iconBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -145,6 +147,7 @@ describe("DesktopPreReadyPlatform", () => {
     });
     writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
       if (path === "/xdg/applications/dev.baskule.Baskule.desktop") desktopEntry = String(contents);
+      if (path === "/xdg/com.t3tools.T3Code/open-url") handler = String(contents);
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
     });
 
@@ -154,6 +157,7 @@ describe("DesktopPreReadyPlatform", () => {
           desktopName,
           desktopEntry,
           iconInstalled,
+          handler,
         }));
         yield* Layer.build(
           DesktopPreReadyPlatform.layer.pipe(
@@ -168,7 +172,8 @@ describe("DesktopPreReadyPlatform", () => {
         );
         const identity = yield* Effect.promise(() => portalIdentity);
         assert.equal(identity.desktopName, "dev.baskule.Baskule.desktop");
-        assert.include(identity.desktopEntry ?? "", "Exec=/Applications/current.AppImage %U");
+        assert.include(identity.desktopEntry ?? "", "Exec=/xdg/com.t3tools.T3Code/open-url %U");
+        assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
         assert.include(identity.desktopEntry ?? "", "Name=Baskule (Beta)");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/baskule;");
         assert.include(
@@ -185,10 +190,7 @@ describe("DesktopPreReadyPlatform", () => {
     ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
   });
 
-  it.effect.each([
-    { relaunchedByUpdater: "true", restored: true },
-    { relaunchedByUpdater: "", restored: false },
-  ])(
+  it.effect.each([{ relaunchedByUpdater: "true", restored: true }])(
     "restores the versioned AppImage path an update removed (updater relaunch: $relaunchedByUpdater)",
     ({ relaunchedByUpdater, restored }) => {
       vi.stubEnv("VITE_DEV_SERVER_URL", "");

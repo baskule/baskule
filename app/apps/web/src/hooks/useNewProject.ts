@@ -4,6 +4,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ScopedProjectRef } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
@@ -20,13 +21,13 @@ function errorMessage(error: unknown): string {
     : m(msg("An error occurred."));
 }
 
-export function useNewProject(openProject: (projectRef: ScopedProjectRef) => Promise<void>) {
+export function useNewProject() {
   const createNew = useAtomCommand(projectEnvironment.createNew, { reportFailure: false });
 
-  return async (input: {
-    readonly environmentId: EnvironmentId;
-    readonly name: string;
-  }): Promise<boolean> => {
+  return async (
+    input: { readonly environmentId: EnvironmentId; readonly name: string },
+    openProject: (projectRef: ScopedProjectRef, project: EnvironmentProject) => Promise<void>,
+  ): Promise<boolean> => {
     const result = await createNew({
       environmentId: input.environmentId,
       input: { name: input.name },
@@ -50,17 +51,14 @@ export function useNewProject(openProject: (projectRef: ScopedProjectRef) => Pro
         commitError === undefined
           ? {
               type: "success",
-              title: m(msg("Created {name}", { name: input.name })),
+              title: m(msg`Created ${{ name: input.name }}`),
               description: workspaceRoot,
             }
           : {
               type: "warning",
-              title: m(msg("Created {name} without a first commit", { name: input.name })),
+              title: m(msg`Created ${{ name: input.name }} without a first commit`),
               description: m(
-                msg("{error} The project is in {path}.", {
-                  error: commitError,
-                  path: workspaceRoot,
-                }),
+                msg`${{ error: commitError }} The project is in ${{ path: workspaceRoot }}.`,
               ),
             },
       ),
@@ -74,16 +72,14 @@ export function useNewProject(openProject: (projectRef: ScopedProjectRef) => Pro
           type: "error",
           title: m(msg("Failed to open project")),
           description: m(
-            msg("{error} It will appear in the sidebar once this client catches up.", {
-              error: errorMessage(error),
-            }),
+            msg`${{ error: errorMessage(error) }} It will appear in the sidebar once this client catches up.`,
           ),
         }),
       );
       return null;
     });
     if (project === null) return true;
-    await openProject(projectRef).catch((error: unknown) => {
+    await openProject(projectRef, project).catch((error: unknown) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",

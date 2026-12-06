@@ -3,7 +3,6 @@ import { msg } from "gt-react";
 // baskule: how to register an OAuth client with the services that refuse automatic registration,
 // keyed by the host of their authorization server.
 
-
 export interface GuideLink {
   readonly href: string;
   readonly label: string;
@@ -25,7 +24,9 @@ const google: SignInGuide = {
   scopesPlaceholder: "https://www.googleapis.com/auth/gmail.readonly",
   steps: (hosts) => [
     {
-      text: resolveMessage(msg("In Google Auth Platform, create an OAuth client of the type Web application.")),
+      text: resolveMessage(
+        msg("In Google Auth Platform, create an OAuth client of the type Web application."),
+      ),
       links: [
         {
           href: "https://console.cloud.google.com/auth/clients/create",
@@ -34,19 +35,28 @@ const google: SignInGuide = {
       ],
     },
     {
-      text: resolveMessage(msg("Under Audience, choose Internal to let only people in your Google Workspace sign in, or External and add each person as a test user.")),
+      text: resolveMessage(
+        msg(
+          "Under Audience, choose Internal to let only people in your Google Workspace sign in, or External and add each person as a test user.",
+        ),
+      ),
       links: [
-        { href: "https://console.cloud.google.com/auth/audience", label: resolveMessage(msg("Open Audience")) },
+        {
+          href: "https://console.cloud.google.com/auth/audience",
+          label: resolveMessage(msg("Open Audience")),
+        },
       ],
     },
     { text: resolveMessage(msg("Under Authorized redirect URIs, add the callback URL above.")) },
     ...(hosts.length > 0
       ? [
           {
-            text: resolveMessage(msg("Enable the API of each service in your Google Cloud project.")),
+            text: resolveMessage(
+              msg("Enable the API of each service in your Google Cloud project."),
+            ),
             links: hosts.map((host) => ({
               href: `https://console.cloud.google.com/apis/library/${encodeURIComponent(host)}`,
-              label: resolveMessage(msg("Enable {host}"), { host }),
+              label: resolveMessage(msg`Enable ${{ host }}`),
             })),
           },
         ]
@@ -61,7 +71,11 @@ const microsoft: SignInGuide = {
   scopesPlaceholder: "offline_access User.Read",
   steps: () => [
     {
-      text: resolveMessage(msg("In the Microsoft Entra admin center, open App registrations and choose New registration.")),
+      text: resolveMessage(
+        msg(
+          "In the Microsoft Entra admin center, open App registrations and choose New registration.",
+        ),
+      ),
       links: [
         {
           href: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
@@ -70,12 +84,20 @@ const microsoft: SignInGuide = {
       ],
     },
     {
-      text: resolveMessage(msg("For who can use it, accounts in your organization only is the usual choice.")),
+      text: resolveMessage(
+        msg("For who can use it, accounts in your organization only is the usual choice."),
+      ),
     },
     { text: resolveMessage(msg("Under Redirect URI, choose Web and add the callback URL above.")) },
-    { text: resolveMessage(msg("Under Certificates & secrets, create a client secret and copy its value.")) },
     {
-      text: resolveMessage(msg("Copy the Application (client) ID and the secret into the fields below.")),
+      text: resolveMessage(
+        msg("Under Certificates & secrets, create a client secret and copy its value."),
+      ),
+    },
+    {
+      text: resolveMessage(
+        msg("Copy the Application (client) ID and the secret into the fields below."),
+      ),
     },
   ],
 };
@@ -86,12 +108,23 @@ const slack: SignInGuide = {
   steps: () => [
     {
       text: resolveMessage(msg("Create a Slack app from scratch in your workspace.")),
-      links: [{ href: "https://api.slack.com/apps?new_app=1", label: resolveMessage(msg("Create a Slack app")) }],
+      links: [
+        {
+          href: "https://api.slack.com/apps?new_app=1",
+          label: resolveMessage(msg("Create a Slack app")),
+        },
+      ],
     },
-    { text: resolveMessage(msg("Under OAuth & Permissions, add the callback URL above as a redirect URL.")) },
+    {
+      text: resolveMessage(
+        msg("Under OAuth & Permissions, add the callback URL above as a redirect URL."),
+      ),
+    },
     { text: resolveMessage(msg("Add the user token scopes the plugin needs.")) },
     {
-      text: resolveMessage(msg("Under Basic Information, copy the client ID and client secret into the fields below.")),
+      text: resolveMessage(
+        msg("Under Basic Information, copy the client ID and client secret into the fields below."),
+      ),
     },
   ],
 };
@@ -102,8 +135,17 @@ const github: SignInGuide = {
   scopesPlaceholder: "repo read:org",
   steps: () => [
     {
-      text: resolveMessage(msg("Create an OAuth app in your organization's settings, under Developer settings → OAuth Apps.")),
-      links: [{ href: "https://github.com/settings/applications/new", label: resolveMessage(msg("New OAuth app")) }],
+      text: resolveMessage(
+        msg(
+          "Create an OAuth app in your organization's settings, under Developer settings → OAuth Apps.",
+        ),
+      ),
+      links: [
+        {
+          href: "https://github.com/settings/applications/new",
+          label: resolveMessage(msg("New OAuth app")),
+        },
+      ],
     },
     { text: resolveMessage(msg("Use the callback URL above as the Authorization callback URL.")) },
     { text: resolveMessage(msg("Generate a client secret.")) },
@@ -136,13 +178,15 @@ export function signInGuide(issuer: string): SignInGuide {
       scopesPlaceholder: "openid email",
       steps: () => [
         {
-          text: resolveMessage(msg("Register an OAuth client of the type web application with {vendor}."), {
-            vendor: host,
-          }),
+          text: resolveMessage(
+            msg`Register an OAuth client of the type web application with ${{ vendor: host }}.`,
+          ),
         },
         { text: resolveMessage(msg("Add the callback URL above as its redirect URI.")) },
         {
-          text: resolveMessage(msg("Copy its client ID and, if it has one, its client secret into the fields below.")),
+          text: resolveMessage(
+            msg("Copy its client ID and, if it has one, its client secret into the fields below."),
+          ),
         },
       ],
     }

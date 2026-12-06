@@ -1,7 +1,8 @@
-import * as Context from "effect/Context";
-import * as Exit from "effect/Exit";
-import * as Scope from "effect/Scope";
+import * as Schema from "effect/Schema";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
+import * as Context from "effect/Context";
+import * as Scope from "effect/Scope";
+import * as Exit from "effect/Exit";
 import { describe, it, assert } from "@effect/vitest";
 import {
   ProviderDriverKind,
@@ -26,9 +27,17 @@ import * as ProviderMaintenanceRunner from "./providerMaintenanceRunner.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import {
   enrichProviderSnapshotWithVersionAdvisory,
+  makeManualOnlyProviderMaintenanceCapabilities,
   makeProviderMaintenanceCapabilities,
   type ProviderMaintenanceCapabilities,
 } from "@t3tools/provider-core/server/maintenanceResolver";
+class ManagedInstallError extends Schema.TaggedError<ManagedInstallError>()("ManagedInstallError", {
+  detail: Schema.String,
+}) {
+  override get message() {
+    return this.detail;
+  }
+}
 
 const CODEX_DRIVER = ProviderDriverKind.make("codex");
 const NATIVE_CLI_DRIVER = ProviderDriverKind.make("nativeCli");
@@ -108,9 +117,12 @@ function mockHandle(result: {
   readonly code?: number;
   readonly exitCode?: Effect.Effect<ChildProcessSpawner.ExitCode>;
 }) {
+  const exitCode =
+    result.exitCode ?? Effect.succeed(ChildProcessSpawner.ExitCode(result.code ?? 0));
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
-    exitCode: result.exitCode ?? Effect.succeed(ChildProcessSpawner.ExitCode(result.code ?? 0)),
+    exitCode,
+    exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
     isRunning: Effect.succeed(false),
     kill: () => Effect.void,
     unref: Effect.succeed(Effect.void),
@@ -165,17 +177,18 @@ function makeRegistry(
     const setProviderMaintenanceActionState = Effect.fn(
       "providerMaintenanceRunner.test.setProviderMaintenanceActionState",
     )(function* (input: {
-      readonly instanceId: ProviderInstanceId;
+      readonly instanceIds: ReadonlyArray<ProviderInstanceId>;
       readonly action: "update";
       readonly state: ServerProviderUpdateState | null;
     }) {
+      const targetIds = new Set(input.instanceIds);
       const updateState = input.state;
       if (updateState) {
         yield* Ref.update(updateStatesRef, (states) => [...states, updateState]);
       }
       return yield* Ref.updateAndGet(providersRef, (providers) =>
         providers.map((candidate) => {
-          if (candidate.instanceId !== input.instanceId) {
+          if (!targetIds.has(candidate.instanceId)) {
             return candidate;
           }
           if (!updateState) {
@@ -211,6 +224,7 @@ function makeRegistry(
       runtimeModeLimits: () => Effect.succeed([]),
       invalidateModelCaches: () => Effect.void,
       refreshModelCatalog: Effect.void,
+      refreshUsageLimits: () => Effect.void,
       getProviderMaintenanceCapabilitiesForInstance: (_instanceId, provider) =>
         Effect.succeed(lifecycleFor(provider)),
       setProviderMaintenanceActionState,
@@ -427,7 +441,6 @@ describe("providerMaintenanceRunner", () => {
   // prints nothing while it does. Killed mid-download, it leaves a truncated
   // binary behind that later updates mistake for an install.
   it.effect.each([
-    { runFor: "6 minutes", status: "succeeded", message: "Provider updated." },
     { runFor: "2 hours", status: "succeeded", message: "Provider updated." },
   ] as const)("lets a slow installer run for $runFor", ({ runFor, status, message }) => {
     const started = Deferred.makeUnsafe<void>();

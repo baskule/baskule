@@ -75,7 +75,11 @@ export function ConnectDeviceSection() {
     return (
       <PageSection
         title={t(msg("Connect a device"))}
-        description={t(msg("Scan this server address with Baskule on another device, or receive a connection on this device."))}
+        description={t(
+          msg(
+            "Scan this server address with Baskule on another device, or receive a connection on this device.",
+          ),
+        )}
       >
         <div className="flex flex-col gap-4 px-3 py-3 sm:px-4">
           <ReceiveConnectionDialog />
@@ -94,7 +98,11 @@ export function ConnectDeviceSection() {
   return (
     <PageSection
       title={t(msg("Connect a device"))}
-      description={t(msg("Sign in on your phone or computer without typing a password. A connection link works once and expires after 10 minutes."))}
+      description={t(
+        msg(
+          "Sign in on your phone or computer without typing a password. A connection link works once and expires after 10 minutes.",
+        ),
+      )}
     >
       <div className="flex flex-col gap-4 px-3 py-3 sm:px-4">
         <ReceiveConnectionDialog />
@@ -124,7 +132,9 @@ export function ConnectDeviceSection() {
               className="self-start"
             />
             <p className="text-xs text-muted-foreground">
-              {t(msg("Scan with Baskule on the device you want to sign in, or paste the link there. Valid until {time}."), { time: expires })}
+              {t(
+                msg`Scan with Baskule on the device you want to sign in, or paste the link there. Valid until ${{ time: expires }}.`,
+              )}
             </p>
             <CopyField label={t(msg("Connection link"))} value={link.url} />
           </div>

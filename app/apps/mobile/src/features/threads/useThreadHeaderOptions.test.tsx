@@ -10,7 +10,10 @@ const harness = vi.hoisted(() => ({
   toggleAuxiliaryPane: vi.fn(),
   openFiles: vi.fn(),
 }));
-vi.mock("../../i18n", () => ({ useTranslation: () => (text: string) => text }));
+vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
+vi.mock("../../state/server", () => ({ serverEnvironment: { configValueAtom: () => null } }));
+vi.mock("../../state/shell", () => ({ shellEnvironment: { openInEditor: {} } }));
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 vi.mock("../../components/ui/AppBar", () => ({
   AppBar: (props: AppBarProps) => {
     harness.bar = props;
@@ -18,7 +21,10 @@ vi.mock("../../components/ui/AppBar", () => ({
   },
 }));
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
-vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
+vi.mock("../../state/session", () => ({
+  useEnvironmentScope: () => true,
+  readEnvironmentScope: () => true,
+}));
 vi.mock("../layout/AdaptiveWorkspaceLayout", () => ({
   useWorkspacePaneState: () => ({
     panes: { auxiliaryPaneVisible: harness.auxiliaryPaneVisible },
@@ -53,6 +59,7 @@ describe("Baskule thread header", () => {
               title="Chat"
               subtitle=""
               hasThreadCwd
+              cwd="/sandbox/space"
               inspectorMode={filesOpen ? "files" : null}
               onOpenFilesInspector={harness.openFiles}
               gitControls={{

@@ -55,7 +55,11 @@ export function MemberPluginsView() {
     <SettingsPageContainer>
       <PageSection
         title={t(msg("Your plugins"))}
-        description={t(msg("An administrator chooses which plugins you can use. Switch one off to keep the assistant from using it for you."))}
+        description={t(
+          msg(
+            "An administrator chooses which plugins you can use. Switch one off to keep the assistant from using it for you.",
+          ),
+        )}
       >
         {data.data && plugins.length === 0 ? (
           <PageMessage>{t(msg("No plugins are available to you yet."))}</PageMessage>
@@ -75,7 +79,11 @@ export function MemberPluginsView() {
         plugin.servers.some((server) => server.connection.state !== "not_required"),
       ) ? (
         <p className="px-3 text-xs text-muted-foreground sm:px-4">
-          {t(msg("Plugins you sign in to act as you, also in team spaces: each person's chats use their own sign-in."))}
+          {t(
+            msg(
+              "Plugins you sign in to act as you, also in team spaces: each person's chats use their own sign-in.",
+            ),
+          )}
         </p>
       ) : null}
     </SettingsPageContainer>
@@ -105,8 +113,8 @@ function MemberPluginRow({
     } catch (cause) {
       notifyPluginError(
         next
-          ? t(msg("Could not switch {name} on"), { name: plugin.displayName })
-          : t(msg("Could not switch {name} off"), { name: plugin.displayName }),
+          ? t(msg`Could not switch ${{ name: plugin.displayName }} on`)
+          : t(msg`Could not switch ${{ name: plugin.displayName }} off`),
         cause,
       );
     }
@@ -116,9 +124,8 @@ function MemberPluginRow({
   const disconnect = async (server: MemberPlugin["servers"][number]) => {
     const name = serverName(server);
     const confirmed = await confirmAction(
-      t(msg("Disconnect {name}?\nThe assistant can no longer act as you there until you sign in again."), {
-          name,
-        }),
+      t(msg`Disconnect ${{ name }}?
+The assistant can no longer act as you there until you sign in again.`),
       "destructive",
     );
     if (!confirmed) return;
@@ -127,7 +134,7 @@ function MemberPluginRow({
       await pluginsApi.disconnect(plugin.id, server.id);
       await onChanged();
     } catch (cause) {
-      notifyPluginError(t(msg("Could not disconnect {name}"), { name }), cause);
+      notifyPluginError(t(msg`Could not disconnect ${{ name }}`), cause);
     }
     setBusy(null);
   };
@@ -159,7 +166,7 @@ function MemberPluginRow({
             )}
           </div>
           <Switch
-            aria-label={t(msg("Use {name}"), { name: plugin.displayName })}
+            aria-label={t(msg`Use ${{ name: plugin.displayName }}`)}
             checked={on}
             disabled={!plugin.enabled || pendingOn !== null}
             onCheckedChange={(next) => void toggle(next)}
@@ -210,7 +217,7 @@ function ConnectionText({
     case "connected":
       tone = "success";
       text = connection.account
-        ? t(msg("Connected as {account}"), { account: connection.account })
+        ? t(msg`Connected as ${{ account: connection.account }}`)
         : t(msg("Connected"));
       break;
     case "expired":
@@ -279,7 +286,7 @@ function ConnectionActions({
     <Button
       size="xs"
       variant="ghost-muted"
-      aria-label={t(msg("Disconnect {name}"), { name })}
+      aria-label={t(msg`Disconnect ${{ name }}`)}
       disabled={disabled}
       onClick={onDisconnect}
     >
@@ -288,11 +295,11 @@ function ConnectionActions({
   );
   switch (connection.state) {
     case "not_connected":
-      return signIn(t(msg("Sign in")), t(msg("Sign in to {name}"), { name }));
+      return signIn(t(msg("Sign in")), t(msg`Sign in to ${{ name }}`));
     case "expired":
       return (
         <>
-          {signIn(t(msg("Reconnect")), t(msg("Reconnect {name}"), { name }))}
+          {signIn(t(msg("Reconnect")), t(msg`Reconnect ${{ name }}`))}
           {disconnect}
         </>
       );

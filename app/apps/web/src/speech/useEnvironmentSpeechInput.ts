@@ -155,10 +155,7 @@ export function useVoiceTranscriptionDestination(draftEnvironmentId?: Environmen
     grantId: grant?.id ?? null,
     label:
       provider && environment
-        ? gt("{provider} via {environment}", {
-            provider: CLOUD_SPEECH_LABELS[provider],
-            environment: environment.label,
-          })
+        ? gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environment.label }}`
         : (environment?.label ?? null),
     prepared: supported && canDictate ? connection : null,
   };

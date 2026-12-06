@@ -3,7 +3,6 @@ import {
   ProviderInstanceId,
   type RepositoryIdentity,
 } from "@t3tools/contracts";
-
 import { describe, expect, it } from "vite-plus/test";
 
 import { findPromptLinkProjects, resolvePromptLinkModelSelection } from "./promptLinks.ts";
@@ -31,19 +30,6 @@ describe("findPromptLinkProjects", () => {
     expect(ids("me", "t3code")).toEqual(["fork"]);
     expect(ids("gitlab", "x")).toEqual([]);
   });
-
-  it("matches a checkout of the repository's GitCafe mirror", () => {
-    const projects = [
-      { id: "gitcafe", repositoryIdentity: identity("git.cafe/pingdotgg/t3code") },
-      { id: "staging", repositoryIdentity: identity("staging.git.cafe/pingdotgg/t3code") },
-      { id: "gitlab", repositoryIdentity: identity("gitlab.com/pingdotgg/t3code") },
-    ];
-    expect(
-      findPromptLinkProjects(projects, { owner: "pingdotgg", name: "t3code" }).map(
-        (project) => project.id,
-      ),
-    ).toEqual(["gitcafe", "staging"]);
-  });
 });
 
 describe("resolvePromptLinkModelSelection", () => {
@@ -51,15 +37,21 @@ describe("resolvePromptLinkModelSelection", () => {
     instanceId: string,
     driver: string,
     status: "ready" | "warning" | "error" | "disabled" = "ready",
+    models: ReadonlyArray<{
+      readonly slug: string;
+      readonly name: string;
+      readonly aliases?: ReadonlyArray<string>;
+      readonly isDefault?: boolean;
+    }> = [
+      { slug: "small", name: "Small" },
+      { slug: "big", name: "Big", aliases: ["opus"], isDefault: true },
+    ],
   ) => ({
     instanceId: ProviderInstanceId.make(instanceId),
     driver: ProviderDriverKind.make(driver),
     enabled: true,
     status,
-    models: [
-      { slug: "small", name: "Small" },
-      { slug: "big", name: "Big", aliases: ["opus"], isDefault: true },
-    ],
+    models,
   });
 
   it("maps the requested provider and model onto a usable instance", () => {

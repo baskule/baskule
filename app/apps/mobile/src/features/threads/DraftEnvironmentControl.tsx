@@ -18,15 +18,15 @@ export function DraftEnvironmentControl(props: {
 }) {
   const gt = useGT();
   const disconnected = props.connectionState !== "connected";
-  const status = disconnected ? gt("Offline") : gt("Connected");
+  const status = disconnected ? gt`Offline` : gt`Connected`;
   const { label } = props;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
         BASKULE_FLAGS.projects
-          ? gt("Choose environment, {label}, {status}", { label, status })
-          : gt("Choose space, {label}, {status}", { label, status })
+          ? gt`Choose environment, ${{ label }}, ${{ status }}`
+          : gt`Choose space, ${{ label }}, ${{ status }}`
       }
       disabled={props.disabled}
       onPress={props.onChooseEnvironment}
@@ -40,7 +40,7 @@ export function DraftEnvironmentControl(props: {
         />
       ) : null}
       <Text className="shrink text-sm text-foreground-muted" numberOfLines={1}>
-        {BASKULE_FLAGS.projects ? gt("on {label}", { label }) : gt("in {label}", { label })}
+        {BASKULE_FLAGS.projects ? gt`on ${{ label }}` : gt`in ${{ label }}`}
       </Text>
       <SymbolView name="chevron.right" size={11} tintColorClassName="accent-icon-muted" />
       {disconnected ? <ConnectionStatusDot state="error" pulse={false} size={6} /> : null}

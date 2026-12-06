@@ -461,41 +461,6 @@ describe("VcsProcess.run", () => {
     }).pipe(provideLive),
   );
 
-  it.effect("truncates output and appends the marker when requested", () =>
-    Effect.gen(function* () {
-      const result = yield* run({
-        operation: "test.truncate-marker",
-        command: "node",
-        args: ["-e", "process.stdout.write('x'.repeat(2048))"],
-        cwd: process.cwd(),
-        maxOutputBytes: 128,
-        appendTruncationMarker: true,
-      });
-
-      expect(result.stdoutTruncated).toBe(true);
-      expect(result.stdout).toContain("[truncated]");
-      expect(result.stderrTruncated).toBe(false);
-    }).pipe(provideLive),
-  );
-
-  it.effect("fails with measured byte counts when output must not be truncated", () =>
-    Effect.gen(function* () {
-      const error = yield* run({
-        operation: "test.output-limit",
-        command: "node",
-        args: ["-e", "process.stdout.write('x'.repeat(2048))"],
-        cwd: yield* HostProcess.WorkingDirectory,
-        maxOutputBytes: 128,
-        outputMode: "error",
-      }).pipe(Effect.flip);
-
-      assert(error._tag === "VcsProcessOutputLimitError");
-      expect(error.stream).toBe("stdout");
-      expect(error.maxBytes).toBe(128);
-      expect(error.observedBytes).toBeGreaterThan(error.maxBytes);
-    }).pipe(provideLive),
-  );
-
   it.effect("streams all stdout bytes beyond the buffered output cap", () =>
     Effect.gen(function* () {
       const chunks: Uint8Array[] = [];

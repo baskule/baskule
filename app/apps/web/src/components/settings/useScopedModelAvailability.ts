@@ -33,13 +33,8 @@ export function useScopedModelDisabledReason(
         (entry) => entry.environmentId === candidate.environmentId,
       );
       const unavailable = environment
-        ? gt(
-            "This model is unavailable on {environment}. Select that environment to choose its model separately.",
-            { environment: environment.label },
-          )
-        : gt(
-            "This model is unavailable on a selected environment. Select that environment to choose its model separately.",
-          );
+        ? gt`This model is unavailable on ${{ environment: environment.label }}. Select that environment to choose its model separately.`
+        : gt`This model is unavailable on a selected environment. Select that environment to choose its model separately.`;
       const providers = providersByEnvironment.get(candidate.environmentId);
       if (!environment?.serverConfig || !providers) continue;
       const entry = applyProviderInstanceSettings(

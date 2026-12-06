@@ -8,7 +8,6 @@ import {
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadShell,
   type OrchestrationProjectShell,
-  type ServerConfig,
   type ServerConfigStreamEvent,
 } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
@@ -32,116 +31,9 @@ import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import {
-  resolveOpenDiscoveryForConfig,
   subscribeOrchestrationV2Shell,
   subscribeOrchestrationV2Thread,
-  withLateConfigDiscovery,
 } from "./ws.ts";
-
-const snapshotConfig = (fields: Partial<ServerConfig>) =>
-  ({ availableEditors: [], settings: {}, ...fields }) as unknown as ServerConfig;
-
-const settingsUpdated = (settings: object): ServerConfigStreamEvent => ({
-  version: 1,
-  type: "settingsUpdated",
-  payload: { settings: settings as ServerConfig["settings"] },
-});
-
-it.effect("resends late editors without rolling back updates already sent", () =>
-  Effect.gen(function* () {
-    const settingsSent = yield* Deferred.make<void>();
-    const events = yield* withLateConfigDiscovery(
-      snapshotConfig({ settings: { enableProviderUpdateChecks: true } as never }),
-      Stream.make(settingsUpdated({ enableProviderUpdateChecks: false })),
-      {
-        resolveAvailableEditors: () => Effect.succeed(["file-manager"]),
-        resolveFileManagerRevealKind: () =>
-          Deferred.await(settingsSent).pipe(Effect.as("file-explorer" as const)),
-      },
-      { resolveTargets: () => Effect.succeed([]) },
-      { resolve: () => Effect.succeed([]) },
-    ).pipe(
-      Stream.tap((event) =>
-        event.type === "settingsUpdated" ? Deferred.succeed(settingsSent, undefined) : Effect.void,
-      ),
-      Stream.runCollect,
-    );
-
-    const [first, second] = Array.from(events);
-    assert.equal(events.length, 2);
-    assert.equal(first?.type, "settingsUpdated");
-    assert.equal(second?.type, "snapshot");
-    if (second?.type === "snapshot") {
-      assert.deepEqual(second.config.availableEditors, ["file-manager"]);
-      assert.equal(second.config.shellRevealInFileManagerKind, "file-explorer");
-      assert.deepEqual(second.config.settings, { enableProviderUpdateChecks: false } as never);
-    }
-  }),
-);
-
-it.effect("resends a reveal kind and remote targets that outlast the snapshot timeout", () =>
-  Effect.gen(function* () {
-    const targets = [{ kind: "mdns" as const, host: "test.local" }];
-    const finishDiscovery = yield* Deferred.make<typeof targets>();
-    const collecting = yield* withLateConfigDiscovery(
-      snapshotConfig({ availableEditors: ["file-manager"] }),
-      Stream.empty,
-      {
-        resolveAvailableEditors: () => Effect.succeed(["file-manager"]),
-        resolveFileManagerRevealKind: () => Effect.succeed("file-explorer"),
-      },
-      { resolveTargets: () => Deferred.await(finishDiscovery) },
-      { resolve: () => Effect.succeed([]) },
-    ).pipe(Stream.runCollect, Effect.forkScoped({ startImmediately: true }));
-    yield* TestClock.adjust("6 seconds");
-    yield* Deferred.succeed(finishDiscovery, targets);
-    const events = yield* Fiber.join(collecting);
-
-    const [late, remote] = Array.from(events);
-    assert.equal(events.length, 2);
-    assert.equal(late?.type, "snapshot");
-    if (late?.type === "snapshot") {
-      assert.equal(late.config.shellRevealInFileManagerKind, "file-explorer");
-    }
-    assert.equal(remote?.type, "snapshot");
-    if (remote?.type === "snapshot") {
-      assert.deepEqual(remote.config.remoteOpenTargets, targets);
-      assert.equal(remote.config.shellRevealInFileManagerKind, "file-explorer");
-    }
-  }),
-);
-
-it.effect("runs editor, remote open target and direct endpoint discovery side by side", () =>
-  Effect.gen(function* () {
-    // Each discovery finishes only once the other two have started, so a
-    // config that ran them one after another would never resolve.
-    const editorsStarted = yield* Deferred.make<void>();
-    const targetsStarted = yield* Deferred.make<void>();
-    const endpointsStarted = yield* Deferred.make<void>();
-    const startThenAwait = <A>(started: Deferred.Deferred<void>, value: A) =>
-      Deferred.succeed(started, undefined).pipe(
-        Effect.andThen(
-          Effect.forEach([editorsStarted, targetsStarted, endpointsStarted], Deferred.await),
-        ),
-        Effect.as(value),
-      );
-
-    const discovery = yield* resolveOpenDiscoveryForConfig({
-      editors: startThenAwait(editorsStarted, ["file-manager" as const]),
-      fileManagerRevealKind: Effect.succeed("finder" as const),
-      remoteOpenTargets: startThenAwait(targetsStarted, []),
-      directEndpoints: startThenAwait(endpointsStarted, []),
-    });
-
-    assert.deepEqual(discovery, {
-      availableEditors: ["file-manager"],
-      shellRevealInFileManager: true,
-      shellRevealInFileManagerKind: "finder",
-      remoteOpenTargets: [],
-      directEndpoints: [],
-    });
-  }),
-);
 
 const ReplayTestLayer = OrchestrationEventStore.layer.pipe(
   Layer.provideMerge(SqlitePersistence.layerMemory),
@@ -556,6 +448,92 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
+it.effect("shell enrichment loads only projects at refreshed workspace roots", () =>
+  Effect.gen(function* () {
+    const projects = yield* ProjectStore.make;
+    const changes = yield* PubSub.unbounded<ProjectEnrichment.ProjectEnrichmentChange>();
+    const at = "2026-10-27T00:00:00.000Z";
+    const workspaceRoot = "/tmp/enrichment-refresh";
+    const ids = Array.from({ length: 64 }, (_, index) =>
+      ProjectId.make(`project:enrichment:${index}`),
+    );
+    for (const [index, projectId] of ids.entries()) {
+      yield* projects.apply({
+        sequence: index + 1,
+        eventId: EventId.make(`event:${projectId}`),
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: at,
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
+          projectId,
+          title: projectId,
+          workspaceRoot: index < 2 ? workspaceRoot : `${workspaceRoot}/${index}`,
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: at,
+          updatedAt: at,
+        },
+      });
+    }
+
+    const rowsRead: Array<number> = [];
+    const unresolved = {
+      repositoryIdentity: null,
+      faviconPath: null,
+      repositoryIdentityResolved: false,
+    };
+    const stream = yield* subscribeOrchestrationV2Shell({
+      afterSequence: 0,
+      requestCompletionMarker: true,
+    }).pipe(
+      Effect.provideService(ThreadManagement.ThreadManagementService, {
+        listActiveSubagentThreadIds: () => Effect.succeed([]),
+      } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+      Effect.provideService(ProjectStore.ProjectStoreV2, {
+        ...projects,
+        listShells: (options) =>
+          projects
+            .listShells(options)
+            .pipe(Effect.tap((rows) => Effect.sync(() => rowsRead.push(rows.length)))),
+      }),
+      Effect.provideService(
+        ProjectService.ProjectService,
+        {} as ProjectService.ProjectService["Service"],
+      ),
+      Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
+        subscribeChanges: PubSub.subscribe(changes),
+        getAvailable: () => Effect.succeed(unresolved),
+      } as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+    );
+    const [refresh] = yield* stream.pipe(
+      Stream.tap((item) =>
+        item.kind === "synchronized"
+          ? PubSub.publish(changes, {
+              workspaceRoot,
+              repositoryIdentityResolved: true,
+              enrichment: { ...unresolved, repositoryIdentityResolved: true },
+            }).pipe(Effect.andThen(TestClock.adjust("25 millis")))
+          : Effect.void,
+      ),
+      Stream.filter((item) => item.kind === "snapshot"),
+      Stream.take(1),
+      Stream.runCollect,
+    );
+    assert.isDefined(refresh);
+    assert.deepEqual(
+      refresh.snapshot.projects.map((project) => project.id),
+      ids.slice(0, 2),
+    );
+    assert.deepEqual(refresh.resolvedRepositoryIdentityRoots, [workspaceRoot]);
+    assert.deepEqual(rowsRead, [64, 2], "startup and refresh project rows read");
+  }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
+
 it.effect("shell snapshots omit idle children and older settled threads only on request", () =>
   Effect.gen(function* () {
     const shell = (
@@ -933,6 +911,7 @@ it.effect.each([
             afterSequence: last!.sequence,
           }).pipe(Effect.as([]));
         }
+        const events = yield* OrchestrationEventStore.OrchestrationEventStore;
         const stream = yield* subscribeOrchestrationV2Shell({
           afterSequence: last!.sequence,
           requestCompletionMarker: true,
@@ -943,7 +922,12 @@ it.effect.each([
                 ]),
               }
             : {}),
-        });
+        }).pipe(
+          Effect.provideService(OrchestrationEventStore.OrchestrationEventStore, {
+            ...events,
+            readApplicationEvents: () => Stream.die("A cursor at the head has no events to replay"),
+          }),
+        );
         return yield* stream.pipe(
           Stream.takeUntil((item) => item.kind === "synchronized"),
           Stream.map((item) => item.kind),

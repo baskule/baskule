@@ -1,6 +1,5 @@
 import { useMessages, msg } from "gt-react";
 
-
 // baskule: a password reset link from an admin (`/reset-password#token=…`). Using it signs the
 // person out on every device, then they sign in with the new password.
 import { useState, type FormEvent } from "react";
@@ -67,9 +66,7 @@ export function ResetPasswordView({ token }: { readonly token: string | null }) 
               autoComplete="new-password"
               autoFocus
               value={password}
-              hint={t(msg("At least {MIN_PASSWORD_LENGTH} characters."), {
-                MIN_PASSWORD_LENGTH: MIN_PASSWORD_LENGTH,
-              })}
+              hint={t(msg`At least ${{ MIN_PASSWORD_LENGTH }} characters.`)}
               error={showProblems && password.length < MIN_PASSWORD_LENGTH ? problem : null}
               onChange={(event) => setPassword(event.currentTarget.value)}
             />

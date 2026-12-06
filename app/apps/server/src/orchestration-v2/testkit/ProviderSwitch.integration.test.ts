@@ -1,3 +1,9 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as EventStore from "../EventStore.ts";
+import * as ProjectionStore from "../ProjectionStore.ts";
+import * as LegacyV1ThreadImporter from "../legacy/LegacyV1ThreadImporter.ts";
+import * as ProjectionReplay from "./ProjectionReplay.ts";
+import * as SqlClient from "effect/sql/SqlClient";
 import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -25,15 +31,10 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as EventSink from "../EventSink.ts";
-import * as EventStore from "../EventStore.ts";
-import * as LegacyV1ThreadImporter from "../legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "../Orchestrator.ts";
 import * as EffectWorker from "../EffectWorker.ts";
-import * as ProjectionReplay from "./ProjectionReplay.ts";
-import * as ProjectionStore from "../ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
@@ -79,11 +80,16 @@ function makeTestAdapter(input: {
   readonly capturedTurns: Ref.Ref<ReadonlyArray<CapturedTurn>>;
   readonly injectedHistory?: Ref.Ref<ReadonlyArray<unknown>>;
   readonly failStartOnce?: Ref.Ref<boolean>;
+  /** Like an ACP agent restarted under a loaded thread whose native session is gone. */
+  readonly loseNativeSessionOnce?: Ref.Ref<boolean>;
+  readonly lostNativeSessionCause?: unknown;
 
   readonly failInjectionOnce?: Ref.Ref<boolean>;
   readonly nativeThreadGeneration?: Ref.Ref<number>;
   readonly failResume?: boolean;
   readonly failResumeOnce?: Ref.Ref<boolean>;
+  /** Like a replacement runtime whose initialize timed out. */
+  readonly failForcedNativeThreadOnce?: Ref.Ref<boolean>;
   readonly initialContextUsage?: OrchestrationV2ProviderThread["contextUsage"];
   readonly getModelContextWindow?: (selection: ModelSelection) => number | undefined;
   readonly canReuseContextUsage?: ProviderAdapter.ProviderAdapterV2SessionRuntime["canReuseContextUsage"];
@@ -115,8 +121,10 @@ function makeTestAdapter(input: {
   /** Like ACP: opening resumes the initial native id, and forcing a new thread restarts the runtime. */
   readonly runtimeStarts?: Ref.Ref<ReadonlyArray<string>>;
   // ACP cannot truncate, so its rollback answers with a fresh, empty native session.
-  readonly rollback?: "truncates" | "replaces_native_thread";
+  // Claude answers a rewind to the start of a thread with a new provider thread on an empty session.
+  readonly rollback?: "truncates" | "replaces_native_thread" | "replaces_provider_thread";
   readonly beforeForcedNativeThread?: Effect.Effect<void>;
+  readonly unloadThread?: ProviderAdapter.ProviderAdapterV2SessionRuntime["unloadThread"];
 }): ProviderAdapter.ProviderAdapterV2["Service"] {
   return {
     instanceId: input.instanceId,
@@ -159,6 +167,7 @@ function makeTestAdapter(input: {
           providerSessionId: sessionInput.providerSessionId,
           providerSession,
           events: Stream.fromPubSub(events),
+          ...(input.unloadThread === undefined ? {} : { unloadThread: input.unloadThread }),
           ...(input.backgroundTasksEndWithProcess === undefined
             ? {}
             : { backgroundTasksEndWithProcess: input.backgroundTasksEndWithProcess }),
@@ -197,6 +206,12 @@ function makeTestAdapter(input: {
               }
               if (threadInput.forceNewNativeThread && input.beforeForcedNativeThread !== undefined)
                 yield* input.beforeForcedNativeThread;
+              if (
+                threadInput.forceNewNativeThread &&
+                input.failForcedNativeThreadOnce !== undefined &&
+                (yield* Ref.getAndSet(input.failForcedNativeThreadOnce, false))
+              )
+                return yield* unimplemented(input.driver, "initialize timed out");
               const createdAt = yield* DateTime.now;
               const generation =
                 input.nativeThreadGeneration === undefined
@@ -267,6 +282,21 @@ function makeTestAdapter(input: {
                 (yield* Ref.getAndSet(input.failStartOnce, false))
               )
                 return yield* unimplemented(input.driver, "turn start failed after injection");
+              if (
+                input.loseNativeSessionOnce !== undefined &&
+                (yield* Ref.getAndSet(input.loseNativeSessionOnce, false))
+              )
+                return yield* new ProviderAdapter.ProviderAdapterTurnStartError({
+                  driver: input.driver,
+                  threadId: turnInput.threadId,
+                  providerThreadId: turnInput.providerThread.id,
+                  runId: turnInput.runId,
+                  cause:
+                    input.lostNativeSessionCause ??
+                    new Error(
+                      `Session not found: ${turnInput.providerThread.nativeThreadRef?.nativeId}`,
+                    ),
+                });
 
               yield* Effect.yieldNow;
               yield* Ref.update(input.capturedTurns, (turns) => [
@@ -483,6 +513,13 @@ function makeTestAdapter(input: {
                       ? providerThread
                       : {
                           ...providerThread,
+                          ...(input.rollback === "replaces_provider_thread"
+                            ? {
+                                id: ProviderThreadId.make(`${providerThread.id}:after-rollback`),
+                                firstRunOrdinal: null,
+                                lastRunOrdinal: null,
+                              }
+                            : {}),
                           nativeThreadRef: {
                             ...providerThread.nativeThreadRef,
                             nativeId: `${providerThread.nativeThreadRef.nativeId}:after-rollback`,
@@ -574,7 +611,9 @@ describe("orchestration v2 provider switching", () => {
           layerEventStoreProvided,
           layerProjectionStoreProvided,
         );
-        const layerEventSinkProvided = EventSink.layer.pipe(Layer.provide(layerStoresProvided));
+        const layerEventSinkProvided = EventSink.layer.pipe(
+          Layer.provide(Layer.merge(layerStoresProvided, NodeCrypto.layer)),
+        );
         const layerImporterProvided = LegacyV1ThreadImporter.layer.pipe(
           Layer.provide(Layer.mergeAll(layerStoresProvided, layerEventSinkProvided)),
         );
@@ -602,7 +641,7 @@ describe("orchestration v2 provider switching", () => {
           layerImporterProvided,
           layerMaintenanceProvided,
           layerOrchestratorProvided,
-        );
+        ).pipe(Layer.provide(NodeCrypto.layer));
 
         const projection = yield* Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;

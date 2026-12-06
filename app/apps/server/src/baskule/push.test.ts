@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   EventId,
@@ -109,7 +110,10 @@ const stores = Layer.mergeAll(
   Outbox.layer,
   ThreadViewers.layer,
 ).pipe(Layer.provideMerge(Sqlite.layerMemory));
-const sinkLayer = EventSink.layerFromStores.pipe(Layer.provideMerge(stores));
+const sinkLayer = EventSink.layerFromStores.pipe(
+  Layer.provideMerge(stores),
+  Layer.provide(NodeCrypto.layer),
+);
 const hostLayer = Layer.succeed(BaskulePushHost, {
   deliver: async () => {},
   changed: async () => {},

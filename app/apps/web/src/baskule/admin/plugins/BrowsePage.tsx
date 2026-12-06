@@ -158,9 +158,9 @@ export function BrowsePage() {
         <div className="px-3 sm:px-4">
           <Alert variant="warning">
             <AlertDescription>
-              {t(msg("Some catalogs could not be loaded: {sources}."), {
-                sources: data.data.unavailable.map((entry) => sourceName(entry.source)).join(", "),
-              })}
+              {t(
+                msg`Some catalogs could not be loaded: ${{ sources: data.data.unavailable.map((entry) => sourceName(entry.source)).join(", ") }}.`,
+              )}
             </AlertDescription>
             <AlertAction>
               <Button
@@ -306,7 +306,7 @@ function ProviderSection({
     <section className="flex flex-col gap-2">
       <div className="flex min-h-7 items-center px-3 sm:px-4">
         <h2 className="text-sm font-medium text-foreground">
-          {t(msg("More apps from {providers}"), { providers: providers.join(" & ") })}
+          {t(msg`More apps from ${{ providers: providers.join(" & ") }}`)}
         </h2>
       </div>
       <PluginGrid entries={entries.slice(0, shown)} />
@@ -361,8 +361,8 @@ function PluginRow({ entry }: { readonly entry: CatalogEntry }) {
         variant="secondary"
         aria-label={
           entry.installedPluginId
-            ? t(msg("Open {name}"), { name: entry.displayName })
-            : t(msg("Add {name}"), { name: entry.displayName })
+            ? t(msg`Open ${{ name: entry.displayName }}`)
+            : t(msg`Add ${{ name: entry.displayName }}`)
         }
         render={<Link to="/admin/$section/$page/$item" params={params} tabIndex={-1} />}
       >

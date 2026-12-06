@@ -1,5 +1,7 @@
 import { assetReadScope } from "../../lib/mediaActionsSource";
-import { AssetWorkspaceAssetNotFoundError } from "@t3tools/contracts";
+import {
+  AssetWorkspaceAssetNotFoundError,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { msg, useGT } from "gt-react-native";
 import * as Dialog from "./Dialog";
@@ -55,7 +57,7 @@ function remotePreviewFailureMessage(error: unknown): string {
     );
   }
   const path = error.checkedPath ?? ("path" in error.resource ? error.resource.path : undefined);
-  return path ? m(msg("The file was not found at {path}.", { path })) : error.message;
+  return path ? m(msg`The file was not found at ${{ path }}.`) : error.message;
 }
 
 interface ResolvedPreviewUri {
@@ -122,6 +124,7 @@ function ResolvedFilePreview(
     readonly onRequestClose: () => void;
     readonly onOpenError?: (error: unknown) => void;
     readonly onPresent: (isFinished: () => boolean) => void;
+    readonly onAttachFile?: FilePreviewModalProps["onAttachFile"];
   },
 ) {
   const gt = useGT();
@@ -136,7 +139,7 @@ function ResolvedFilePreview(
   );
   const onResolutionError = useEffectEvent((error: PreviewResolutionError) => {
     if (props.onOpenError) props.onOpenError(error.cause);
-    else Dialog.alert(gt("Could not open preview"), error.fallbackMessage);
+    else Dialog.alert(gt`Could not open preview`, error.fallbackMessage);
     props.onRequestClose();
   });
   // Resolves once per presentation and holds local file leases until it closes.
@@ -188,6 +191,7 @@ function ResolvedFilePreview(
       <Viewer
         source={{ kind: "image", images, selectedIndex }}
         onRequestClose={props.onRequestClose}
+        onAttachFile={props.onAttachFile}
         onPresent={props.onPresent}
         {...(props.onOpenError ? { onOpenError: props.onOpenError } : {})}
       />
@@ -204,14 +208,14 @@ function ResolvedFilePreview(
     const owner = managedAttachmentOwner(uri);
     let shareStarted = false;
     Dialog.alert(
-      gt("Could not open preview"),
+      gt`Could not open preview`,
       nativeViewerErrorMessage(error),
       [
-        { text: gt("Cancel"), style: "cancel", onPress: props.onRequestClose },
+        { text: gt`Cancel`, style: "cancel", onPress: props.onRequestClose },
         ...(selected.kind === "document"
           ? [
               {
-                text: gt("Save or share"),
+                text: gt`Save or share`,
                 onPress: () => {
                   shareStarted = true;
                   const input = {
@@ -225,7 +229,7 @@ function ResolvedFilePreview(
                     ? shareLocalAttachment({ ...input, uri })
                     : downloadAndShareAttachment({ ...input, url: uri, transfer: null });
                   void sharing
-                    .catch(() => Dialog.alert(gt("Could not share file"), gt("Please try again.")))
+                    .catch(() => Dialog.alert(gt`Could not share file`, gt`Please try again.`))
                     .finally(props.onRequestClose);
                 },
               },
@@ -251,6 +255,7 @@ function ResolvedFilePreview(
       }}
       onRequestClose={props.onRequestClose}
       onOpenError={onOpenError}
+      onAttachFile={props.onAttachFile}
       onPresent={props.onPresent}
     />
   );

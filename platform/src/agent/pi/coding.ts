@@ -175,6 +175,7 @@ export async function openPi(input: {
             { env: launch.env, argv: [...launch.args, "--no-approve"] },
             input.mcpFetch,
             async path => skills.find(skill => skill.filePath === path)?.managedContent ?? readFile(path, "utf8"),
+            operations.approvalWorkspace,
           ),
           cwd, eventBus, extensionRuntime, extension,
         ));

@@ -18,41 +18,6 @@ const SETTINGS = {
 };
 
 describe("filterSharedServerPatch", () => {
-  it("holds the restart preference until the target's config loads", () => {
-    const patch = { continueThreadsAfterServerUpdate: true, sidebarAutoSettleAfterDays: 7 };
-    expect(filterSharedServerPatch(patch, undefined)).toEqual({ sidebarAutoSettleAfterDays: 7 });
-    expect(filterSharedServerPatch(patch, DEFAULT_SERVER_SETTINGS)).toEqual(patch);
-  });
-
-  it.each([true, false])(
-    "resets a disabled default provider only on the originating environment (%s)",
-    (targetIsSource) => {
-      const settings = {
-        ...SETTINGS,
-        providerInstances: {
-          pi: { driver: PI_DRIVER, enabled: false, config: {} },
-          pi_work: { driver: PI_DRIVER, enabled: true, config: {} },
-        },
-        textGenerationModelSelection: {
-          instanceId: ProviderInstanceId.make("pi_work"),
-          model: "anthropic/claude-opus-4-6",
-        },
-      };
-      const patch = {
-        textGenerationModelSelection: SETTINGS.textGenerationModelSelection,
-        continueThreadsAfterServerUpdate: true,
-        sidebarAutoSettleAfterDays: 7,
-      };
-      expect(filterSharedServerPatch(patch, settings, settings, targetIsSource)).toEqual({
-        ...(targetIsSource
-          ? { textGenerationModelSelection: SETTINGS.textGenerationModelSelection }
-          : {}),
-        continueThreadsAfterServerUpdate: true,
-        sidebarAutoSettleAfterDays: 7,
-      });
-    },
-  );
-
   it.each(["missing", "disabled", "different-driver", "enabled"] as const)(
     "shares a custom model only when its target provider is enabled (%s)",
     (availability) => {

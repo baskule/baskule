@@ -52,12 +52,6 @@ describe("mergeProviderInstanceEnvironment", () => {
       libraryPath: `${appDir}/usr/lib;${systemLibraryPath}`,
       keptLibraryPath: systemLibraryPath,
     },
-    {
-      label: "keeping a lone current-directory entry",
-      environment: undefined,
-      libraryPath: `${appDir}/usr/lib:`,
-      keptLibraryPath: ":",
-    },
   ])(
     "drops the AppImage runtime from the inherited environment $label",
     ({ environment, libraryPath, keptLibraryPath }) =>

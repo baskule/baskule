@@ -1,4 +1,5 @@
-import { type MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
+import { type M as MFunctionType } from "gt-i18n";
 import { mFallback, msg } from "gt-i18n";
 import type {
   GitRunStackedActionInput,
@@ -37,14 +38,14 @@ export type DefaultBranchConfirmableAction = "push" | "commit_push";
 
 export type GitActionRequestInput = Pick<
   GitRunStackedActionInput,
-  "action" | "commitMessage" | "featureBranch" | "filePaths"
+  "action" | "commitMessage" | "featureBranch" | "expectedBranch" | "filePaths"
 >;
 
 export function buildMenuItems(
   gitStatus: VcsStatusResult | null,
   isBusy: boolean,
   hasOriginRemote = true,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): GitActionMenuItem[] {
   if (!gitStatus) return [];
   const canPush =
@@ -65,7 +66,7 @@ export function buildMenuItems(
     },
     {
       id: "push",
-      label: resolve(msg("Push", { $context: "verb, git action" })),
+      label: resolve(msg({ context: "verb, git action" })`Push`),
       disabled: !canPush,
       icon: "push",
       kind: "open_dialog",
@@ -79,7 +80,7 @@ export function resolveQuickAction(
   isBusy: boolean,
   isDefaultBranch = false,
   hasOriginRemote = true,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): GitQuickAction {
   if (isBusy)
     return {
@@ -90,14 +91,14 @@ export function resolveQuickAction(
     };
   if (!gitStatus)
     return {
-      label: resolve(msg("Commit", { $context: "verb, git action" })),
+      label: resolve(msg({ context: "verb, git action" })`Commit`),
       disabled: true,
       kind: "show_hint",
       hint: resolve(msg("Git status is unavailable.")),
     };
   if (gitStatus.refName === null)
     return {
-      label: resolve(msg("Commit", { $context: "verb, git action" })),
+      label: resolve(msg({ context: "verb, git action" })`Commit`),
       disabled: true,
       kind: "show_hint",
       hint: resolve(msg("Create and checkout a branch before pushing.")),
@@ -136,7 +137,7 @@ export function resolveQuickAction(
       action: isDefaultBranch ? "commit_push" : "push",
     };
   return {
-    label: resolve(msg("Commit", { $context: "verb, git action" })),
+    label: resolve(msg({ context: "verb, git action" })`Commit`),
     disabled: true,
     kind: "show_hint",
     hint: resolve(msg("Branch is up to date. No action needed.")),
@@ -150,7 +151,7 @@ export function getGitActionDisabledReason(
     isBusy: boolean;
     hasOriginRemote: boolean;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   const { item, gitStatus, isBusy, hasOriginRemote } = input;
   if (!item.disabled) return null;
@@ -205,29 +206,23 @@ export function resolveDefaultBranchActionDialogCopy(
     branchName: string;
     includesCommit: boolean;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): DefaultBranchActionDialogCopy {
   const branch = input.branchName;
   if (input.includesCommit) {
     return {
       title: resolve(msg("Commit & push to default branch?")),
       description: resolve(
-        msg(
-          'This action will commit and push changes on "{branch}". You can continue on this branch or create a feature branch and run the same action there.',
-          { branch },
-        ),
+        msg`This action will commit and push changes on "${{ branch }}". You can continue on this branch or create a feature branch and run the same action there.`,
       ),
-      continueLabel: resolve(msg("Commit & push to {branch}", { branch })),
+      continueLabel: resolve(msg`Commit & push to ${{ branch }}`),
     };
   }
   return {
     title: resolve(msg("Push to default branch?")),
     description: resolve(
-      msg(
-        'This action will push local commits on "{branch}". You can continue on this branch or create a feature branch and run the same action there.',
-        { branch },
-      ),
+      msg`This action will push local commits on "${{ branch }}". You can continue on this branch or create a feature branch and run the same action there.`,
     ),
-    continueLabel: resolve(msg("Push to {branch}", { branch })),
+    continueLabel: resolve(msg`Push to ${{ branch }}`),
   };
 }

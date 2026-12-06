@@ -47,26 +47,26 @@ export function SettingsNotificationsRouteScreen() {
     setBusy(true);
     await savePushPreferences(update, requestPermission)
       .catch(() => {
-        Dialog.alert(gt("Notifications unavailable"), gt("Could not update notification settings."));
+        Dialog.alert(gt`Notifications unavailable`, gt`Could not update notification settings.`);
       })
       .finally(() => setBusy(false));
   };
   const enable = () => save((previous) => ({ ...previous, notificationsEnabled: true }), true);
   return (
-    <SettingsScreen title={gt("Notifications")}>
+    <SettingsScreen title={gt`Notifications`}>
       <ScreenScrollView contentContainerClassName="gap-6 px-5 pt-4">
         <Text className="text-base text-foreground-muted">
           {anonymous
-            ? gt("Background notifications require a personal sign-in. Shared anonymous workspaces do not support them.")
+            ? gt`Background notifications require a personal sign-in. Shared anonymous workspaces do not support them.`
             : state.status === "registered"
-              ? gt("This device is registered for agent notifications.")
+              ? gt`This device is registered for agent notifications.`
               : (state.reason ??
-                gt("Connect to your server and enable notifications to receive agent updates."))}
+                gt`Connect to your server and enable notifications to receive agent updates.`)}
         </Text>
-        <SettingsSection title={gt("Agent notifications")}>
+        <SettingsSection title={gt`Agent notifications`}>
           <SettingsSwitchRow
             icon="bell.badge"
-            label={gt("Device Notifications")}
+            label={gt`Device Notifications`}
             value={state.status === "registered"}
             disabled={busy || state.status === "signed-out" || state.status === "checking"}
             onValueChange={(enabled) => {
@@ -97,10 +97,10 @@ export function SettingsNotificationsRouteScreen() {
             icon="bell.badge"
             disabled={busy || state.status === "signed-out" || state.status === "checking"}
             label={busy
-              ? gt("Checking notifications")
+              ? gt`Checking notifications`
               : state.status === "registered"
-                ? gt("Refresh registration")
-                : gt("Enable notifications")
+                ? gt`Refresh registration`
+                : gt`Enable notifications`
             }
             onPress={() => {
               if (!busy) {
@@ -111,7 +111,7 @@ export function SettingsNotificationsRouteScreen() {
           />
           <SettingsRow
             icon="gearshape"
-            label={gt("System notification settings")}
+            label={gt`System notification settings`}
             onPress={() => void Linking.openSettings()}
           />
         </SettingsSection>

@@ -18,5 +18,12 @@ describe("Pi orchestration instructions", () => {
     assert.include(hosted, "`request_secret`");
     assert.notInclude(hosted, 'delivery: "file"');
     assert.notInclude(hosted, "sudo password");
+    const withProxy = t3AcpPromptWithInstructions({
+      prompt: "Render a chart.",
+      state: { ...state, toolExposure: "deferred-proxy" },
+    });
+    assert.include(withProxy, "including `delegate_task`");
+    assert.include(withProxy, "tool_call({ name, arguments })");
+    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
   });
 });

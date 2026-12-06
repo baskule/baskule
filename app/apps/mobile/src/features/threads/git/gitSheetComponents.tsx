@@ -1,5 +1,5 @@
 import { SymbolView } from "../../../components/ui/AppSymbol";
-import { msg } from "gt-react-native";
+import { msg, plural, part, select } from "gt-react-native";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
 import { Button } from "../../../components/ui/Button";
@@ -52,29 +52,41 @@ export function statusSummary(
     const fileCount = gitStatus.workingTree?.files.length ?? 0;
     parts.push(
       resolve(
-        msg("{count, plural, one {{count} file changed} other {{count} files changed}}", {
-          count: fileCount,
-        }),
+        msg`${plural(
+          { count: fileCount },
+          {
+            one: part`${{ count: fileCount }} file changed`,
+            other: part`${{ count: fileCount }} files changed`,
+          },
+        )}`,
       ),
     );
   } else {
-    parts.push(resolve(msg("Clean", { $context: "git working tree has no changes" })));
+    parts.push(resolve(msg({ context: "git working tree has no changes" })`Clean`));
   }
   if ((gitStatus.aheadCount ?? 0) > 0) {
     parts.push(
       resolve(
-        msg("{count, plural, one {{count} ahead} other {{count} ahead}}", {
-          count: gitStatus.aheadCount,
-        }),
+        msg`${plural(
+          { count: gitStatus.aheadCount ?? 0 },
+          {
+            one: part`${{ count: gitStatus.aheadCount ?? 0 }} ahead`,
+            other: part`${{ count: gitStatus.aheadCount ?? 0 }} ahead`,
+          },
+        )}`,
       ),
     );
   }
   if ((gitStatus.behindCount ?? 0) > 0) {
     parts.push(
       resolve(
-        msg("{count, plural, one {{count} behind} other {{count} behind}}", {
-          count: gitStatus.behindCount,
-        }),
+        msg`${plural(
+          { count: gitStatus.behindCount ?? 0 },
+          {
+            one: part`${{ count: gitStatus.behindCount ?? 0 }} behind`,
+            other: part`${{ count: gitStatus.behindCount ?? 0 }} behind`,
+          },
+        )}`,
       ),
     );
   }

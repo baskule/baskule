@@ -1,8 +1,6 @@
+import { navigationCustomizationAvailable } from "../layout/workspace/navigation-tab-order";
 import { useGT, useMessages } from "gt-react-native";
-import {
-  navigationCustomizationAvailable,
-  overflowNavigationTabs,
-} from "../layout/workspace/navigation-tab-order";
+import { overflowNavigationTabs } from "../layout/workspace/navigation-tab-order";
 import {
   NAVIGATION_TAB_ICONS,
   WORKSPACE_TAB_LABELS,
@@ -12,7 +10,10 @@ import {
 import { currentWorkspaceSelections } from "../layout/workspace/workspace-selection-store";
 import { rememberedSettingsPage } from "../layout/workspace/workspace-tab-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
-import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import {
+  useWorkspaceTabControls,
+  useWorkspaceTabsSelector,
+} from "../layout/workspace/WorkspaceTabsContext";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useNavigationState } from "@react-navigation/native";
@@ -77,22 +78,23 @@ export function SettingsListScreen(props: {
   readonly selected: string | null;
 }) {
   const gt = useGT();
-  const workspace = useWorkspaceTabs();
+  const workspace = useWorkspaceTabControls();
+  const settingsQuery = useWorkspaceTabsSelector((state) => state.tabs.settings.query);
   const environmentMenu = useSettingsEnvironmentMenu();
   return (
     <SettingsSidebarContext value={props.sidebar ? { selected: props.selected } : null}>
       <View className="flex-1 bg-screen">
         <SettingsScreen
-          title={gt("Settings")}
+          title={gt`Settings`}
           workspaceRoot={props.sidebar}
           menus={environmentMenu ? [environmentMenu] : []}
           search={
             workspace
               ? {
-                  value: workspace.state.tabs.settings.query,
+                  value: settingsQuery ?? "",
                   onChangeText: (query) =>
                     workspace.dispatch({ type: "query", tab: "settings", query }),
-                  placeholder: gt("Search settings"),
+                  placeholder: gt`Search settings`,
                 }
               : undefined
           }
@@ -119,7 +121,7 @@ function LocalSettingsRouteScreen() {
   const session = useBaskuleSession();
   return (
     <SettingsList
-      connections={{ title: gt("Account"), rows: accountRows }}
+      connections={{ title: gt`Account`, rows: accountRows }}
       trailing={session.status === "signed-in" ? [{ rows: [signOut] }] : []}
     />
   );
@@ -149,8 +151,8 @@ function SettingsList(props: {
   const insets = useSafeAreaInsets();
   // UIKit insets the scroll view by its column's safe area, which this context can report as 0.
   const bottomSafeArea = useNativeColumnLayoutMetrics()?.safeArea.bottom ?? insets.bottom;
-  const workspace = useWorkspaceTabs();
-  const query = workspace?.state.tabs.settings.query ?? "";
+  const workspace = useWorkspaceTabControls();
+  const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
   const overflowRows = useOverflowRows();
   const indexSections = useSettingsIndexSections();
   const sections = filterSettingsSections(
@@ -187,8 +189,8 @@ function SettingsList(props: {
         ) : (
           <EmptyState
             variant="plain"
-            title={gt("No results")}
-            detail={gt("No settings match “{query}”.", { query: query.trim() })}
+            title={gt`No results`}
+            detail={gt`No settings match “${{ query: query.trim() }}”.`}
           />
         )}
       </ScrollView>
@@ -208,20 +210,20 @@ function useBaskuleAccountRows(spaceCount: number): SettingsListRow[] {
     {
       id: "account",
       icon: "person.crop.circle",
-      label: me.user.name || gt("Signed in"),
+      label: me.user.name || gt`Signed in`,
       value: anonymous
-        ? gt("Shared test workspace")
-        : `${me.user.email}${me.user.role === "admin" ? ` · ${gt("admin", { $context: "account role" })}` : ""}`,
+        ? gt`Shared test workspace`
+        : `${me.user.email}${me.user.role === "admin" ? ` · ${gt({ context: "account role" })`admin`}` : ""}`,
     },
     {
       id: "server",
       icon: "server.rack",
-      label: me.organization.name || gt("Server"),
+      label: me.organization.name || gt`Server`,
       value: session.serverUrl,
     },
   ];
   if (BASKULE_FLAGS.extendedSettings)
-    return [...account, environmentsRow(gt("Spaces"), spaceCount)];
+    return [...account, environmentsRow(gt`Spaces`, spaceCount)];
   if (anonymous) return account;
   return [
     ...account,
@@ -230,7 +232,7 @@ function useBaskuleAccountRows(spaceCount: number): SettingsListRow[] {
           {
             id: "SettingsPassword",
             icon: "lock.fill" as const,
-            label: gt("Change password"),
+            label: gt`Change password`,
             target: "SettingsPassword" as const,
           },
         ]
@@ -238,13 +240,13 @@ function useBaskuleAccountRows(spaceCount: number): SettingsListRow[] {
     {
       id: "SettingsAccountUsage",
       icon: "chart.bar.xaxis",
-      label: gt("Usage and limits"),
+      label: gt`Usage and limits`,
       target: "SettingsAccountUsage",
     },
     {
       id: "SettingsPlugins",
       icon: "link",
-      label: gt("Plugins"),
+      label: gt`Plugins`,
       target: "SettingsPlugins",
     },
   ];
@@ -257,14 +259,14 @@ function useSignOutRow(): SettingsListRow {
   return {
     id: "sign-out",
     icon: "arrow.right",
-    label: anonymous ? gt("Disconnect") : gt("Sign out"),
+    label: anonymous ? gt`Disconnect` : gt`Sign out`,
     onPress: () =>
       Dialog.confirm({
-        title: anonymous ? gt("Disconnect?") : gt("Sign out?"),
+        title: anonymous ? gt`Disconnect?` : gt`Sign out?`,
         message: anonymous
-          ? gt("Return to server selection. The shared workspace stays on the server.")
-          : gt("This phone forgets your session. Your chats stay on the server."),
-        confirmText: anonymous ? gt("Disconnect") : gt("Sign out"),
+          ? gt`Return to server selection. The shared workspace stays on the server.`
+          : gt`This phone forgets your session. Your chats stay on the server.`,
+        confirmText: anonymous ? gt`Disconnect` : gt`Sign out`,
         destructive: true,
         onConfirm: () => void signOutOfBaskule(),
       }),
@@ -277,18 +279,16 @@ function useSettingsIndexSections(): SettingsListSection[] {
   const [opening, setOpening] = useState(false);
   const openAdministration = () =>
     Dialog.confirm({
-      title: gt("Open administration in the browser?"),
-      message: gt(
-        "Administration is only available in the browser. It signs in independently and stays signed in when you sign out of this phone.",
-      ),
-      confirmText: gt("Open browser"),
+      title: gt`Open administration in the browser?`,
+      message: gt`Administration is only available in the browser. It signs in independently and stays signed in when you sign out of this phone.`,
+      confirmText: gt`Open browser`,
       onConfirm: () => {
         setOpening(true);
         void openBaskuleManagement("/admin")
           .catch((error: unknown) =>
             Dialog.alert(
-              gt("Could not open the browser"),
-              error instanceof Error ? error.message : gt("Try again."),
+              gt`Could not open the browser`,
+              error instanceof Error ? error.message : gt`Try again.`,
             ),
           )
           .finally(() => setOpening(false));
@@ -310,7 +310,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
           representative: scopedProjectMembers[0]!,
           members: scopedProjectMembers,
         })
-      : (selectedProject?.label ?? gt("Unavailable project"));
+      : (selectedProject?.label ?? gt`Unavailable project`);
   const page = (
     target: SettingsPageTarget,
     icon: SettingsListRow["icon"],
@@ -323,30 +323,30 @@ function useSettingsIndexSections(): SettingsListSection[] {
     const admin = session.status === "signed-in" && session.me.user.role === "admin";
     return [
       {
-        title: gt("Chats"),
+        title: gt`Chats`,
         rows: [
-          page("SettingsScheduledTasks", "clock", gt("Scheduled tasks")),
-          page("SettingsNotifications", "bell.badge", gt("Notifications")),
+          page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
+          page("SettingsNotifications", "bell.badge", gt`Notifications`),
         ],
       },
       {
-        title: gt("App"),
+        title: gt`App`,
         rows: [
-          page("SettingsAppearance", "paintbrush", gt("Appearance")),
-          page("SettingsVoice", "mic", gt("Voice")),
-          page("SettingsAbout", "info.circle", gt("About")),
+          page("SettingsAppearance", "paintbrush", gt`Appearance`),
+          page("SettingsVoice", "mic", gt`Voice`),
+          page("SettingsAbout", "info.circle", gt`About`),
         ],
       },
       ...(admin
         ? [
             {
-              title: gt("Administration"),
+              title: gt`Administration`,
               rows: [
                 {
                   id: "manage-admin",
                   icon: "gearshape" as const,
-                  label: gt("Administration"),
-                  value: gt("Opens in the browser"),
+                  label: gt`Administration`,
+                  value: gt`Opens in the browser`,
                   disabled: opening,
                   onPress: () => openAdministration(),
                 },
@@ -354,54 +354,54 @@ function useSettingsIndexSections(): SettingsListSection[] {
             },
           ]
         : []),
-      { rows: [page("SettingsArchive", "archivebox", gt("Archived chats"))] },
+      { rows: [page("SettingsArchive", "archivebox", gt`Archived chats`)] },
     ];
   }
   // The same pages and groups as Settings on web, minus what mobile has no setting for.
   return [
     {
       rows: [
-        page("SettingsOrganization", "gearshape", gt("General")),
-        page("SettingsAppearance", "paintbrush", gt("Appearance")),
-        page("SettingsVoice", "mic", gt("Voice")),
-        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt("Chat")),
+        page("SettingsOrganization", "gearshape", gt`General`),
+        page("SettingsAppearance", "paintbrush", gt`Appearance`),
+        page("SettingsVoice", "mic", gt`Voice`),
+        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
         ...(navigationCustomizationAvailable()
-          ? [page("SettingsNavigation", "line.3.horizontal", gt("Navigation tabs"))]
+          ? [page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`)]
           : []),
-        page("SettingsKeyboard", "keyboard", gt("Keyboard")),
+        page("SettingsKeyboard", "keyboard", gt`Keyboard`),
       ],
     },
     {
-      title: gt("Agents"),
+      title: gt`Agents`,
       rows: [
-        serverPage("SettingsProviderAccounts", "person.crop.circle", gt("Providers")),
-        serverPage("SettingsThreads", "text.bubble", gt("Threads")),
-        page("SettingsScheduledTasks", "clock", gt("Scheduled tasks")),
+        serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
+        serverPage("SettingsThreads", "text.bubble", gt`Threads`),
+        page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
       ],
     },
     {
-      title: gt("Code"),
+      title: gt`Code`,
       rows: [
         page(
           "SettingsProjectOverview",
           "folder",
-          gt("Projects"),
+          gt`Projects`,
           selectedProjectKey !== null ? { value: projectLabel } : undefined,
         ),
         serverPage(
           "SettingsEnvironmentSourceControl",
           "arrow.triangle.branch",
-          gt("Source control"),
+          gt`Source control`,
         ),
-        serverPage("SettingsWorktrees", "square.on.square", gt("Worktrees")),
+        serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
       ],
     },
     {
       rows: [
-        serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt("Maintenance")),
-        page("SettingsLabs", "flask", gt("Labs")),
-        page("SettingsAbout", "info.circle", gt("About")),
-        page("SettingsArchive", "archivebox", gt("Archive")),
+        serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt`Maintenance`),
+        page("SettingsLabs", "flask", gt`Labs`),
+        page("SettingsAbout", "info.circle", gt`About`),
+        page("SettingsArchive", "archivebox", gt`Archive`),
       ],
     },
   ];

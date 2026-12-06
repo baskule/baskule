@@ -21,9 +21,9 @@ import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentLabel,
   getProviderOptionDescriptors,
-  normalizeModelSlug,
+  resolveSelectableModel,
 } from "@t3tools/shared/model";
-import { msg, T, useMessages } from "gt-react";
+import { msg, T, useMessages, type Msg } from "gt-react";
 import { memo } from "react";
 import { GaugeIcon } from "lucide-react";
 import {
@@ -46,11 +46,11 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 type ProviderOptions = ReadonlyArray<ProviderOptionSelection>;
 
-const SAVED_OPTION_LABELS: Readonly<Record<string, string>> = {
-  agent: msg("Agent", { $context: "model option name" }),
-  effort: msg("Effort", { $context: "model option name" }),
+const SAVED_OPTION_LABELS: Readonly<Record<string, string | Msg>> = {
+  agent: msg({ context: "model option name" })`Agent`,
+  effort: msg({ context: "model option name" })`Effort`,
   reasoningEffort: msg("Reasoning effort"),
-  variant: msg("Reasoning", { $context: "model option name" }),
+  variant: msg({ context: "model option name" })`Reasoning`,
 };
 
 function savedOptionLabel(id: string, resolve: MessageResolver): string {
@@ -116,7 +116,7 @@ function getSelectedTraits(
   const caps = getProviderModelCapabilities(models, model, provider);
   const modelIsUnavailable =
     hasRuntimeModelCatalog(provider) &&
-    !models.some((candidate) => candidate.slug === normalizeModelSlug(model, provider));
+    resolveSelectableModel(provider, model, models) === null;
   const descriptors = modelIsUnavailable
     ? buildUnavailableModelOptionDescriptors(modelOptions, resolve)
     : getProviderOptionDescriptors({

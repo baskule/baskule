@@ -20,7 +20,7 @@ export function PersonalSpacesPage() {
     <PageSection
       title={
         spaces.data
-          ? t(msg("Personal spaces ({length})"), { length: personal.length })
+          ? t(msg`Personal spaces (${{ length: personal.length }})`)
           : t(msg("Personal spaces"))
       }
     >

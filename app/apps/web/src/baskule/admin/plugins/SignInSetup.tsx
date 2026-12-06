@@ -66,7 +66,7 @@ export function SignInSetup({
         ...(params.trim() ? { authorizationParams: params.trim() } : {}),
       });
       setSecret("");
-      notifySuccess(t(msg("Sign-in to {vendor} is set up"), { vendor: guide.vendor }));
+      notifySuccess(t(msg`Sign-in to ${{ vendor: guide.vendor }} is set up`));
       await onSaved();
     } catch (cause) {
       setError(pluginErrorText(cause, t(msg("The OAuth client could not be saved."))));
@@ -87,11 +87,13 @@ export function SignInSetup({
       <div className="flex flex-col gap-1">
         <h3 id={titleId} className="text-sm font-medium text-foreground">
           {client.configured
-            ? t(msg("Sign-in to {vendor}"), { vendor: guide.vendor })
-            : t(msg("Set up sign-in to {vendor}"), { vendor: guide.vendor })}
+            ? t(msg`Sign-in to ${{ vendor: guide.vendor }}`)
+            : t(msg`Set up sign-in to ${{ vendor: guide.vendor }}`)}
         </h3>
         <p className="text-xs text-muted-foreground">
-          {t(msg("{vendor} doesn't let Baskule register itself. Register one OAuth client for your organization; every plugin that signs in with {vendor} uses it."), { vendor: guide.vendor })}
+          {t(
+            msg`${{ vendor: guide.vendor }} doesn't let Baskule register itself. Register one OAuth client for your organization; every plugin that signs in with ${{ vendor: guide.vendor }} uses it.`,
+          )}
         </p>
       </div>
       <CallbackUrl value={client.callbackUrl} />

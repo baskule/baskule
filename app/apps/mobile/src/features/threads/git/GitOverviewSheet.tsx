@@ -7,7 +7,7 @@ import {
 import type { ThreadRepositorySection } from "@t3tools/client-runtime/state/thread-repositories";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages, plural, part, select } from "gt-react-native";
 import { use, useEffect, useState } from "react";
 import { RefreshControl } from "../../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../../native/NativeScrollViewMarker";
@@ -114,22 +114,29 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
         ? // A task folder's plain project folder has no branch; its repositories are on the thread's.
           ((taskFolder === null ? null : selectedThread?.branch) ??
           selectedThreadProject?.title ??
-          gt("Repositories"))
-        : (gitStatus.data?.refName ?? selectedThread?.branch ?? gt("Detached HEAD"));
+          gt`Repositories`)
+        : (gitStatus.data?.refName ?? selectedThread?.branch ?? gt`Detached HEAD`);
   const currentStatusSummary =
     repository !== undefined
       ? gitStatus.data?.isRepo
-        ? `${gitStatus.data.refName ?? gt("Detached HEAD")} · ${statusSummary(gitStatus.data, m)}`
+        ? `${gitStatus.data.refName ?? gt`Detached HEAD`} · ${statusSummary(gitStatus.data, m)}`
         : statusSummary(gitStatus.data, m)
       : taskFolder !== null && trackedRepositoryCount > 0
-        ? gt(
-            "{count, plural, one {{count} repository worktree} other {{count} repository worktrees}}",
+        ? gt`${plural(
             { count: taskFolder.repositories.length },
-          )
+            {
+              one: part`${{ count: taskFolder.repositories.length }} repository worktree`,
+              other: part`${{ count: taskFolder.repositories.length }} repository worktrees`,
+            },
+          )}`
         : trackedRepositoryCount > 0
-          ? gt("{count, plural, one {{count} repository} other {{count} repositories}}", {
-              count: trackedRepositoryCount,
-            })
+          ? gt`${plural(
+              { count: trackedRepositoryCount },
+              {
+                one: part`${{ count: trackedRepositoryCount }} repository`,
+                other: part`${{ count: trackedRepositoryCount }} repositories`,
+              },
+            )}`
           : statusSummary(gitStatus.data, m);
   const currentWorktreePath = repository === undefined ? selectedThreadWorktreePath : null;
   const gitOperationLabel = gitState.gitOperationLabel;
@@ -145,7 +152,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       disabled: item.disabled || !canWriteSourceControl,
     },
     disabledReason: !canWriteSourceControl
-      ? gt("This connection cannot change source control.")
+      ? gt`This connection cannot change source control.`
       : getGitActionDisabledReason(
           {
             item,
@@ -215,15 +222,23 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     }
     if (item.dialogAction === "commit" && status.hasWorkingTreeChanges) {
       const fileCount = status.workingTree?.files.length ?? 0;
-      return gt("{count, plural, one {{count} file changed} other {{count} files changed}}", {
-        count: fileCount,
-      });
+      return gt`${plural(
+        { count: fileCount },
+        {
+          one: part`${{ count: fileCount }} file changed`,
+          other: part`${{ count: fileCount }} files changed`,
+        },
+      )}`;
     }
     if (item.dialogAction === "push" && (status.aheadCount ?? 0) > 0) {
       const ahead = status.aheadCount ?? 0;
-      return gt("{count, plural, one {{count} commit ahead} other {{count} commits ahead}}", {
-        count: ahead,
-      });
+      return gt`${plural(
+        { count: ahead },
+        {
+          one: part`${{ count: ahead }} commit ahead`,
+          other: part`${{ count: ahead }} commits ahead`,
+        },
+      )}`;
     }
     return undefined;
   };
@@ -284,14 +299,17 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           {behindCount > 0 ? (
             <ListRow
               icon="arrow.down.circle"
-              label={gt("Pull latest")}
+              label={gt`Pull latest`}
               description={
                 canWriteSourceControl
-                  ? gt(
-                      "{count, plural, one {{count} commit behind upstream} other {{count} commits behind upstream}}",
+                  ? gt`${plural(
                       { count: behindCount },
-                    )
-                  : gt("This connection cannot change source control.")
+                      {
+                        one: part`${{ count: behindCount }} commit behind upstream`,
+                        other: part`${{ count: behindCount }} commits behind upstream`,
+                      },
+                    )}`
+                  : gt`This connection cannot change source control.`
               }
               disabled={!canWriteSourceControl || busy || !isRepo}
               onPress={() => void gitActions.onPullSelectedThreadBranch()}
@@ -314,7 +332,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       ) : null}
 
       {currentWorktreePath ? (
-        <ListSection title={gt("Worktree")}>
+        <ListSection title={gt`Worktree`}>
           <Text selectable textRole="footnote" className="p-4 text-foreground-muted">
             {currentWorktreePath}
           </Text>
@@ -324,7 +342,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
   );
 
   const refresh = {
-    accessibilityLabel: gt("Refresh repository status"),
+    accessibilityLabel: gt`Refresh repository status`,
     disabled: busy || isRefreshing,
     onPress: () => void handleRefresh(),
   };

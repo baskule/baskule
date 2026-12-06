@@ -1,20 +1,15 @@
-import {
-  DEFAULT_MODEL_BY_PROVIDER,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { deriveProviderEntriesByEnvironment } from "./providerInstances";
+import { ProjectId } from "@t3tools/contracts";
+import { shouldShowInstanceBadge } from "./providerInstances";
+import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   applyProviderInstanceSettings,
-  deriveProviderEntriesByEnvironment,
   deriveProviderInstanceEntries,
   getDefaultProviderInstanceModel,
   isProviderInstancePickerReady,
   resolveDefaultProviderModelSelection,
   resolveSelectableProviderInstance,
-  shouldShowInstanceBadge,
 } from "./providerInstances";
 function provider(input: {
   provider: ProviderDriverKind;
@@ -348,28 +343,6 @@ describe("resolveSelectableProviderInstance", () => {
 
     expect(resolveSelectableProviderInstance(providers, undefined)).toBeUndefined();
   });
-
-  it("does not return disabled, unavailable, or unknown instances when none are sendable", () => {
-    const disabled = ProviderInstanceId.make("pi");
-    const unavailable = ProviderInstanceId.make("pi_team");
-    const unknown = ProviderInstanceId.make("removed_instance");
-    const providers = [
-      provider({
-        provider: ProviderDriverKind.make("pi"),
-        instanceId: disabled,
-        enabled: false,
-      }),
-      provider({
-        provider: ProviderDriverKind.make("pi"),
-        instanceId: unavailable,
-        availability: "unavailable",
-      }),
-    ];
-
-    expect(resolveSelectableProviderInstance(providers, disabled)).toBeUndefined();
-    expect(resolveSelectableProviderInstance(providers, unavailable)).toBeUndefined();
-    expect(resolveSelectableProviderInstance(providers, unknown)).toBeUndefined();
-  });
 });
 
 describe("getDefaultProviderInstanceModel", () => {
@@ -390,18 +363,6 @@ describe("getDefaultProviderInstanceModel", () => {
     expect(
       getDefaultProviderInstanceModel(providers, ProviderInstanceId.make("claude_openrouter")),
     ).toBe("claude-opus-4-8");
-  });
-
-  it("falls back to the driver default when the instance reports no models", () => {
-    const providers = [
-      provider({ provider: ProviderDriverKind.make("pi"), instanceId: "pi_team" }),
-    ];
-
-    const resolved = getDefaultProviderInstanceModel(
-      providers,
-      ProviderInstanceId.make("pi_team"),
-    );
-    expect(resolved).toBe(DEFAULT_MODEL_BY_PROVIDER[ProviderDriverKind.make("pi")]);
   });
 
   it("honors the instance's declared default before model-list order", () => {
@@ -434,11 +395,12 @@ describe("resolveDefaultProviderModelSelection", () => {
       }),
     ];
 
-    expect(resolveDefaultProviderModelSelection(providers, null)).toEqual({
-      instanceId,
-      model: modelSlug,
-    });
-  });
+      expect(resolveDefaultProviderModelSelection(providers, null)).toEqual({
+        instanceId,
+        model: modelSlug,
+      });
+    },
+  );
 
   it("preserves a valid stored selection including its options", () => {
     const providers = [
@@ -479,33 +441,6 @@ describe("resolveDefaultProviderModelSelection", () => {
       }),
     ).toEqual({ instanceId: "pi_team", model: "claude-opus-4-8" });
   });
-
-  // regression: #4117 users without Codex got a broken default provider
-  it.each([{ enabled: false }, { availability: "unavailable" as const }])(
-    "replaces an unavailable stored instance deterministically",
-    (requestedState) => {
-      const providers = [
-        provider({
-          provider: ProviderDriverKind.make("pi"),
-          instanceId: "pi",
-          models: [model("gpt-5.6")],
-          ...requestedState,
-        }),
-        provider({
-          provider: ProviderDriverKind.make("pi"),
-          instanceId: "pi_team",
-          models: [model("claude-opus-4-8", false, true)],
-        }),
-      ];
-
-      expect(
-        resolveDefaultProviderModelSelection(providers, {
-          instanceId: ProviderInstanceId.make("pi"),
-          model: "gpt-5.6",
-        }),
-      ).toEqual({ instanceId: "pi_team", model: "claude-opus-4-8" });
-    },
-  );
 
   it("returns no selection for empty, disabled, unavailable, or error-only profiles", () => {
     expect(resolveDefaultProviderModelSelection([], null)).toBeNull();

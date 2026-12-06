@@ -1,3 +1,4 @@
+import { compareSemverVersions } from "@t3tools/shared/semver";
 import {
   managedNightlyDeniedMessage,
   managedUpdatesDenial,
@@ -6,7 +7,7 @@ import type { ServerUpdateState } from "@t3tools/client-runtime/state/server";
 import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
 import { cliReleaseChannelOf } from "@t3tools/shared/cliRelease";
 
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 import {
@@ -73,6 +74,19 @@ export interface SkippedMachine {
 // fds) cannot be updated from here, and their desktop app is not necessarily the stale part.
 const UPDATE_ON_THAT_MACHINE = msg("update T3 Code on that machine");
 
+/** The registry can know a release this app's own check has not found yet. Only a newer release on
+ * the app's track raises the version servers move to. */
+export function resolveFleetTargetVersion(
+  appTarget: string,
+  registryVersion: string | null,
+): string {
+  return registryVersion !== null &&
+    cliReleaseChannelOf(registryVersion) === cliReleaseChannelOf(appTarget) &&
+    compareSemverVersions(registryVersion, appTarget) > 0
+    ? registryVersion
+    : appTarget;
+}
+
 /** Skip current and app-hosted servers; the latter update with the app and would relaunch mid-run.
  * Desktop-managed servers use their own feed. Each server's updater checks that it can install the
  * release before it restarts, so no registry precheck runs here. */
@@ -128,7 +142,7 @@ export function collectServerUpdateTargets(
       serverChannel !== cliReleaseChannelOf(targetVersion) &&
       (selfUpdate !== "desktop-managed" || serverChannel === "stable")
     ) {
-      skip(resolve(msg("on the {channel} channel", { channel: serverChannel })));
+      skip(resolve(msg`on the ${{ channel: serverChannel }} channel`));
       continue;
     }
     const target: ServerUpdateTarget = {
@@ -150,17 +164,15 @@ function unavailableReason(
 ): string | null {
   if (machine.turnedOff === true) {
     return resolve(
-      msg("turned off", {
-        $context: "why a server update was skipped: its saved connection is off",
-      }),
+      msg({ context: "why a server update was skipped: its saved connection is off" })`turned off`,
     );
   }
   if (!machine.connected) return machine.connectionError ?? resolve(msg("not connected"));
   if (machine.serverConfig === null)
     return resolve(
-      msg("still loading", {
-        $context: "why a server update was skipped: its settings have not arrived yet",
-      }),
+      msg({
+        context: "why a server update was skipped: its settings have not arrived yet",
+      })`still loading`,
     );
   if (!machine.canMaintain) return resolve(msg("no permission"));
   if (machine.updateState.status === "running") return resolve(msg("already updating"));
@@ -280,10 +292,8 @@ const UPDATE_SLOW_AFTER_MS = 3 * 60 * 1000;
 export function formatUpdateElapsed(ms: number, resolve: MessageResolver = m): string {
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 1) return resolve(msg("<1m"));
-  if (minutes < 60) return resolve(msg("{minutes}m", { minutes }));
-  return resolve(
-    msg("{hours}h {minutes}m", { hours: Math.floor(minutes / 60), minutes: minutes % 60 }),
-  );
+  if (minutes < 60) return resolve(msg`${{ minutes }}m`);
+  return resolve(msg`${{ hours: Math.floor(minutes / 60) }}h ${{ minutes: minutes % 60 }}m`);
 }
 
 export interface UpdateRunMachineView {
@@ -317,7 +327,7 @@ export function describeUpdateCapsule(
     const seconds = Math.max(0, Math.ceil((run.restartAt - now) / 1000));
     return {
       tone: "default",
-      label: resolve(msg("Restart in {seconds}s", { seconds })),
+      label: resolve(msg`Restart in ${{ seconds }}s`),
       action: "later",
     };
   }
@@ -341,7 +351,7 @@ export function describeUpdateCapsule(
   if (machines.some(({ status }) => isActive(status))) {
     return {
       tone: "default",
-      label: resolve(msg("{done} of {total} updated", { done, total: machines.length })),
+      label: resolve(msg`${{ done }} of ${{ total: machines.length }} updated`),
       action: null,
     };
   }
@@ -351,7 +361,7 @@ export function describeUpdateCapsule(
       label:
         local.percent === null
           ? resolve(msg("Downloading"))
-          : resolve(msg("Downloading {percent}%", { percent: Math.floor(local.percent) })),
+          : resolve(msg`Downloading ${{ percent: Math.floor(local.percent) }}%`),
       action: null,
     };
   }
@@ -361,18 +371,22 @@ export function describeUpdateCapsule(
       tone: "failed",
       label:
         failed.length === 1
-          ? resolve(msg("{machine} failed", { machine: failed[0]!.machine.label }))
+          ? resolve(msg`${{ machine: failed[0]!.machine.label }} failed`)
           : resolve(
-              msg("{count, plural, one {{count} failed} other {{count} failed}}", {
-                count: failed.length,
-              }),
+              msg`${plural(
+                { count: failed.length },
+                {
+                  one: part`${{ count: failed.length }} failed`,
+                  other: part`${{ count: failed.length }} failed`,
+                },
+              )}`,
             ),
       action: failed.some(({ machine }) => machine.server !== null) ? "retry" : "dismiss",
     };
   }
   return {
     tone: "default",
-    label: resolve(msg("{done} of {total} updated", { done, total: machines.length })),
+    label: resolve(msg`${{ done }} of ${{ total: machines.length }} updated`),
     action: null,
   };
 }
@@ -413,7 +427,7 @@ export function collectUpdateEverythingResult(input: {
     updatedProviders: input.providers.filter((outcome) => outcome.status === "updated").length,
     restarting: [],
     failures: [
-      ...input.localFailures.map((failure) => m(msg("This app: {failure}", { failure }))),
+      ...input.localFailures.map((failure) => m(msg`This app: ${{ failure }}`)),
       ...input.servers.flatMap(({ label, outcome }) =>
         outcome.status === "failed" ? [`${label}: ${outcome.message}`] : [],
       ),
@@ -439,15 +453,19 @@ export function getUpdateEverythingToastView(
     },
     m,
   );
+  const machines = result.restarting.length === 0 ? "" : joinList(result.restarting, m);
   const restarting =
     result.restarting.length === 0
       ? []
       : [
           m(
-            msg(
-              "{count, plural, one {{machines} is still restarting.} other {{machines} are still restarting.}}",
-              { count: result.restarting.length, machines: joinList(result.restarting, m) },
-            ),
+            msg`${plural(
+              { count: result.restarting.length },
+              {
+                one: part`${{ machines }} is still restarting.`,
+                other: part`${{ machines }} are still restarting.`,
+              },
+            )}`,
           ),
         ];
   if (result.failures.length === 0) {
@@ -498,94 +516,156 @@ function updateTargetsSentence(
   resolve: MessageResolver,
 ): string | null {
   const { app, servers, providers } = targets;
-  const values = { servers, providers };
   const update = verb === "update";
   if (app && servers > 0 && providers > 0) {
     return update
       ? resolve(
-          msg(
-            "Update this app, {servers, plural, one {{servers} server} other {{servers} servers}}, and {providers, plural, one {{providers} provider} other {{providers} providers}}",
-            values,
-          ),
+          msg`Update this app, ${plural(
+            { servers },
+            {
+              one: part`${{ servers }} server`,
+              other: part`${{ servers }} servers`,
+            },
+          )}, and ${plural(
+            { providers },
+            {
+              one: part`${{ providers }} provider`,
+              other: part`${{ providers }} providers`,
+            },
+          )}`,
         )
       : resolve(
-          msg(
-            "Updated this app, {servers, plural, one {{servers} server} other {{servers} servers}}, and {providers, plural, one {{providers} provider} other {{providers} providers}}",
-            values,
-          ),
+          msg`Updated this app, ${plural(
+            { servers },
+            {
+              one: part`${{ servers }} server`,
+              other: part`${{ servers }} servers`,
+            },
+          )}, and ${plural(
+            { providers },
+            {
+              one: part`${{ providers }} provider`,
+              other: part`${{ providers }} providers`,
+            },
+          )}`,
         );
   }
   if (app && servers > 0) {
     return update
       ? resolve(
-          msg(
-            "Update this app and {servers, plural, one {{servers} server} other {{servers} servers}}",
-            values,
-          ),
+          msg`Update this app and ${plural(
+            { servers },
+            {
+              one: part`${{ servers }} server`,
+              other: part`${{ servers }} servers`,
+            },
+          )}`,
         )
       : resolve(
-          msg(
-            "Updated this app and {servers, plural, one {{servers} server} other {{servers} servers}}",
-            values,
-          ),
+          msg`Updated this app and ${plural(
+            { servers },
+            {
+              one: part`${{ servers }} server`,
+              other: part`${{ servers }} servers`,
+            },
+          )}`,
         );
   }
   if (app && providers > 0) {
     return update
       ? resolve(
-          msg(
-            "Update this app and {providers, plural, one {{providers} provider} other {{providers} providers}}",
-            values,
-          ),
+          msg`Update this app and ${plural(
+            { providers },
+            {
+              one: part`${{ providers }} provider`,
+              other: part`${{ providers }} providers`,
+            },
+          )}`,
         )
       : resolve(
-          msg(
-            "Updated this app and {providers, plural, one {{providers} provider} other {{providers} providers}}",
-            values,
-          ),
+          msg`Updated this app and ${plural(
+            { providers },
+            {
+              one: part`${{ providers }} provider`,
+              other: part`${{ providers }} providers`,
+            },
+          )}`,
         );
   }
   if (servers > 0 && providers > 0) {
     return update
       ? resolve(
-          msg(
-            "Update {servers, plural, one {{servers} server} other {{servers} servers}} and {providers, plural, one {{providers} provider} other {{providers} providers}}",
-            values,
-          ),
+          msg`Update ${plural(
+            { servers },
+            {
+              one: part`${{ servers }} server`,
+              other: part`${{ servers }} servers`,
+            },
+          )} and ${plural(
+            { providers },
+            {
+              one: part`${{ providers }} provider`,
+              other: part`${{ providers }} providers`,
+            },
+          )}`,
         )
       : resolve(
-          msg(
-            "Updated {servers, plural, one {{servers} server} other {{servers} servers}} and {providers, plural, one {{providers} provider} other {{providers} providers}}",
-            values,
-          ),
+          msg`Updated ${plural(
+            { servers },
+            {
+              one: part`${{ servers }} server`,
+              other: part`${{ servers }} servers`,
+            },
+          )} and ${plural(
+            { providers },
+            {
+              one: part`${{ providers }} provider`,
+              other: part`${{ providers }} providers`,
+            },
+          )}`,
         );
   }
   if (app) return update ? resolve(msg("Update this app")) : resolve(msg("Updated this app"));
   if (servers > 0) {
     return update
       ? resolve(
-          msg("Update {servers, plural, one {{servers} server} other {{servers} servers}}", values),
+          msg`Update ${plural(
+            { servers },
+            {
+              one: part`${{ servers }} server`,
+              other: part`${{ servers }} servers`,
+            },
+          )}`,
         )
       : resolve(
-          msg(
-            "Updated {servers, plural, one {{servers} server} other {{servers} servers}}",
-            values,
-          ),
+          msg`Updated ${plural(
+            { servers },
+            {
+              one: part`${{ servers }} server`,
+              other: part`${{ servers }} servers`,
+            },
+          )}`,
         );
   }
   if (providers > 0) {
     return update
       ? resolve(
-          msg(
-            "Update {providers, plural, one {{providers} provider} other {{providers} providers}}",
-            values,
-          ),
+          msg`Update ${plural(
+            { providers },
+            {
+              one: part`${{ providers }} provider`,
+              other: part`${{ providers }} providers`,
+            },
+          )}`,
         )
       : resolve(
-          msg(
-            "Updated {providers, plural, one {{providers} provider} other {{providers} providers}}",
-            values,
-          ),
+          msg`Updated ${plural(
+            { providers },
+            {
+              one: part`${{ providers }} provider`,
+              other: part`${{ providers }} providers`,
+            },
+          )}`,
         );
   }
   return null;
@@ -594,11 +674,9 @@ function updateTargetsSentence(
 function joinList(parts: ReadonlyArray<string>, resolve: MessageResolver): string {
   if (parts.length <= 1) return parts.join("");
   if (parts.length === 2) {
-    return resolve(msg("{first} and {second}", { first: parts[0], second: parts[1] }));
+    return resolve(msg`${{ first: parts[0] }} and ${{ second: parts[1] }}`);
   }
-  return resolve(
-    msg("{items}, and {last}", { items: parts.slice(0, -1).join(", "), last: parts.at(-1) }),
-  );
+  return resolve(msg`${{ items: parts.slice(0, -1).join(", ") }}, and ${{ last: parts.at(-1) }}`);
 }
 
 /** One row per machine: this app's machines first, then servers, provider-only, and skipped. */
@@ -624,7 +702,7 @@ export function describeUpdateEverything(
         providers: providerCount,
       },
       resolve,
-    ) ?? resolve(msg("Update {items}", { items: "" }));
+    ) ?? resolve(msg`Update ${{ items: "" }}`);
 
   const rows = new Map<EnvironmentId | null, UpdateEverythingRow>();
   const update = (

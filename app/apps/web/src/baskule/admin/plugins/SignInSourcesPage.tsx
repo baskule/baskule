@@ -89,12 +89,14 @@ export function SignInSourcesPage() {
         title={t(msg("Plugin registries"))}
         description={
           current.refreshedAt
-            ? t(msg("Checked {time}. Baskule checks them again every hour."), {
-                time: new Date(current.refreshedAt).toLocaleString(undefined, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }),
-              })
+            ? t(
+                msg`Checked ${{
+                  time: new Date(current.refreshedAt).toLocaleString(undefined, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }),
+                }}. Baskule checks them again every hour.`,
+              )
             : t(msg("Baskule checks them every hour."))
         }
         action={
@@ -152,10 +154,8 @@ function OAuthClients({
   const remove = async (issuer: string, vendor: string) => {
     const confirmed = await confirmAction(
       t(
-        msg(
-          "Remove the OAuth client for {vendor}?\nPeople signed in through it must sign in again once you add a new one.",
-        ),
-        { vendor },
+        msg`Remove the OAuth client for ${{ vendor }}?
+People signed in through it must sign in again once you add a new one.`,
       ),
       "destructive",
     );
@@ -166,10 +166,7 @@ function OAuthClients({
       setOpen(null);
       await onSaved();
     } catch (cause) {
-      notifyPluginError(
-        t(msg("Could not remove the OAuth client for {vendor}"), { vendor }),
-        cause,
-      );
+      notifyPluginError(t(msg`Could not remove the OAuth client for ${{ vendor }}`), cause);
     }
     setBusy(null);
   };
@@ -206,8 +203,8 @@ function OAuthClients({
                     aria-expanded={expanded}
                     aria-label={
                       client.configured
-                        ? t(msg("Edit sign-in to {vendor}"), { vendor: guide.vendor })
-                        : t(msg("Set up sign-in to {vendor}"), { vendor: guide.vendor })
+                        ? t(msg`Edit sign-in to ${{ vendor: guide.vendor }}`)
+                        : t(msg`Set up sign-in to ${{ vendor: guide.vendor }}`)
                     }
                     onClick={() => setOpen(expanded ? null : client.issuer)}
                   >
@@ -222,7 +219,7 @@ function OAuthClients({
                       size="sm"
                       variant="ghost"
                       disabled={busy === client.issuer}
-                      aria-label={t(msg("Remove sign-in to {vendor}"), { vendor: guide.vendor })}
+                      aria-label={t(msg`Remove sign-in to ${{ vendor: guide.vendor }}`)}
                       onClick={() => void remove(client.issuer, guide.vendor)}
                     >
                       {t(msg("Remove"))}
@@ -234,9 +231,9 @@ function OAuthClients({
               <span className="truncate text-sm font-medium text-foreground">{guide.vendor}</span>
               <span className="truncate text-xs text-muted-foreground">
                 {client.usedBy.length > 0
-                  ? t(msg("Used by {plugins}"), {
-                      plugins: client.usedBy.map((entry) => entry.displayName).join(", "),
-                    })
+                  ? t(
+                      msg`Used by ${{ plugins: client.usedBy.map((entry) => entry.displayName).join(", ") }}`,
+                    )
                   : client.issuer}
               </span>
               {client.configured ? null : (
@@ -284,10 +281,8 @@ function Platforms({
   const remove = async (provider: ProviderId) => {
     const confirmed = await confirmAction(
       t(
-        msg(
-          "Disconnect {provider}?\nIts apps leave the catalog, and plugins added from it stop working until you connect it again.",
-        ),
-        { provider: providerName(provider) },
+        msg`Disconnect ${{ provider: providerName(provider) }}?
+Its apps leave the catalog, and plugins added from it stop working until you connect it again.`,
       ),
       "destructive",
     );
@@ -298,7 +293,7 @@ function Platforms({
       await onChanged();
     } catch (cause) {
       notifyPluginError(
-        t(msg("Could not disconnect {provider}"), { provider: providerName(provider) }),
+        t(msg`Could not disconnect ${{ provider: providerName(provider) }}`),
         cause,
       );
     }
@@ -359,18 +354,19 @@ function Platforms({
               </span>
               {message ? (
                 <span className="text-xs text-destructive-foreground">
-                  {t(msg("Its apps could not be loaded: {message}"), { message })}
+                  {t(msg`Its apps could not be loaded: ${{ message }}`)}
                 </span>
               ) : configured ? (
                 <span className="truncate text-xs text-success-foreground">
                   {provider === "pipedream"
-                    ? t(msg("Connected · project {project}, {environment}"), {
-                        project: pipedream.projectId ?? "",
-                        environment:
-                          pipedream.environment === "development"
-                            ? t(msg("development"))
-                            : t(msg("production")),
-                      })
+                    ? t(
+                        msg`Connected · project ${{ project: pipedream.projectId ?? "" }}, ${{
+                          environment:
+                            pipedream.environment === "development"
+                              ? t(msg("development"))
+                              : t(msg("production")),
+                        }}`,
+                      )
                     : t(msg("Connected"))}
                 </span>
               ) : (
@@ -446,7 +442,7 @@ function PlatformForm({
         setError(null);
         pluginsApi.saveProvider(input).then(
           async () => {
-            notifySuccess(t(msg("{provider} is connected"), { provider: providerName(provider) }));
+            notifySuccess(t(msg`${{ provider: providerName(provider) }} is connected`));
             await onSaved();
           },
           (cause: unknown) => {
@@ -518,7 +514,7 @@ function PlatformForm({
       <div>
         <Button type="submit" disabled={!input || saving}>
           {saving ? <Spinner size="sm" /> : null}
-          {t(msg("Connect {provider}"), { provider: providerName(provider) })}
+          {t(msg`Connect ${{ provider: providerName(provider) }}`)}
         </Button>
       </div>
     </form>

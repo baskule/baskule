@@ -1,7 +1,6 @@
 import { m as resolveMessage } from "../../i18n/messages";
 import { msg, useMessages } from "gt-react";
 
-
 // baskule: sign-in methods come from the installation's Better Auth configuration.
 import { useState, type FormEvent } from "react";
 
@@ -24,7 +23,8 @@ export function signInErrorMessage(error: unknown): string {
     if (error.status === 403 || error.code === "BANNED_USER") {
       return resolveMessage(msg("This account is deactivated. Ask your administrator."));
     }
-    if (error.status === 429) return resolveMessage(msg("Too many attempts. Wait a minute and try again."));
+    if (error.status === 429)
+      return resolveMessage(msg("Too many attempts. Wait a minute and try again."));
     return error.message;
   }
   return resolveMessage(msg("Sign-in failed. Try again."));
@@ -75,9 +75,9 @@ function AccountLoginView({ next, server }: { next: string | null; server: strin
         {setup.data?.required ? (
           <Alert variant="info">
             <AlertDescription>
-              {t(msg("Finish setting up Baskule with the link printed by {command} on the server."), {
-                command: SETUP_LINK_COMMAND,
-              })}
+              {t(
+                msg`Finish setting up Baskule with the link printed by ${{ command: SETUP_LINK_COMMAND }} on the server.`,
+              )}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -90,7 +90,11 @@ function AccountLoginView({ next, server }: { next: string | null; server: strin
         {new URLSearchParams(window.location.search).has("error") ? (
           <Alert variant="error">
             <AlertDescription>
-              {t(msg("Sign-in could not be completed. Use your organization’s Google Workspace account or accept an invitation first."))}
+              {t(
+                msg(
+                  "Sign-in could not be completed. Use your organization’s Google Workspace account or accept an invitation first.",
+                ),
+              )}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -114,7 +118,7 @@ function AccountLoginView({ next, server }: { next: string | null; server: strin
                 );
               }}
             >
-              {t(msg("Continue with {provider}"), { provider: provider.name })}
+              {t(msg`Continue with ${{ provider: provider.name }}`)}
             </Button>
           ))
         )}

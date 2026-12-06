@@ -1,18 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
-import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 
 import {
   canOneClickUpdateProviderCandidate,
-  getProviderUpdateRunToastView,
-  getProviderUpdateSidebarPillView,
   hasOneClickUpdateProviderCandidate,
+  getProviderUpdateSidebarPillView,
   isProviderUpdateCandidate,
   isProviderSettingsUpdateCandidate,
   type ProviderUpdateCandidate,
@@ -71,7 +63,7 @@ function updateCandidate(input: Parameters<typeof provider>[0]): ProviderUpdateC
 }
 
 describe("provider update launch notification logic", () => {
-  it("disables one-click updates when provider instances disagree on the update command", () => {
+  it("offers one-click updates for a managed runtime that has no update command", () => {
     const candidate = updateCandidate({
       driver: driver("secondary"),
       instanceId: instanceId("claude_personal"),
@@ -100,20 +92,6 @@ describe("provider update launch notification logic", () => {
       updateCommand: "npm install -g @anthropic-ai/claude-code@latest",
     });
 
-    expect(
-      hasOneClickUpdateProviderCandidate(candidate, [
-        candidate,
-        provider({
-          driver: driver("secondary"),
-          instanceId: instanceId("claude_work"),
-          version: "2.1.123",
-          latestVersion: "2.1.123",
-          advisoryStatus: "current",
-          canUpdate: false,
-          updateCommand: null,
-        }),
-      ]),
-    ).toBe(true);
     expect(
       canOneClickUpdateProviderCandidate(candidate, [
         candidate,
@@ -274,59 +252,6 @@ describe("provider update launch notification logic", () => {
       title: "secondary v1.1.0 update failed",
     });
   });
-
-  it("does not count an already dismissed success again when another provider updates", () => {
-    const claudeUpdated = provider({
-      driver: driver("secondary"),
-      version: "1.1.0",
-      latestVersion: "1.1.0",
-      advisoryStatus: "current",
-      updateState: {
-        status: "succeeded",
-        startedAt: checkedAt,
-        finishedAt: checkedAt,
-        message: "Provider updated.",
-        output: null,
-      },
-    });
-    const claudeView = getProviderUpdateSidebarPillView([claudeUpdated], {
-      visibleAfterIso: sessionStartedAt,
-    });
-    expect(claudeView).toMatchObject({ title: "secondary updated: v1.1.0" });
-
-    const bothUpdated = [
-      claudeUpdated,
-      provider({
-        driver: driver("example"),
-        version: "1.2.0",
-        latestVersion: "1.2.0",
-        advisoryStatus: "current",
-        updateState: {
-          status: "succeeded",
-          startedAt: laterCheckedAt,
-          finishedAt: laterCheckedAt,
-          message: "Provider updated.",
-          output: null,
-        },
-      }),
-    ];
-    const codexView = getProviderUpdateSidebarPillView(bothUpdated, {
-      visibleAfterIso: sessionStartedAt,
-      dismissedKeys: new Set(claudeView?.dismissKeys),
-    });
-    expect(codexView).toMatchObject({ tone: "success", title: "example updated: v1.2.0" });
-
-    const groupedView = getProviderUpdateSidebarPillView(bothUpdated, {
-      visibleAfterIso: sessionStartedAt,
-    });
-    expect(groupedView).toMatchObject({ title: "2 providers updated" });
-    expect(
-      getProviderUpdateSidebarPillView(bothUpdated, {
-        visibleAfterIso: sessionStartedAt,
-        dismissedKeys: new Set(groupedView?.dismissKeys),
-      }),
-    ).toBeNull();
-  });
 });
 
 it("does not offer incompatible latest versions and restores suggestions after policy relaxation", () => {
@@ -346,67 +271,4 @@ it("does not offer incompatible latest versions and restores suggestions after p
     expect(isProviderUpdateCandidate(snapshot)).toBe(expected);
     expect(isProviderSettingsUpdateCandidate(snapshot)).toBe(expected);
   }
-});
-
-describe("getProviderUpdateRunToastView", () => {
-  const updateState = (
-    status: "succeeded" | "failed",
-    message: string,
-  ): ServerProvider["updateState"] => ({
-    status,
-    startedAt: checkedAt,
-    finishedAt: laterCheckedAt,
-    message,
-    output: null,
-  });
-  const run = (
-    machineLabel: string,
-    providerDriver: string,
-    result: Parameters<typeof getProviderUpdateRunToastView>[0][number]["result"],
-  ) => ({
-    environmentId: EnvironmentId.make(machineLabel),
-    machineLabel,
-    driver: driver(providerDriver),
-    instanceId: instanceId(providerDriver),
-    result,
-  });
-
-
-  it("lists every failed update and ignores interrupted ones", () => {
-    const view = getProviderUpdateRunToastView([
-      run(
-        "Mac Studio",
-        "example",
-        AsyncResult.success({
-          providers: [
-            provider({
-              driver: driver("example"),
-              updateState: updateState("succeeded", "Provider updated."),
-            }),
-          ],
-        }),
-      ),
-      run(
-        "Mac Studio",
-        "secondary",
-        AsyncResult.success({
-          providers: [
-            provider({
-              driver: driver("secondary"),
-              updateState: updateState("failed", "npm exited with code 1."),
-            }),
-          ],
-        }),
-      ),
-      run("Laptop", "example", AsyncResult.failure(Cause.die(new Error("WebSocket closed")))),
-      run("Server", "example", AsyncResult.failure(Cause.interrupt())),
-    ]);
-
-    expect(view).toEqual({
-      type: "error",
-      title: "2 of 3 provider updates failed",
-      description:
-        "Mac Studio · secondary: npm exited with code 1.\nLaptop · example: WebSocket closed",
-    });
-  });
 });

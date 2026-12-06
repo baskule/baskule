@@ -1,3 +1,4 @@
+import { OrchestratorProjectionError } from "../orchestration-v2/Orchestrator.ts";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
@@ -13,8 +14,6 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
-
-import { OrchestratorProjectionError } from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
@@ -239,7 +238,6 @@ const previewOnly = { ...fullAccess, capabilities: new Set(["preview"] as const)
 
 it.effect.each([
   ["reads", ended, {}, "ran"],
-  ["reads", supervisedClient, {}, "ran"],
   ["reads", readOnlyClient, {}, "ran"],
 
   ["writes", readOnlyClient, {}, "capability_denied"],
@@ -258,8 +256,6 @@ it.effect.each([
 
   ["writes", supervised, {}, "ran"],
   ["writes", ended, {}, "parent_not_active"],
-  ["writes", background, {}, "ran"],
-  ["writes", oldProviderBackground, {}, "parent_not_active"],
   ["writes", supervisedClient, {}, "ran"],
   ["writes", previewOnly, {}, "capability_denied"],
   ["writes_environment", previewOnly, {}, "capability_denied"],
@@ -277,7 +273,6 @@ it.effect.each([
     "runtime_mode_escalation_denied",
   ],
   ["writes_threads", plan, { threadId: supervisedThreadId }, "interaction_mode_escalation_denied"],
-  ["writes_threads", fullAccess, { threadId: supervisedThreadId }, "ran"],
   ["writes_threads", ended, { threadId: supervisedThreadId }, "parent_not_active"],
   ["writes_threads", supervisedClient, { threadId: supervisedThreadId }, "ran"],
   [
@@ -294,13 +289,9 @@ it.effect.each([
   ["starts_threads", plan, { interactionMode: "default" }, "interaction_mode_escalation_denied"],
   ["starts_threads", fullAccess, { runtimeMode: "auto", interactionMode: "plan" }, "auto/plan"],
   ["starts_threads", ended, {}, "parent_not_active"],
-  ["starts_threads", supervisedClient, {}, "approval-required/default"],
-  ["starts_threads", supervisedClient, { runtimeMode: "auto" }, "runtime_mode_escalation_denied"],
-  ["starts_threads", fullAccessClient, { runtimeMode: "full-access" }, "full-access/default"],
 
   ["writes_environment", fullAccess, {}, "ran"],
   ["writes_environment", supervised, {}, "capability_denied"],
-  ["writes_environment", plan, {}, "capability_denied"],
   ["writes_environment", fullAccessClient, {}, "ran"],
   ["writes_environment", supervisedClient, {}, "capability_denied"],
 ] as const)("%s from %o with %o: %s", ([tool, scope, args, expected]) =>

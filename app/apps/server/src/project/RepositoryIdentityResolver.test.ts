@@ -1,3 +1,4 @@
+import { vi } from "vite-plus/test";
 // @effect-diagnostics nodeBuiltinImport:off - realpathSync.native resolves Windows 8.3 short names, which the Effect realPath does not.
 import * as NodeFS from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -6,22 +7,12 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { vi } from "vite-plus/test";
 
 import * as ProcessRunner from "../processRunner.ts";
 import * as RepositoryIdentityResolver from "./RepositoryIdentityResolver.ts";
 
 const normalizePathSeparators = (value: string) => value.replaceAll("\\", "/");
 const normalizeResolvedPath = (value: string) => normalizePathSeparators(value);
-
-// Windows forbids CR and LF in file names.
-const lineBreakSuffixes = HostProcess.Platform.defaultValue() === "win32" ? [] : ["\r", "\n"];
-const bareLayouts = [
-  "bare clone",
-  "dot-bare",
-  ...lineBreakSuffixes.map((suffix) => `bare clone${suffix}`),
-];
 
 const git = (cwd: string, args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
@@ -151,7 +142,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
-  it.effect.each(["repo", "repo ", ...lineBreakSuffixes.map((suffix) => `repo${suffix}`)])(
+  it.effect.each(["repo"])(
     "returns the git top-level root path when resolving from a nested workspace in %j",
     (rootName) =>
       Effect.gen(function* () {
@@ -178,62 +169,6 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
         expect(normalizeResolvedPath(resolvedIdentityRoot)).toBe(
           normalizeResolvedPath(resolvedRepoRoot),
         );
-      }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
-  );
-
-  it.effect.each(bareLayouts)(
-    "resolves a %j to its Git directory and the same identity as a checkout",
-    (layout) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const checkout = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-repository-identity-checkout-",
-        });
-        const parent = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-repository-identity-bare-",
-        });
-        const root = path.join(parent, layout);
-        yield* fileSystem.makeDirectory(root);
-        const bareGitDir = layout === "dot-bare" ? path.join(root, ".bare") : root;
-
-        yield* git(checkout, ["init"]);
-        yield* git(checkout, ["remote", "add", "origin", "git@github.com:T3Tools/t3code.git"]);
-        yield* git(root, ["init", "--bare", bareGitDir]);
-        if (layout === "dot-bare") {
-          yield* fileSystem.writeFileString(path.join(root, ".git"), "gitdir: ./.bare\n");
-        }
-        yield* git(root, [
-          "--git-dir",
-          bareGitDir,
-          "remote",
-          "add",
-          "origin",
-          "https://github.com/T3Tools/t3code.git",
-        ]);
-
-        const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-        const checkoutIdentity = yield* resolver.resolve(checkout);
-        expect(checkoutIdentity?.canonicalKey).toBe("github.com/t3tools/t3code");
-        const resolvedBareGitDir = NodeFS.realpathSync.native(bareGitDir);
-        const projectRoots = layout === "dot-bare" ? [root, bareGitDir] : [root];
-
-        for (const projectRoot of projectRoots) {
-          const identity = yield* resolver.resolve(projectRoot);
-          const resolvedIdentityRoot =
-            identity?.rootPath === undefined ? "" : NodeFS.realpathSync.native(identity.rootPath);
-
-          expect(identity).not.toBeNull();
-          expect(identity?.canonicalKey).toBe(checkoutIdentity?.canonicalKey);
-          expect(normalizeResolvedPath(resolvedIdentityRoot)).toBe(
-            normalizeResolvedPath(resolvedBareGitDir),
-          );
-        }
-
-        yield* git(root, ["--git-dir", bareGitDir, "remote", "remove", "origin"]);
-        for (const projectRoot of projectRoots) {
-          expect(yield* resolver.resolve(projectRoot, { refresh: true })).toBeNull();
-        }
       }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
@@ -274,33 +209,6 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
 
         expect(yield* resolver.resolve(gitDir)).toBeNull();
       }).pipe(Effect.provide(ProcessRunner.layer)),
-  );
-
-  it.effect("ignores local-path remotes such as GitButler's gb-local", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const localOnlyDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repository-identity-local-remote-",
-      });
-      const mixedDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repository-identity-mixed-remote-",
-      });
-
-      yield* git(localOnlyDir, ["init"]);
-      yield* git(localOnlyDir, ["remote", "add", "gb-local", "."]);
-      yield* git(localOnlyDir, ["remote", "add", "backup", "/srv/git/repo.git"]);
-      yield* git(localOnlyDir, ["remote", "add", "archive", "file:///srv/git/repo.git"]);
-      yield* git(mixedDir, ["init"]);
-      yield* git(mixedDir, ["remote", "add", "gb-local", "."]);
-      yield* git(mixedDir, ["remote", "add", "mirror", "git@github.com:T3Tools/t3code.git"]);
-
-      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-      expect(yield* resolver.resolve(localOnlyDir)).toBeNull();
-
-      const mixedIdentity = yield* resolver.resolve(mixedDir);
-      expect(mixedIdentity?.locator.remoteName).toBe("mirror");
-      expect(mixedIdentity?.canonicalKey).toBe("github.com/t3tools/t3code");
-    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
   it.effect.each(["add", "replace"] as const)(

@@ -1,22 +1,19 @@
+import { useState } from "react";
+import type { ExpandedImagePreview } from "./ExpandedImagePreview";
+import { MessageId } from "@t3tools/contracts";
+import { ExpandedImageDialog } from "./ExpandedImageDialog";
+import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
+import { EnvironmentId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts";
+import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+import { toComposerContextId } from "@t3tools/shared/composerContextReferences";
+import * as DateTime from "effect/DateTime";
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentThreadState } from "@t3tools/client-runtime/state/threads";
-import {
-  CommandId,
-  EnvironmentId,
-  MessageId,
-  OrchestrationV2DispatchCommandError,
-  ThreadId,
-} from "@t3tools/contracts";
-import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
-import {
-  formatComposerContextReference,
-  toComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
-import * as Cause from "effect/Cause";
-import * as DateTime from "effect/DateTime";
+import { RunId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
-import { Profiler, useState, type ComponentProps } from "react";
+import { createRef, Profiler, type ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -24,6 +21,7 @@ const state = vi.hoisted(() => ({
   threadState: null as unknown as Atom.Writable<AsyncResult.AsyncResult<EnvironmentThreadState>>,
   workflow: null as unknown,
   commandResult: undefined as unknown,
+  commandCalls: 0,
 }));
 
 vi.mock(import("@t3tools/client-runtime/state/thread-workflows"), async (importOriginal) => ({
@@ -65,7 +63,10 @@ vi.mock(import("../../state/threads"), async (importOriginal) => {
 
 vi.mock(import("../../state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useAtomCommand: (() => async () => state.commandResult) as never,
+  useAtomCommand: (() => async () => {
+    state.commandCalls += 1;
+    return state.commandResult;
+  }) as never,
 }));
 
 vi.mock(import("../../assets/assetUrls"), async (importOriginal) => ({
@@ -79,14 +80,12 @@ import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/th
 
 import { act, render as renderUi } from "../../../test/render";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
-import { ToastProvider } from "../ui/toast";
-import { QueuedRunsControl } from "./QueuedRunsControl";
-import { ExpandedImageDialog } from "./ExpandedImageDialog";
-import type { ExpandedImagePreview } from "./ExpandedImagePreview";
+import { QueuedRunsControl, type QueuedRunsControlHandle } from "./QueuedRunsControl";
 
 function setup() {
   state.workflow = null;
   state.commandResult = undefined;
+  state.commandCalls = 0;
 }
 
 const baseProps = {
@@ -386,36 +385,38 @@ it("does not re-render while assistant text streams into the thread", async () =
   expect(renders).toBeGreaterThan(settled);
 });
 
-it("tells the user why Send now was rejected", async () => {
+it("keeps the send shortcut without sending while editing the first queued message", async () => {
   setup();
-  const reason = "Target run run:active is stopping and cannot be steered.";
+  const firstRunId = RunId.make("run:first");
+  const secondRunId = RunId.make("run:second");
   state.workflow = {
     activeRun: { id: "run:active" },
     canPromoteToSteer: true,
     queuedRuns: [
       {
-        run: { id: "run:queued", userMessageId: "message:queued" },
-        text: "Follow up",
+        run: { id: firstRunId, userMessageId: "message:first" },
+        text: "First follow up",
         attachments: [],
+        stopBlocksPromotion: false,
+      },
+      {
+        run: { id: secondRunId, userMessageId: "message:second" },
+        text: "Second follow up",
+        attachments: [],
+        stopBlocksPromotion: false,
       },
     ],
   };
-  state.commandResult = AsyncResult.failure(
-    Cause.fail(
-      new OrchestrationV2DispatchCommandError({
-        commandId: CommandId.make("command:promote"),
-        commandType: "queued-message.promote-to-steer",
-        message: reason,
-        detail: reason,
-      }),
-    ),
-  );
-  await using _screen = await renderUi(
-    <ToastProvider timeout={0}>
-      <QueuedRunsControl {...baseProps} />
-    </ToastProvider>,
-  );
+  const ref = createRef<QueuedRunsControlHandle>();
+  await using screen = await renderQueue({ ref, editingRunId: firstRunId });
 
-  await page.getByRole("button", { name: "Send now" }).click();
-  await vi.waitFor(() => expect(page.getByText(reason).element()).toBeVisible());
+  await expect.element(page.getByText("First follow up", { exact: true })).toBeVisible();
+  expect(ref.current?.steerNext(false)).toBe(true);
+  expect(state.commandCalls).toBe(0);
+
+  await screen.rerender(<QueuedRunsControl {...baseProps} ref={ref} editingRunId={secondRunId} />);
+  await act(async () => {
+    expect(ref.current?.steerNext(false)).toBe(true);
+  });
+  expect(state.commandCalls).toBe(1);
 });

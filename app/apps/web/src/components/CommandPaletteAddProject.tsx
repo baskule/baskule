@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 
 import { ITEM_ICON_CLASS } from "./CommandPalette.logic";
-import { CommandPaletteTitleIcon } from "./CommandPaletteResults";
 import { Button } from "./ui/button";
 import { Kbd, KbdGroup } from "./ui/kbd";
+import { PickerRowContent } from "./ui/picker-row-content";
 
 
 /** The input's trailing submit button for the add-project, clone, and new-project flows. */
@@ -55,27 +55,25 @@ export function NewProjectSummary(props: {
   const environment = props.environmentLabel;
   return (
     <div className="p-2 pb-0">
-      <div className="flex min-h-8 items-center gap-2 rounded-sm px-2 py-1.5">
-        <CommandPaletteTitleIcon>
-          <FolderGit2Icon className={ITEM_ICON_CLASS} />
-        </CommandPaletteTitleIcon>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-foreground text-sm">
-            {props.name.length > 0 ? props.name : gt("New project")}
-          </span>
-          <span className="truncate text-muted-foreground/85 text-xs">
-            {props.name.length > 0
-              ? environment === null
-                ? gt("Creates {path}", { path: props.pathPreview })
-                : gt("Creates {path} on {environment}", { path: props.pathPreview, environment })
-              : environment === null
-                ? gt("Goes in {root}", { root: String(props.projectsRoot) })
-                : gt("Goes in {root} on {environment}", {
-                    root: String(props.projectsRoot),
-                    environment,
-                  })}
-          </span>
-        </span>
+      <div className="flex min-h-8 items-center rounded-sm px-2 py-1.5">
+        <PickerRowContent
+          variant="palette"
+          icon={<FolderGit2Icon className={ITEM_ICON_CLASS} />}
+          title={
+            <span className="truncate">{props.name.length > 0 ? props.name : gt`New project`}</span>
+          }
+          description={
+            <span className="truncate text-muted-foreground/85 text-xs">
+              {props.name.length > 0
+                ? environment === null
+                  ? gt`Creates ${{ path: props.pathPreview }}`
+                  : gt`Creates ${{ path: props.pathPreview }} on ${{ environment }}`
+                : environment === null
+                  ? gt`Goes in ${{ root: String(props.projectsRoot) }}`
+                  : gt`Goes in ${{ root: String(props.projectsRoot) }} on ${{ environment }}`}
+            </span>
+          }
+        />
       </div>
     </div>
   );
@@ -91,9 +89,7 @@ export function RemoteRepositorySummary(props: {
         <T>Repository</T>
       </div>
       <div className="flex min-h-8 items-center gap-2 rounded-sm px-2 py-1.5">
-        <CommandPaletteTitleIcon>
-          <LinkIcon className={ITEM_ICON_CLASS} />
-        </CommandPaletteTitleIcon>
+        <LinkIcon className={ITEM_ICON_CLASS} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-foreground text-sm">{props.title}</span>
           <span className="truncate text-muted-foreground/85 text-xs">{props.description}</span>

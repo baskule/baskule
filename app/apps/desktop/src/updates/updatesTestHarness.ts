@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
@@ -28,6 +29,7 @@ export const flushCallbacks = Effect.yieldNow;
 export interface UpdatesHarnessOptions {
   readonly appVersion?: string;
   readonly compatibilityIndex?: unknown;
+  readonly compatibilityIndexAvailable?: () => boolean;
   readonly installation?: ExecutionEnvironmentDescriptor | null;
   readonly checkForUpdates?: Effect.Effect<
     void,
@@ -126,6 +128,14 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
           }),
       ).pipe(Effect.asVoid),
   } satisfies ElectronUpdater.ElectronUpdater["Service"]);
+
+  const layerPowerMonitor = Layer.mock(ElectronPowerMonitor.ElectronPowerMonitor, {
+    onSimpleEvent: (eventName, listener) =>
+      Effect.acquireRelease(
+        Effect.sync(() => addListener(eventName, listener)),
+        () => Effect.sync(() => removeListener(eventName, listener)),
+      ),
+  });
 
   const layerWindow = Layer.succeed(ElectronWindow.ElectronWindow, {
     create: () => Effect.die("unexpected BrowserWindow creation"),
@@ -322,17 +332,19 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
                     status: 302,
                     headers: { location: "/published/compatibility.json" },
                   })
-                : Response.json(
-                    options.compatibilityIndex ?? [
-                      { version: "1.2.4", minServer: "1.2.3", minClient: "1.2.3" },
-                      { version: "1.2.5", minServer: "1.2.3", minClient: "1.2.3" },
-                      {
-                        version: "1.2.6-nightly.20261103.1",
-                        minServer: "1.2.3",
-                        minClient: "1.2.3",
-                      },
-                    ],
-                  ),
+                : options.compatibilityIndexAvailable?.() === false
+                  ? new Response(null, { status: 503 })
+                  : Response.json(
+                      options.compatibilityIndex ?? [
+                        { version: "1.2.4", minServer: "1.2.3", minClient: "1.2.3" },
+                        { version: "1.2.5", minServer: "1.2.3", minClient: "1.2.3" },
+                        {
+                          version: "1.2.6-nightly.20261103.1",
+                          minServer: "1.2.3",
+                          minClient: "1.2.3",
+                        },
+                      ],
+                    ),
             ),
           ),
         ),
@@ -341,6 +353,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     Layer.provide(layerFileSystem),
     Layer.provide(DesktopUpdatePolicy.layerTest(options.policy)),
     Layer.provideMerge(layerUpdater),
+    Layer.provideMerge(layerPowerMonitor),
     Layer.provideMerge(layerWindow),
     Layer.provideMerge(layerBackend),
     Layer.provideMerge(layerSshEnvironment),

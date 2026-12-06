@@ -1,13 +1,11 @@
 import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@t3tools/contracts";
+import { assistantCitationNavigation } from "../../lib/assistantCitationNavigation";
+import { assistantCitationFromLocation } from "../../lib/assistantCitationNavigation";
 import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
-import {
-  assistantCitationFromLocation,
-  assistantCitationNavigation,
-} from "../../lib/assistantCitationNavigation";
 import {
   startMainAppLocationTracking,
   useCloseAppModal,

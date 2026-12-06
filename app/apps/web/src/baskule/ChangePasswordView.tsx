@@ -1,6 +1,5 @@
 import { useMessages, msg } from "gt-react";
 
-
 // baskule: Settings → Change password (Better Auth /auth/change-password). Other devices are
 // signed out, as after a temporary password is replaced.
 import { useState, type FormEvent } from "react";
@@ -77,9 +76,7 @@ export function ChangePasswordView() {
                 label={t(msg("New password"))}
                 type="password"
                 autoComplete="new-password"
-                hint={t(msg("At least {MIN_PASSWORD_LENGTH} characters."), {
-                  MIN_PASSWORD_LENGTH: MIN_PASSWORD_LENGTH,
-                })}
+                hint={t(msg`At least ${{ MIN_PASSWORD_LENGTH }} characters.`)}
                 value={next}
                 onChange={(event) => setNext(event.currentTarget.value)}
               />

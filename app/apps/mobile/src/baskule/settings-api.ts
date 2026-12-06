@@ -5,7 +5,6 @@ import { UsageWindowStatusSchema, type MyUsage } from "@t3tools/contracts/baskul
 import * as Schema from "effect/Schema";
 import { fetch } from "expo/fetch";
 
-
 import { BaskuleApiError } from "./api";
 
 export interface SettingsSession {
@@ -93,12 +92,16 @@ function errorMessage(status: number, code: string | undefined): string {
     case "PASSWORD_TOO_LONG":
       return resolveMessage(msg("Use no more than 256 characters for your new password."));
     case "CREDENTIAL_ACCOUNT_NOT_FOUND":
-      return resolveMessage(msg("This account does not have a password. Use your sign-in provider."));
+      return resolveMessage(
+        msg("This account does not have a password. Use your sign-in provider."),
+      );
     case "plugin_not_found":
     case "server_not_found":
-      return resolveMessage(msg("The plugin changed or was removed in the meantime. Reload and try again."));
+      return resolveMessage(
+        msg("The plugin changed or was removed in the meantime. Reload and try again."),
+      );
     default:
-      return resolveMessage(msg("The server answered HTTP {status}."), { status });
+      return resolveMessage(msg`The server answered HTTP ${{ status }}.`);
   }
 }
 
@@ -122,7 +125,10 @@ async function request(
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   } catch {
-    throw new BaskuleApiError("network", resolveMessage(msg("Cannot reach the server. Check this phone's network.")));
+    throw new BaskuleApiError(
+      "network",
+      resolveMessage(msg("Cannot reach the server. Check this phone's network.")),
+    );
   }
   if (!response.ok) {
     let code: string | undefined;
@@ -144,7 +150,10 @@ async function decodeResponse<S extends Schema.Top & { readonly DecodingServices
     const value: unknown = await response.json();
     return Schema.decodeUnknownSync(schema)(value);
   } catch {
-    throw new BaskuleApiError("server", resolveMessage(msg("The server sent an invalid response. Try again.")));
+    throw new BaskuleApiError(
+      "server",
+      resolveMessage(msg("The server sent an invalid response. Try again.")),
+    );
   }
 }
 

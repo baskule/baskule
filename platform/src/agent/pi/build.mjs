@@ -31,12 +31,24 @@ export const embeddedPi = {
         "return async function t3McpExtension(pi: ExtensionAPI) {",
       );
       const firstBodyLine = source.indexOf("const URL_ENV");
-      const body = replaceOnce(source.slice(firstBodyLine), 'await NodeFSP.readFile(path, "utf8")', 'await readSkill(path)');
+      let body = source.slice(firstBodyLine);
+      body = replaceOnce(body, 'await NodeFSP.readFile(path, "utf8")', 'await readSkill(path)');
+      body = replaceOnce(body, "const launchCwd = process.cwd();", "const launchCwd = workspace.cwd;");
+      body = replaceOnce(body, "NodeFSP.realpath(launchCwd)", "workspace.realpath(launchCwd)");
+      body = replaceOnce(body, "NodeFSP.realpath(cwd)", "workspace.realpath(cwd)");
+      body = replaceOnce(body, "NodeFSP.realpath(candidate)", "workspace.realpath(candidate)");
+      body = replaceOnce(body, "const file = await NodeFSP.stat(real);", "const file = await workspace.stat(real);");
+      body = replaceOnce(body, "(await NodeFSP.stat(real)).isDirectory()", "(await workspace.stat(real)).isDirectory()");
+      body = replaceOnce(body, "NodeFSP.lstat(candidate)", "workspace.lstat(candidate)");
+      // Only SDK tools installed by coding.ts inherit the built-in policy. Tools
+      // from the plugin proxy and the bundled extension have their own source.
+      body = replaceOnce(body, 'tool.sourceInfo?.source === "builtin" &&\n      (tool.sourceInfo.path === "builtin:" + name || tool.sourceInfo.path === "<builtin:" + name + ">")',
+        'tool.sourceInfo?.source === "sdk" && tool.sourceInfo.path === "<sdk:" + name + ">"');
       return {
         resolveDir: piDist,
         loader: "ts",
         contents: source.slice(0, firstBodyLine).replace('from "typebox"', `from ${JSON.stringify(resolvePiDependency("typebox"))}`) +
-          "\nexport function createT3Extension(process, fetch, readSkill) {\n" + body + "\n}",
+          "\nexport function createT3Extension(process, fetch, readSkill, workspace) {\n" + body + "\n}",
       };
     });
     build.onLoad({ filter: /pi-coding-agent[/\\]dist[/\\]core[/\\]agent-session\.js$/ }, async ({ path }) => ({

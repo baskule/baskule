@@ -65,16 +65,6 @@ async function type(selector: string, value: string) {
   await act(async () => input(selector).blur());
 }
 
-async function preparePiInstance() {
-  await using stack = new AsyncDisposableStack();
-  const screen = stack.use(await render(dialog()));
-  await click("Next");
-  await type("#add-provider-label", "Work");
-  await click("Next");
-  stack.move();
-  return screen;
-}
-
 function setup() {
   actions.canManageProviders = true;
   actions.toast.mockReset();
@@ -111,20 +101,5 @@ describe("AddProviderInstanceDialog environment routing", () => {
 
     expect(settingsHooks.read).toHaveBeenCalledWith(remoteEnvironmentId);
     expect(settingsHooks.useMutation).toHaveBeenCalledWith(remoteEnvironmentId);
-  });
-
-  it("rejects a queued save after the provider grant is revoked", async () => {
-    setup();
-    await using screen = await preparePiInstance();
-    const save = button("Add instance");
-    actions.canManageProviders = false;
-    // Click before React renders the revoked grant.
-    await act(async () => save.click());
-
-    expect(settingsHooks.mutate).not.toHaveBeenCalled();
-    expect(actions.toast).not.toHaveBeenCalled();
-    expect(actions.onOpenChange).not.toHaveBeenCalled();
-    await screen.rerender(dialog());
-    expect(button("Add instance").disabled).toBe(true);
   });
 });

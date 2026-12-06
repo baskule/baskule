@@ -66,21 +66,22 @@ export function PluginPage({ id }: { readonly id: string }) {
 
   const remove = async () => {
     const confirmed = await confirmAction(
-      t(msg("Remove {name}?\nPeople can no longer use it, and their sign-ins to it are deleted. You can add it again later."), { name: plugin.displayName }),
+      t(msg`Remove ${{ name: plugin.displayName }}?
+People can no longer use it, and their sign-ins to it are deleted. You can add it again later.`),
       "destructive",
     );
     if (!confirmed) return;
     setBusy("remove");
     try {
       await pluginsApi.remove(plugin.id);
-      notifySuccess(t(msg("{name} was removed"), { name: plugin.displayName }));
+      notifySuccess(t(msg`${{ name: plugin.displayName }} was removed`));
       void navigate({
         to: "/admin/$section/$page",
         params: { section: "plugins", page: "installed" },
       });
     } catch (cause) {
       setBusy(null);
-      notifyPluginError(t(msg("Could not remove {name}"), { name: plugin.displayName }), cause);
+      notifyPluginError(t(msg`Could not remove ${{ name: plugin.displayName }}`), cause);
     }
   };
 
@@ -124,7 +125,9 @@ export function PluginPage({ id }: { readonly id: string }) {
       />
       {plugin.enabled ? null : (
         <p className="px-3 text-sm text-muted-foreground sm:px-4">
-          {t(msg("Paused: no one can use it until you resume it. Its setup and sign-ins are kept."))}
+          {t(
+            msg("Paused: no one can use it until you resume it. Its setup and sign-ins are kept."),
+          )}
         </p>
       )}
       <AccessSection
@@ -227,9 +230,9 @@ function ServerSetupPanel({
   } else if (auth.kind === "oauth" && auth.registration === "client" && auth.issuer) {
     parts.push(
       <p key="client" className="text-xs text-muted-foreground">
-        {t(msg("People sign in through your {vendor} OAuth client."), {
-          vendor: signInGuide(auth.issuer).vendor,
-        })}{" "}
+        {t(
+          msg`People sign in through your ${{ vendor: signInGuide(auth.issuer).vendor }} OAuth client.`,
+        )}{" "}
         <Link
           to="/admin/$section/$page"
           params={{ section: "plugins", page: "sign-in" }}
@@ -243,9 +246,9 @@ function ServerSetupPanel({
   if (setup.state === "needs_provider") {
     parts.push(
       <p key="provider" className="text-xs text-muted-foreground">
-        {t(msg("Connect {provider} so people can connect their accounts."), {
-          provider: providerName(setup.provider),
-        })}{" "}
+        {t(
+          msg`Connect ${{ provider: providerName(setup.provider) }} so people can connect their accounts.`,
+        )}{" "}
         <Link
           to="/admin/$section/$page"
           params={{ section: "plugins", page: "sign-in" }}

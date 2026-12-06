@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -41,7 +42,9 @@ const runtime = ProviderReplayHarness.layerWithRegistry(
   ProviderAdapterRegistry.layerFromAdapters([adapter]),
   { databaseLayer: database, runEffectWorker: false },
 );
-const layerTest = Layer.merge(runtime, ProjectionStore.layer.pipe(Layer.provide(database)));
+const layerTest = Layer.merge(runtime, ProjectionStore.layer.pipe(Layer.provide(database))).pipe(
+  Layer.provide(NodeCrypto.layer),
+);
 
 it.effect.each(["parent wake", "queued child answer"] as const)(
   "attributes the %s to the delegating author when Bob queues work",

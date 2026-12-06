@@ -118,7 +118,7 @@ function spaceLabel(
   const space = spaces.get(row.spaceId);
   if (space?.kind === "personal")
     return t(
-      msg("Personal space of {name}", { name: space.ownerName ?? t(msg("a deleted account")) }),
+      msg`Personal space of ${{ name: space.ownerName ?? t(msg("a deleted account")) }}`,
     );
   return space?.name ?? row.name ?? t(msg("Deleted space"));
 }

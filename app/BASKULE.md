@@ -5,7 +5,7 @@ Keep `LICENSE` and third-party notices. [Source provenance](../source-provenance
 records the upstream source and licenses. The root [build guide](../docs/building.md)
 and [development workflow](../docs/development-workflow.md) cover the complete repository.
 
-Upstream base: T3 Code `v0.1.13` (`bc0f04da94f64b5e487c598761a43b4cf06b2ac9`).
+Upstream base: T3 Code `v0.1.14` (`c0eed7328db2609e5a535be704e90638aef1c111`).
 Update this line with each upstream update.
 
 ## Build and run
@@ -66,8 +66,8 @@ separate platform verification. See the [Android guide](apps/mobile/BASKULE-ANDR
 ## Supported product scope
 
 Pi is the bundled agent driver. The SpaceCell embeds Pi 1.7.0 and supplies the model
-selected in the installation's settings. T3 preserves chat projections across
-the engine change.
+selected in the installation's settings. Baskule 0.6.0 shipped Pi and retired OpenCode's
+engine storage. Keep the Baskule migration ledger and the stored chat projections.
 
 Baskule includes chat, files, search, approvals, shared-space authorship, scheduled tasks,
 side chats and a shared browser. Hosted chat controls include pinning, snoozing and unread
@@ -79,13 +79,14 @@ The per-space computer browser loads operator-provided unpacked extensions from
 and revoke streams and acquired files when the account or space changes.
 
 Baskule excludes linked environments and remote delegation, issue triage, port scanning,
-developer-server discovery, the remote browser tunnel, port forwarding, Simlock pool integration, forge PR workflows, publishing
-and review UI, GitHub app sign-in, external secret-provider packages, beta workflows, external
-MCP event feeds, agent feedback, and T3 commercial plans and fleet channel switching. Baskule
-verifies its hosted stack with the root fake-model journeys. Baskule ships its own
-site and release jobs. Stored metadata, redaction and supported migrations remain compatible
-with released data. Generic native connection and pairing contracts remain available.
-Peer-link issuance and MCP link-origin fences apply only to upstream linked environments.
+developer-server discovery, remote browser tunnels, port forwarding, Simlock pools, forge PR
+workflows, publishing and review UI, GitHub app sign-in, external secret providers, beta workflows,
+external MCP event feeds, agent feedback, and T3 commercial plans and fleet channel switching.
+Generic native connection and pairing contracts remain available.
+
+Baskule's plugin installation and member permissions control hosted tools. The upstream MCP
+gateway and per-agent MCP server setup are excluded. Pi sessions receive credentials for Baskule's
+MCP endpoint.
 
 The mobile client uses Baskule server accounts and space registrations. It supports authenticated
 attachment and browser downloads through the native share sheet. Operators can configure their own
@@ -95,7 +96,8 @@ telemetry.
 Tool calls default to hidden through the shared client visibility setting. Explicit saved
 choices are preserved, including settings saved by 0.5.3. The working shelf defaults off
 so a chat stays in place when the user sends a message. Upstream screen-reader announcement levels
-remain available. Web, desktop, and mobile use General Translation with the released locales plus Dutch and Italian.
+remain available. Web, desktop, and mobile use the released General Translation format, including Polish.
+Baskule retains Dutch and Italian and validates the installed catalogs offline.
 The upstream performance runners require forge fixtures and non-Baskule providers.
 Baskule keeps its render report and repository performance journeys.
 
@@ -155,25 +157,27 @@ in upstream files. Keep flags and actual RPC capabilities aligned.
 The browser wait adapter retains the released Baskule `loadState` condition by checking
 `document.readyState` inside upstream’s bounded wait.
 
-Voice input uses upstream's shared recording session, dictation controls, and browser PCM capture. Upstream's local-model, cloud-provider and destination code stays in the web tree so
-later upgrades merge cleanly; `BASKULE_HOSTED` gates it off, and no Baskule build can grant it a
-destination. Hosted builds send each finished
-recording to the platform's `/api/baskule/transcriptions` route while the account has voice input,
-and record from the browser's default microphone because no Baskule web build can choose one. They
-show no voice settings route, search result, setup dialog or settings action. Mobile deletes
-upstream's `t3-voice-transcription` native module and uses the same route; **Settings → Voice**
-remains for microphone access and the preferred-microphone order its recorder applies.
+Cancelling a delegated task preserves separately queued follow-ups in the held state.
+This keeps the Baskule 0.6.0 queue contract so those turns can be resumed or cancelled
+independently.
+
+Voice input uses upstream's shared recording session, dictation controls, and browser PCM capture.
+The hosted web client uses the browser's default microphone and sends finished recordings to
+`/api/baskule/transcriptions` when the account has voice input. A recording finishes in the draft
+where it started. Baskule removes upstream's web voice settings and transcription setup UI.
+Mobile uses the same platform route and keeps
+**Settings → Voice** for microphone access and the recorder's preferred-microphone order.
 Saved speech settings still decode. The Apple Speech helper and native IPC are omitted.
+
+SpaceCell's bundled Pi extension recognizes its own SDK tools for approval decisions. File edits
+are checked against the real workspace on the space's computer, using the same isolation boundary
+as the tool that performs the edit.
 
 General Translation resolves client copy from checked-in catalogs. The browser and desktop
 renderer migrate the released language cookie or local storage value into client settings.
 Mobile adopts the old AsyncStorage preference into its preferences database. Automatic selection
 follows the device language order. Native permission descriptions come from the mobile catalog
 at build time. See the [localization guide](../docs/localization.md).
-
-Missing tool-visibility preferences default to `hideAll` through the upstream preference model.
-Every explicit saved choice is preserved. Dictation uses upstream's current snapshot and insertion
-model, including submitting a finished recording to its original draft after navigation.
 
 The workerd Pi spawner uses the same-cell agent route. Pi keeps its session JSONL
 under T3's home in SQLite and uses the existing computerd service for shell and
@@ -183,7 +187,7 @@ the runtime boundary and its local checks.
 ## Take a new upstream release
 
 Follow [Upgrade the T3 Code base](../docs/upstream-upgrades.md).
-The current [integration review](../docs/upstream-v0.1.13-integration.md) records the release
+The [v0.1.13 integration review](../docs/upstream-v0.1.13-integration.md) records that release
 decisions and verification boundary.
 Start from the complete new stable upstream release and selectively reapply the
 Baskule behavior still needed from the latest `origin/main`. Adapt retained changes
@@ -212,7 +216,7 @@ Revalidate these customizations when T3, Effect or embedded Pi changes:
   ProviderRegistry, EnvironmentTheme, and OAuth signing use it; lifetime services remain eager.
 - It drops the synchronous process-exit log flush and its Node filesystem import from
   `packages/shared/src/observability.ts`. Spaces use the injected filesystem for asynchronous flush and close.
-- `sharedHttpCodecs.mjs` rewrites Effect 4.1.5's `dist/http-api/HttpApiBuilder.js` at
+- `sharedHttpCodecs.mjs` rewrites Effect 4.2.0's `dist/http-api/HttpApiBuilder.js` at
   `handlerToHttpEffect` and its middleware/error boundaries. Only schema factories are shared.
   Request redaction stays in the upstream request handler.
   The reviewed factory body, declarations, and file match are guarded; inspect the complete lifted
@@ -227,23 +231,23 @@ journey after changes. The startup/retention design is tracked in
 
 ### Migration boundary
 
-The T3 migration head in Baskule is **116**. The manifest skips 065 (Codex), 070–072
+The T3 migration head in Baskule is **130**. The manifest skips 065 (Codex), 070–072
 (linked environments), 097, 103 and 109 (issue trackers), 108 (agent feedback),
-and 110, 113–115 and 117–119 (workflows). Preserve recorded IDs and omissions.
+110, 113–115 and 117–119 (workflows), 120 (linked environments), 121 (agent feedback), and 122, 123 and 125 (workflows). Preserve recorded IDs and omissions.
 A future implementation of an excluded feature must add any required schema
 above the then-current head. The migrator skips lower IDs even when absent from
 the ledger. Do not add empty migrations or reuse a recorded ID.
 
 Migrations 104–107, 111, 112 and 116 add project and task-folder metadata,
 indexes for turn and history reads, worktree layout approval storage, and fork
-history membership. The hosted policy limits project mutation to pin and archive.
+history membership. Migration 124 indexes existing PR references. Migrations 126–130 preserve
+pending scheduled outcomes, index scheduled prompts and restart continuations, persist pending
+settle scripts, and clean the message search index. The Baskule migration `001 RemoveOpenCodeStorage`
+runs in its existing separate ledger.
 The [release compatibility manifest](packages/contracts/release-compatibility.json)
 sets the minimum supported client and server versions to 0.6.0.
 
-The retention worker physically purges previously deleted chats. The first
-maintenance pass after this upgrade starts without waiting for the old compaction timestamp. Take an installation backup before upgrading. The backup
-preserves the previous layout and any deleted chat data that had yet to be
-purged.
+The retention worker physically purges previously deleted chats. Take an installation backup before upgrading to preserve the previous layout and any deleted chat data the retention worker has yet to purge.
 
 Schema and data-layout changes need forward migrations for released installations. Changes that
 cannot migrate need maintainer approval and documented deployment steps. Operations on an existing

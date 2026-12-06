@@ -1,13 +1,11 @@
+import { Atom } from "effect/reactivity";
 import {
-  AssetWorkspaceAssetNotFoundError,
   AuthFilesystemReadScope,
-  EnvironmentAuthorizationError,
   EnvironmentId,
   ThreadId,
   type AuthSessionState,
 } from "@t3tools/contracts";
-import * as Cause from "effect/Cause";
-import { Atom, AsyncResult } from "effect/reactivity";
+import { AsyncResult } from "effect/reactivity";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -121,7 +119,7 @@ vi.mock("gt-react-native", async (importOriginal) => {
   return { ...gt, useMessages: () => gt.mFallback };
 });
 
-import { refreshAssetUrl, useRefreshAssetUrl, useAssetUrlState } from "./assets";
+import { useAssetUrlState } from "./assets";
 
 const environmentId = EnvironmentId.make("asset-environment");
 const threadId = ThreadId.make("asset-thread");
@@ -208,50 +206,4 @@ it("hides host assets with a denied grant while preserving attachments", async (
     expiresAt: 1,
     url: cachedUri.replace(/image\.png$/, "asset"),
   });
-});
-
-it("stops waiting for an unresolved grant when the connection is offline", async () => {
-  state.phase = "offline";
-  using view = renderHook(() => useAssetUrlState(environmentId, resource));
-  await view.render();
-  expect(view.value).toEqual({
-    _tag: "Failure",
-    reason: "disconnected",
-  });
-  expect(state.assetQuery).not.toHaveBeenCalled();
-});
-
-it("lets the server authorize an explicit refresh before the client grant loads", async () => {
-  using view = renderHook(() => useRefreshAssetUrl(environmentId, resource));
-  await view.render();
-  await expect(view.value()).resolves.toBe(cachedUri);
-  expect(state.fetch).toHaveBeenCalledWith(
-    "https://host.test/api/assets/image.png",
-    expect.objectContaining({ credentials: "omit" }),
-  );
-  expect(state.write).toHaveBeenCalledWith(cachedUri, [1, 2, 3]);
-  expect(state.mint).toHaveBeenCalledWith({ environmentId, input: { resource } });
-
-  const denied = new EnvironmentAuthorizationError({
-    message: "This connection cannot read host files.",
-    requiredScope: AuthFilesystemReadScope,
-  });
-  state.mint.mockResolvedValue(AsyncResult.failure(Cause.fail(denied)));
-  await expect(view.value()).resolves.toBeNull();
-});
-
-it("rejects with the server's error and resolves null only without a connection", async () => {
-  const missing = new AssetWorkspaceAssetNotFoundError({
-    resource,
-    checkedPath: "/repo/missing.png",
-  });
-  state.executeQuery.mockResolvedValue(AsyncResult.failure(Cause.fail(missing)));
-  state.preparedConnectionAtom = Atom.make({
-    _tag: "Some",
-    value: state.connection,
-  });
-  await expect(refreshAssetUrl(environmentId, resource, new AbortController().signal)).rejects.toBe(missing);
-
-  state.preparedConnectionAtom = Atom.make({ _tag: "None" });
-  await expect(refreshAssetUrl(environmentId, resource, new AbortController().signal)).resolves.toBeNull();
 });

@@ -30,6 +30,7 @@ export const layerProviderRegistry = Layer.effect(
       invalidateModelCaches: (input) =>
         Effect.flatMap(service, (s) => s.invalidateModelCaches(input)),
       refreshModelCatalog: Effect.flatMap(service, (s) => s.refreshModelCatalog),
+      refreshUsageLimits: (id) => Effect.flatMap(service, (s) => s.refreshUsageLimits(id)),
       getProviderMaintenanceCapabilitiesForInstance: (id, provider, options) =>
         Effect.flatMap(service, (s) =>
           s.getProviderMaintenanceCapabilitiesForInstance(id, provider, options),

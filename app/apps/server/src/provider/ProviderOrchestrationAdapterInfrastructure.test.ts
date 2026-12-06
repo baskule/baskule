@@ -1,6 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the launcher fast path requires a Node IPC channel.
-import * as NodeChildProcess from "node:child_process";
-import { once } from "node:events";
+import * as NodeChildProcessSpawner from "@effect/platform-node-shared/NodeChildProcessSpawner";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ProviderDriverKind } from "@t3tools/contracts";
@@ -8,7 +6,9 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -47,37 +47,28 @@ it.effect("subagent threads stored under a legacy id keep it when re-derived", (
   }),
 );
 
-it.live("starts the process launcher CLI fast path and exits when its IPC channel closes", () =>
+it.live("runs a command through the process launcher CLI fast path", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const executable = yield* HostProcess.ExecutablePath;
       const entry = yield* path.fromFileUrl(new URL("../bin.ts", import.meta.url));
-      const child = yield* Effect.acquireRelease(
-        Effect.sync(() =>
-          NodeChildProcess.fork(entry, ["__process-launcher"], {
-            execPath: executable,
-            execArgv: [],
-            stdio: ["ignore", "ignore", "inherit", "ipc"],
-          }),
-        ),
-        (child) =>
-          Effect.sync(() => {
-            if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-          }),
+      const context = yield* Layer.build(
+        NodeChildProcessSpawner.layerProxyProcess({
+          executable,
+          args: [entry, "__process-launcher"],
+          responseTimeout: "10 seconds",
+        }),
       );
-      yield* Effect.promise(async (signal) => {
-        const exited = once(child, "exit", { signal });
-        const [ready] = await Promise.race([
-          once(child, "message", { signal }),
-          exited.then(([code, exitSignal]) => {
-            throw new Error(`Process launcher exited before ready (${code ?? exitSignal})`);
-          }),
-        ]);
-        assert.deepStrictEqual(ready, { type: "ready" });
-        child.disconnect();
-        assert.deepStrictEqual(await exited, [0, null]);
-      });
+      yield* Effect.gen(function* () {
+        const proxy = yield* NodeChildProcessSpawner.ProxyProcess;
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const output = yield* spawner.string(
+          ChildProcess.make(executable, ["-e", "process.stdout.write('launcher ready')"]),
+        );
+        assert.strictEqual(output, "launcher ready");
+        assert.isTrue(Option.isSome(yield* proxy.currentPid));
+      }).pipe(Effect.provideContext(context));
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
 );

@@ -78,6 +78,7 @@ export const makePiSpawner = (fetchAgent: (request: Request) => Promise<Response
         // Zero identifies an in-cell handle, which has no native process group.
         pid: ChildProcessSpawner.ProcessId(0),
         exitCode: Deferred.await(exited),
+        exitStatus: Deferred.await(exited).pipe(Effect.map((code) => ({ _tag: "Exited", code }))),
         isRunning: Deferred.isDone(exited).pipe(Effect.map((done) => !done)),
         kill,
         stdin:

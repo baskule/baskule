@@ -1,4 +1,4 @@
-import { useMessages, msg } from "gt-react";
+import { useMessages, msg, part, plural } from "gt-react";
 
 // baskule: People → Groups: the built-in "Everyone" and the admin's own groups. A group gives
 // its people permissions and plugin access; a person gets the sum of their groups.
@@ -32,9 +32,13 @@ export function groupSummary(group: Group, t: ReturnType<typeof useMessages>): s
     group.builtin
       ? t(msg("Every person"))
       : t(
-          msg("{count, plural, one {{count} person} other {{count} people}}", {
-            count: group.members.length,
-          }),
+          msg`${plural(
+            { count: group.members.length },
+            {
+              one: part`${{ count: group.members.length }} person`,
+              other: part`${{ count: group.members.length }} people`,
+            },
+          )}`,
         ),
     ...(group.permissions.canCreateSpaces ? [t(msg("Can create team spaces"))] : []),
   ].join(" · ");
@@ -48,7 +52,7 @@ export function GroupsPage() {
   return (
     <>
       <PageSection
-        title={data.data ? t(msg("Groups ({count})"), { count: groups.length }) : t(msg("Groups"))}
+        title={data.data ? t(msg`Groups (${{ count: groups.length }})`) : t(msg("Groups"))}
         description={t(msg("A person gets everything their groups give, added together."))}
         action={
           <Button size="sm" onClick={() => setCreating(true)}>
@@ -79,7 +83,7 @@ export function GroupsPage() {
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={t(msg("Open {name}"), { name: groupName(group) })}
+                    aria-label={t(msg`Open ${{ name: groupName(group) }}`)}
                     render={<Link to="/admin/$section/$page/$item" params={params} />}
                   >
                     <ChevronRightIcon />

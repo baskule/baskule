@@ -66,7 +66,7 @@ export function usageLimitBanner(input: {
     variant: "info",
     icon: <GaugeIcon />,
     title: copy.name,
-    description: `${resolveMessage(msg("{share} used"), { share: formatShare(share) })} · ${resetSentence(nearest, input.now, input.locale)}`,
+    description: `${resolveMessage(msg`${{ share: formatShare(share) }} used`)} · ${resetSentence(nearest, input.now, input.locale)}`,
     actions,
     children,
     dismissLabel: resolveMessage(msg("Dismiss usage limit notice")),

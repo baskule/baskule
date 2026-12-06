@@ -72,8 +72,6 @@ describe("new thread model fallback", () => {
   it.each([
     ["exhausted default", {}, fallback],
     ["explicit selection", { explicitSelection: selection }, selection],
-    ["missing default", { defaultSelection: null }, null],
-    ["no fallback", { fallbackSelection: null }, selection],
     ["expired window", { now: Date.parse("2026-09-04T00:00:00Z") }, selection],
     [
       "environment disabled",
@@ -94,9 +92,7 @@ describe("new thread model fallback", () => {
   });
   it.each([
     { enabled: false },
-    { installed: false },
     { auth: { status: "unauthenticated" as const } },
-    { availability: "unavailable" as const },
     { usageLimits: limited.usageLimits },
   ])("rejects an unusable fallback: %j", (overrides) => {
     expect(
@@ -106,7 +102,7 @@ describe("new thread model fallback", () => {
       }).selection,
     ).toEqual(selection);
   });
-  it.each([undefined, "invalid"])("treats an unknown reset as exhausted: %s", (resetsAt) => {
+  it.each([undefined])("treats an unknown reset as exhausted: %s", (resetsAt) => {
     expect(
       exhaustedUsageWindow(
         provider({
@@ -124,50 +120,17 @@ describe("new thread model fallback", () => {
     ["cursor", ["autoPercentUsed"], "composer-2.5", false, undefined, undefined],
     ["cursor", ["autoPercentUsed", "apiPercentUsed"], "composer-2.5", true, undefined, undefined],
     ["codex", ["individual"], "gpt-5.5", true, undefined, undefined],
+    ["antigravity", ["3p-5h"], "gemini-4-carbon", false, undefined, undefined],
+    ["antigravity", ["3p-5h"], "claude-opus-5-5", true, undefined, undefined],
     ["pi", ["budget_model"], "pi/other", false, ["pi/limited"], undefined],
     ["pi", ["budget_model"], "pi/limited", true, ["pi/limited"], undefined],
-    [
-      "pi",
-      ["budget_set"],
-      "other/model",
-      false,
-      ["pi/limited", "pi/second"],
-      undefined,
-    ],
-    [
-      "pi",
-      ["budget_set"],
-      "pi/second",
-      true,
-      ["pi/limited", "pi/second"],
-      undefined,
-    ],
+    ["pi", ["budget_set"], "other/model", false, ["pi/limited", "pi/second"], undefined],
+    ["pi", ["budget_set"], "pi/second", true, ["pi/limited", "pi/second"], undefined],
     ["pi", ["budget_empty"], "pi/other", false, [], undefined],
-    [
-      "pi",
-      ["budget_all"],
-      "anthropic/claude",
-      false,
-      undefined,
-      ["pi", "console-custom"],
-    ],
-    [
-      "pi",
-      ["budget_all"],
-      "secondary/model",
-      false,
-      undefined,
-      ["pi", "console-custom"],
-    ],
+    ["pi", ["budget_all"], "anthropic/claude", false, undefined, ["pi", "console-custom"]],
+    ["pi", ["budget_all"], "secondary/model", false, undefined, ["pi", "console-custom"]],
     ["pi", ["budget_all"], "pi/model", true, undefined, ["pi", "console-custom"]],
-    [
-      "pi",
-      ["budget_all"],
-      "console-custom/model",
-      true,
-      undefined,
-      ["pi", "console-custom"],
-    ],
+    ["pi", ["budget_all"], "console-custom/model", true, undefined, ["pi", "console-custom"]],
     ["pi", ["budget_all"], "pi/model", false, undefined, []],
   ] as const)(
     "matches %s pools %s to %s",

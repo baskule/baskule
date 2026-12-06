@@ -1,7 +1,6 @@
 import { m as resolveMessage } from "../../i18n/messages";
 import { msg, useMessages } from "gt-react";
 
-
 // baskule: accepting an invitation link: the invited person sets their name and password.
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -16,11 +15,10 @@ export const MIN_PASSWORD_LENGTH = 8;
 
 export function passwordProblem(password: string, confirmation: string): string | null {
   if (password.length < MIN_PASSWORD_LENGTH) {
-    return resolveMessage(msg("Use at least {MIN_PASSWORD_LENGTH} characters."), {
-      MIN_PASSWORD_LENGTH: MIN_PASSWORD_LENGTH,
-    });
+    return resolveMessage(msg`Use at least ${{ MIN_PASSWORD_LENGTH }} characters.`);
   }
-  if (confirmation.length > 0 && password !== confirmation) return resolveMessage(msg("The passwords don't match."));
+  if (confirmation.length > 0 && password !== confirmation)
+    return resolveMessage(msg("The passwords don't match."));
   return null;
 }
 
@@ -32,7 +30,9 @@ type LoadState =
 function invitationErrorMessage(error: unknown): string {
   if (error instanceof BaskuleApiError) {
     if (error.status === 404) {
-      return resolveMessage(msg("This invitation link is not valid, has expired or was already used."));
+      return resolveMessage(
+        msg("This invitation link is not valid, has expired or was already used."),
+      );
     }
     return error.message;
   }
@@ -50,7 +50,10 @@ export function InvitationView({ token }: { readonly token: string | null }) {
   const t = useMessages();
   const [state, setState] = useState<LoadState>(() =>
     token === null
-      ? { status: "invalid", message: t(msg("This link has no invitation in it. Copy the whole link.")) }
+      ? {
+          status: "invalid",
+          message: t(msg("This link has no invitation in it. Copy the whole link.")),
+        }
       : { status: "loading" },
   );
   const [name, setName] = useState("");
@@ -110,11 +113,13 @@ export function InvitationView({ token }: { readonly token: string | null }) {
             <p className="text-sm text-muted-foreground">
               {t(msg("You were invited"))}
               {state.invitation.spaces.length > 0
-                ? t(msg(" to {value1}"), {
-                    value1: state.invitation.spaces
-                      .map((space) => space.name ?? "a space")
-                      .join(", "),
-                  })
+                ? t(
+                    msg` to ${{
+                      value1: state.invitation.spaces
+                        .map((space) => space.name ?? "a space")
+                        .join(", "),
+                    }}`,
+                  )
                 : ""}
               {state.invitation.role === "admin" ? t(msg(" as an administrator")) : ""}
               {t(msg(". Choose the name others will see, then choose how to sign in."))}
@@ -132,7 +137,11 @@ export function InvitationView({ token }: { readonly token: string | null }) {
               <AlertDescription>{state.message}</AlertDescription>
             </Alert>
             <p className="text-sm text-muted-foreground">
-              {t(msg("Ask your administrator for a new link, or sign in if you already have an account."))}
+              {t(
+                msg(
+                  "Ask your administrator for a new link, or sign in if you already have an account.",
+                ),
+              )}
             </p>
             <Button variant="outline" render={<a href="/login" />}>
               {t(msg("Go to sign in"))}
@@ -166,9 +175,7 @@ export function InvitationView({ token }: { readonly token: string | null }) {
                   autoComplete="new-password"
                   required
                   value={password}
-                  hint={t(msg("At least {MIN_PASSWORD_LENGTH} characters."), {
-                    MIN_PASSWORD_LENGTH: MIN_PASSWORD_LENGTH,
-                  })}
+                  hint={t(msg`At least ${{ MIN_PASSWORD_LENGTH }} characters.`)}
                   error={showProblems && password.length < MIN_PASSWORD_LENGTH ? problem : null}
                   onChange={(event) => setPassword(event.currentTarget.value)}
                 />
@@ -222,7 +229,7 @@ export function InvitationView({ token }: { readonly token: string | null }) {
                     );
                 }}
               >
-                {t(msg("Join with {provider}"), { provider: provider.name })}
+                {t(msg`Join with ${{ provider: provider.name }}`)}
               </Button>
             ))}
             {config.data?.password ? (

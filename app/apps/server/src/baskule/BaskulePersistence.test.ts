@@ -3,7 +3,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as SqlClient from "effect/sql/SqlClient";
-import { runMigrations } from "../persistence/Migrations.ts";
+import { migrationManifest, runMigrations } from "../persistence/Migrations.ts";
 import { createBaskule080 } from "../persistence/fixtures/baskule080.ts";
 import { setupInjected } from "./BaskulePersistence.ts";
 
@@ -30,7 +30,7 @@ describe("hosted migration fast path", () => {
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("removes OpenCode storage when the released T3 migration ledger is current", () =>
+  it.effect("keeps the released T3 ledger while upgrading and removes OpenCode storage once", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 116 });
@@ -58,11 +58,15 @@ describe("hosted migration fast path", () => {
       expect(recorded).toEqual([
         { migration_id: 1, name: "RemoveOpenCodeStorage", created_at: expect.anything() },
       ]);
-      expect(yield* t3Ledger).toEqual(releasedLedger);
+      const upgradedLedger = yield* t3Ledger;
+      expect(upgradedLedger.slice(0, releasedLedger.length)).toEqual(releasedLedger);
+      expect(
+        upgradedLedger.slice(releasedLedger.length).map((row) => [row.migration_id, row.name]),
+      ).toEqual(migrationManifest.filter(([id]) => id > 116));
 
       yield* setupInjected(runMigrations());
       expect(yield* baskuleLedger).toEqual(recorded);
-      expect(yield* t3Ledger).toEqual(releasedLedger);
+      expect(yield* t3Ledger).toEqual(upgradedLedger);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 });

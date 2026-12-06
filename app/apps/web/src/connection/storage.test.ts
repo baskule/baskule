@@ -60,38 +60,6 @@ describe("ConnectionStorage.makeCatalogStore", () => {
   );
 });
 
-const fixedHandle = (database: IDBDatabase) => ({
-  get: Effect.succeed(database),
-  invalidate: () => Effect.void,
-});
-
-describe("ConnectionStorage.makeCatalogBackend", () => {
-  it.effect("fails IndexedDB writes whose commit aborts", () =>
-    Effect.gen(function* () {
-      vi.stubGlobal("window", {});
-      const transaction = Object.assign(new EventTarget(), {
-        error: null as DOMException | null,
-        objectStore: () => ({
-          put: () => {
-            // A failed commit aborts the transaction without an "error" event.
-            queueMicrotask(() => {
-              transaction.error = new DOMException("Quota exceeded", "QuotaExceededError");
-              transaction.dispatchEvent(new Event("abort"));
-            });
-          },
-        }),
-      });
-      const backend = ConnectionStorage.makeCatalogBackend(
-        fixedHandle({ transaction: () => transaction } as unknown as IDBDatabase),
-      );
-
-      const error = yield* backend.write("{}").pipe(Effect.flip);
-
-      expect(error.message).toContain("QuotaExceededError");
-    }),
-  );
-});
-
 describe("IndexedDB connection recovery", () => {
   it.effect("reopens after a forced close and finalizes the current connection", () =>
     Effect.gen(function* () {

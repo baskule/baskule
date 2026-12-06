@@ -86,7 +86,7 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
     else
       toastManager.add({
         type: "error",
-        title: remove ? gt("EAS host not removed") : gt("EAS host not saved"),
+        title: remove ? gt`EAS host not removed` : gt`EAS host not saved`,
         description: failureMessage(result.cause),
       });
   };
@@ -328,7 +328,7 @@ function EasDeviceHostEditor(props: {
                   configured={token.kind === "saved"}
                   value={token.kind === "new" ? token.value : ""}
                   disabled={props.busy}
-                  placeholder={t(msg("Optional"))}
+                  placeholder={t(msg`Optional`)}
                   onChange={(event) => {
                     const value = event.target.value;
                     // Emptying the field is not clearing the saved token; the
@@ -348,7 +348,7 @@ function EasDeviceHostEditor(props: {
                     type="button"
                     size="icon-sm"
                     variant="ghost-destructive"
-                    aria-label={t(msg("Clear access token"))}
+                    aria-label={t(msg`Clear access token`)}
                     onClick={() => {
                       setToken({ kind: "cleared" });
                       resetAccount();
@@ -362,10 +362,9 @@ function EasDeviceHostEditor(props: {
             <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5">
               <p role="status" className="min-w-0 text-xs text-muted-foreground">
                 {account.status === "signed-in"
-                  ? t(msg("Signed in as {signedInAs} with {value2}."), {
-                      signedInAs: account.account.signedInAs,
-                      value2: CREDENTIAL_SOURCES[account.account.credentialSource],
-                    })
+                  ? t(
+                      msg`Signed in as ${{ signedInAs: account.account.signedInAs }} with ${{ value2: CREDENTIAL_SOURCES[account.account.credentialSource] }}.`,
+                    )
                   : account.status === "failed"
                     ? account.error
                     : account.status === "checking"
@@ -396,11 +395,11 @@ function EasDeviceHostEditor(props: {
                   });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={t(msg("EAS project"))}>
+                <SelectTrigger size="sm" aria-label={t(msg`EAS project`)}>
                   <SelectValue>
                     {(value: string) =>
                       value === FROM_THREAD_PROJECT
-                        ? t(msg("From the thread's project"))
+                        ? t(msg`From the thread's project`)
                         : (apps.find((app) => app.id === value)?.fullName ?? value)
                     }
                   </SelectValue>

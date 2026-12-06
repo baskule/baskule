@@ -44,7 +44,7 @@ export function GlobalVoiceInputIndicator({
           onClick={() => target.open?.()}
           className="min-w-0 shrink"
         >
-          <span className="truncate">{target.label ?? gt("Untitled thread")}</span>
+          <span className="truncate">{target.label ?? gt`Untitled thread`}</span>
         </Button>
         <ComposerSpeechRecordingPill
           state={state}

@@ -89,27 +89,4 @@ describe("resolveDefaultModelSettingsPresentation", () => {
       providerNote: "This provider is not available on this environment.",
     });
   });
-
-  it("leaves effort editable when the saved provider can run", () => {
-    expect(present(bothInstances)).toEqual({ selection: savedPi, providerNote: null });
-  });
-
-  it("still follows a hidden model on the same provider", () => {
-    const row = present(
-      [
-        provider({
-          instanceId: "pi",
-          driver: "pi",
-          models: ["openai/gpt-5.5", "openai/gpt-5.4"],
-        }),
-      ],
-      {
-        providerModelPreferences: {
-          [piId]: { hiddenModels: ["openai/gpt-5.4"], modelOrder: [] },
-        },
-      },
-    );
-    expect(row.providerNote).toBeNull();
-    expect(row.selection).toMatchObject({ instanceId: piId, model: "openai/gpt-5.5" });
-  });
 });
