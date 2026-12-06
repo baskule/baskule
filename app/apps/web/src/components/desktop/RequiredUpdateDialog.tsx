@@ -45,21 +45,15 @@ function viewDetail(view: RequiredUpdateView, requiredVersion: string): string |
   switch (view.kind) {
     case "managed":
       return resolveMessage(
-        msg("{policy} Ask your administrator to update Baskule to {version}."),
-        {
-          policy: view.detail,
-          version: requiredVersion,
-        },
+        msg`${{ policy: view.detail }} Ask your administrator to update Baskule to ${{ version: requiredVersion }}.`,
       );
     case "manual":
       return resolveMessage(
-        msg("{reason} Download Baskule {version} or newer from the releases page."),
-        {
+        msg`${{
           reason:
             view.detail ??
             resolveMessage(msg("Automatic updates are not available in this build.")),
-          version: requiredVersion,
-        },
+        }} Download Baskule ${{ version: requiredVersion }} or newer from the releases page.`,
       );
     case "checking":
       return resolveMessage(msg("Looking for a compatible update…"));
@@ -152,9 +146,9 @@ export function RequiredUpdateDialog() {
               label:
                 view.percent === null
                   ? resolveMessage(msg("Downloading update…"))
-                  : resolveMessage(msg("Downloading update ({percent}%)"), {
-                      percent: Math.floor(view.percent),
-                    }),
+                  : resolveMessage(
+                      msg`Downloading update (${{ percent: Math.floor(view.percent) }}%)`,
+                    ),
               busy: true,
               run: null,
             }
@@ -177,14 +171,7 @@ export function RequiredUpdateDialog() {
           <AlertDialogTitle>{resolveMessage(msg("Update required"))}</AlertDialogTitle>
           <AlertDialogDescription>
             {resolveMessage(
-              msg(
-                "{installation} requires Baskule {requiredVersion} or newer. This app is version {currentVersion}.",
-              ),
-              {
-                installation: installationName(bridge),
-                requiredVersion,
-                currentVersion: state.currentVersion,
-              },
+              msg`${{ installation: installationName(bridge) }} requires Baskule ${{ requiredVersion }} or newer. This app is version ${{ currentVersion: state.currentVersion }}.`,
             )}
           </AlertDialogDescription>
           {detail === null ? null : <p className="text-muted-foreground text-sm">{detail}</p>}

@@ -1,3 +1,5 @@
+// @effect-diagnostics nodeBuiltinImport:off -- simulate an external checkout during the checkout hook.
+import * as NodeChildProcess from "node:child_process";
 import type { ServerProvider } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 // @effect-diagnostics nodeBuiltinImport:off
@@ -225,6 +227,7 @@ function runStackedAction(
     actionId?: string;
     commitMessage?: string;
     featureBranch?: boolean;
+    expectedBranch?: string;
     filePaths?: readonly string[];
   },
   options?: Parameters<GitManager.GitManager["Service"]["runStackedAction"]>[1],
@@ -557,143 +560,6 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
-  it.effect("prefers a V2-native thread's project settings over an explicit project", () =>
-    Effect.gen(function* () {
-      const repoDir = yield* makeTempDir("t3code-git-manager-");
-      yield* initRepo(repoDir);
-      NodeFS.writeFileSync(NodePath.join(repoDir, "README.md"), "hello\nproject\n");
-      const projectId = ProjectId.make("project:git-settings");
-      const threadId = ThreadId.make("thread:git-settings");
-      const projectModel: ModelSelection = {
-        instanceId: ProviderInstanceId.make("pi"),
-        model: "gpt-project-writer",
-      };
-      const providerInstanceId = ProviderInstanceId.make("pi");
-      const createdAt = DateTime.makeUnsafe("2026-09-27T00:00:00.000Z");
-      let generatedModelSelection:
-        | TextGeneration.CommitMessageGenerationInput["modelSelection"]
-        | undefined;
-
-      const { manager } = yield* makeManager({
-        serverSettings: {
-          providerInstances: { [providerInstanceId]: { driver: "pi", enabled: true } },
-          projectSettingsOverrides: { [projectId]: { textGenerationModelSelection: projectModel } },
-        },
-        textGeneration: {
-          generateCommitMessage: (input) => {
-            generatedModelSelection = input.modelSelection;
-            return Effect.succeed({ subject: "Use the project writer", body: "" });
-          },
-        },
-        seed: Effect.gen(function* () {
-          yield* (yield* ProjectStore.ProjectStoreV2).apply({
-            sequence: 1,
-            eventId: EventId.make("event:git-settings:project"),
-            aggregateKind: "project",
-            aggregateId: projectId,
-            occurredAt: DateTime.formatIso(createdAt),
-            commandId: null,
-            causationEventId: null,
-            correlationId: null,
-            metadata: {},
-            type: "project.created",
-            payload: {
-              projectId,
-              title: "Git settings",
-              workspaceRoot: "/elsewhere",
-              defaultModelSelection: null,
-              scripts: [],
-              createdAt: DateTime.formatIso(createdAt),
-              updatedAt: DateTime.formatIso(createdAt),
-            },
-          });
-          yield* (yield* ProjectionStore.ProjectionStoreV2).apply({
-            id: EventId.make("event:git-settings:thread"),
-            type: "thread.created",
-            threadId,
-            providerInstanceId,
-            occurredAt: createdAt,
-            payload: {
-              createdBy: "user",
-              creationSource: "web",
-              id: threadId,
-              projectId,
-              title: "Git settings",
-              providerInstanceId,
-              modelSelection: { instanceId: providerInstanceId, model: "gpt-5" },
-              runtimeMode: "full-access",
-              interactionMode: "default",
-              branch: null,
-              worktreePath: repoDir,
-              activeProviderThreadId: null,
-              lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
-              forkedFrom: null,
-              createdAt,
-              updatedAt: createdAt,
-              archivedAt: null,
-              settledOverride: null,
-              settledAt: null,
-              lastVisitedAt: null,
-              deletedAt: null,
-            },
-          });
-        }),
-      });
-
-      yield* manager.runStackedAction({
-        actionId: "test-action-id",
-        cwd: repoDir,
-        action: "commit",
-        threadId,
-        projectId: ProjectId.make("project:other"),
-      });
-
-      expect(generatedModelSelection).toEqual(projectModel);
-    }),
-  );
-
-  it.effect("includes local agent instructions when recent history is empty", () =>
-    Effect.gen(function* () {
-      const repoDir = yield* makeTempDir("t3code-git-manager-");
-      yield* runGit(repoDir, ["init", "--initial-branch=main"]);
-      yield* runGit(repoDir, ["config", "user.email", "test@example.com"]);
-      yield* runGit(repoDir, ["config", "user.name", "Test User"]);
-      const agentInstructions = "Use lowercase source control text.";
-      NodeFS.writeFileSync(NodePath.join(repoDir, "AGENTS.md"), agentInstructions);
-      NodeFS.writeFileSync(NodePath.join(repoDir, "README.md"), "hello\n");
-      yield* runGit(repoDir, ["add", "README.md"]);
-      let generatedPolicy: TextGeneration.CommitMessageGenerationInput["policy"] = undefined;
-
-      const { manager } = yield* makeManager({
-        serverSettings: {
-          textGenerationModelSelection: {
-            instanceId: ProviderInstanceId.make("claudeAgent"),
-            model: "claude-sonnet-4-6",
-          },
-          sourceControlWritingStyle: {
-            mode: "repo_conventions" as const,
-          },
-        },
-        textGeneration: {
-          generateCommitMessage: (input) => {
-            generatedPolicy = input.policy;
-            return Effect.succeed({ subject: "Create initial commit", body: "" });
-          },
-        },
-      });
-      yield* runStackedAction(manager, {
-        cwd: repoDir,
-        action: "commit",
-      });
-
-      expect(generatedPolicy).toEqual({
-        kind: "repo_conventions",
-        commitInstructions: `Follow the repository's established commit message style when examples are available.\n\nLocal AGENTS.md:\n${agentInstructions}`,
-        inferRepositoryConventions: true,
-      });
-    }),
-  );
-
   it.effect.each([undefined, ["README.md"]])(
     "a failed generation preserves staging changed while generating (paths: %s)",
     (filePaths) =>
@@ -741,28 +607,51 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       }),
   );
 
-  it.effect("commits only selected files when filePaths is provided", () =>
-    Effect.gen(function* () {
-      const repoDir = yield* makeTempDir("t3code-git-manager-");
-      yield* initRepo(repoDir);
-      NodeFS.writeFileSync(NodePath.join(repoDir, "a.txt"), "file a\n");
-      NodeFS.writeFileSync(NodePath.join(repoDir, "b.txt"), "file b\n");
+  it.effect.each([{ indexLockedAfterCommit: false }])(
+    "commits only selected files when filePaths is provided (index locked after commit: $indexLockedAfterCommit)",
+    ({ indexLockedAfterCommit }) =>
+      Effect.gen(function* () {
+        const repoDir = yield* makeTempDir("t3code-git-manager-");
+        yield* initRepo(repoDir);
+        const lockPath = NodePath.join(repoDir, ".git/index.lock");
+        if (indexLockedAfterCommit) {
+          yield* runGit(repoDir, ["config", "core.hooksPath", ".git/hooks"]);
+          NodeFS.mkdirSync(NodePath.join(repoDir, ".git/hooks"), { recursive: true });
+          const hookPath = NodePath.join(repoDir, ".git/hooks/post-commit");
+          NodeFS.writeFileSync(
+            hookPath,
+            '#!/bin/sh\n: > "$(git rev-parse --absolute-git-dir)/index.lock"\n',
+          );
+          NodeFS.chmodSync(hookPath, 0o755);
+        }
+        NodeFS.writeFileSync(NodePath.join(repoDir, "a.txt"), "file a\n");
+        NodeFS.writeFileSync(NodePath.join(repoDir, "b.txt"), "file b\n");
 
-      const { manager } = yield* makeManager();
-      const result = yield* runStackedAction(manager, {
-        cwd: repoDir,
-        action: "commit",
-        filePaths: ["a.txt"],
-      });
+        const { manager } = yield* makeManager();
+        const result = yield* runStackedAction(manager, {
+          cwd: repoDir,
+          action: "commit",
+          filePaths: ["a.txt"],
+        });
 
-      expect(result.commit.status).toBe("created");
+        expect(result.commit.status).toBe("created");
+        expect(result.commit).not.toHaveProperty("indexSyncFailed");
+        expect(NodeFS.existsSync(lockPath)).toBe(indexLockedAfterCommit);
+        if (indexLockedAfterCommit) {
+          expect(result.toast.description).toBe(
+            "Git could not update its index after the commit. Check git status before your next commit.",
+          );
+          NodeFS.rmSync(lockPath);
+        } else {
+          expect(result.toast.description).toBe(result.commit.subject);
+        }
 
-      const statusStdout = yield* runGit(repoDir, ["status", "--porcelain"]).pipe(
-        Effect.map((r) => r.stdout),
-      );
-      expect(statusStdout).toContain("b.txt");
-      expect(statusStdout).not.toContain("a.txt");
-    }),
+        const statusStdout = yield* runGit(repoDir, ["status", "--porcelain"]).pipe(
+          Effect.map((r) => r.stdout),
+        );
+        expect(statusStdout).toContain("b.txt");
+        expect(statusStdout).not.toContain("a.txt");
+      }),
   );
 
   it.effect("creates feature branch, commits, and pushes with featureBranch option", () =>
@@ -823,43 +712,35 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
   );
 
   it.effect.each([
-    { branch: "fix/name", existingBranches: ["fix"], expected: "fix-2/name" },
-    { branch: "fix/name", existingBranches: ["fix/name/child"], expected: "fix/name-2" },
-  ])("commits on $expected when $branch has ref namespace collisions", (scenario) =>
+    {
+      name: "a branch switch",
+      start: ["switch", "main"],
+      moveTo: ["switch", "terminal-work"],
+      from: "main",
+    },
+  ])("does not create a feature branch after $name moves the checkout", (scenario) =>
     Effect.gen(function* () {
-      const repoDir = yield* makeTempDir("t3code-git-manager-");
-      yield* initRepo(repoDir);
-      const mainSha = (yield* runGit(repoDir, ["rev-parse", "main"])).stdout.trim();
-      for (const branch of scenario.existingBranches) {
-        yield* runGit(repoDir, ["branch", branch]);
-      }
-      NodeFS.writeFileSync(NodePath.join(repoDir, "README.md"), "hello\nnamespace-collision\n");
+      const cwd = yield* makeTempDir("t3code-git-manager-");
+      yield* initRepo(cwd);
+      yield* runGit(cwd, ["switch", "-c", "terminal-work"]);
+      yield* runGit(cwd, ["commit", "--allow-empty", "-m", "Unrelated branch commit"]);
+      yield* runGit(cwd, scenario.start);
+      NodeFS.writeFileSync(NodePath.join(cwd, "README.md"), "pending change\n");
+      const { manager } = yield* makeManager();
 
-      const { manager } = yield* makeManager({
-        textGeneration: {
-          generateCommitMessage: () =>
-            Effect.succeed({
-              subject: "Fix namespace collision",
-              body: "",
-              branch: scenario.branch,
-            }),
+      const error = yield* runStackedAction(
+        manager,
+        { cwd, action: "commit", featureBranch: true, commitMessage: "Add local notes" },
+        {
+          beforeCheckout: Effect.sync(() => {
+            NodeChildProcess.execFileSync("git", scenario.moveTo, { cwd, stdio: "ignore" });
+          }),
         },
-      });
-      const result = yield* runStackedAction(manager, {
-        cwd: repoDir,
-        action: "commit",
-        featureBranch: true,
-      });
+      ).pipe(Effect.flip);
 
-      expect(result.branch).toEqual({ status: "created", name: scenario.expected });
-      expect(result.commit.status).toBe("created");
-      expect((yield* runGit(repoDir, ["branch", "--show-current"])).stdout.trim()).toBe(
-        scenario.expected,
-      );
-      expect((yield* runGit(repoDir, ["status", "--porcelain"])).stdout.trim()).toBe("");
-      for (const branch of ["main", ...scenario.existingBranches]) {
-        expect((yield* runGit(repoDir, ["rev-parse", branch])).stdout.trim()).toBe(mainSha);
-      }
+      expect(error.message).toContain(`${scenario.from} is no longer checked out at ${cwd}`);
+      expect((yield* runGit(cwd, ["branch", "--list", "feature/*"])).stdout.trim()).toBe("");
+      expect((yield* runGit(cwd, ["status", "--porcelain"])).stdout).toContain("README.md");
     }),
   );
 

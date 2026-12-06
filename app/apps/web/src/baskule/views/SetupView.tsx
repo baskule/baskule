@@ -1,6 +1,5 @@
 import { useMessages, msg } from "gt-react";
 
-
 // baskule: the one-time setup link (`/setup#token=…`) creates a new installation's first administrator.
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -93,11 +92,16 @@ function SetupScreen({ token }: { readonly token: string | null }) {
         if (cause instanceof BaskuleApiError && cause.code === "bad_origin") {
           setOutcome("bad_origin");
           setError(
-            t(msg("Setup was blocked by the origin check. Configure BASKULE_TRUSTED_PROXIES or PUBLIC_ORIGINS.")),
+            t(
+              msg(
+                "Setup was blocked by the origin check. Configure BASKULE_TRUSTED_PROXIES or PUBLIC_ORIGINS.",
+              ),
+            ),
           );
         } else if (refusal === 403) setOutcome("bad_token");
         else if (refusal === 409) setOutcome("already_set_up");
-        else if (refusal === 429) setError(t(msg("Too many attempts. Wait a minute and try again.")));
+        else if (refusal === 429)
+          setError(t(msg("Too many attempts. Wait a minute and try again.")));
         else setError(errorText(cause, t(msg("Setup failed. Try again."))));
         setSubmitting(false);
         return null;
@@ -128,19 +132,31 @@ function SetupScreen({ token }: { readonly token: string | null }) {
           </h1>
           {view === "already_set_up" ? (
             <p className="text-sm text-muted-foreground">
-              {t(msg("This installation already has an administrator. Sign in, or ask an administrator to invite you."))}
+              {t(
+                msg(
+                  "This installation already has an administrator. Sign in, or ask an administrator to invite you.",
+                ),
+              )}
             </p>
           ) : view === "created" ? (
             <p className="text-sm text-muted-foreground">
-              {t(msg("Your administrator account is ready. Sign in with your organization account as {email}."), {
-                  email: email.trim(),
-                })}
+              {t(
+                msg`Your administrator account is ready. Sign in with your organization account as ${{ email: email.trim() }}.`,
+              )}
             </p>
           ) : view === "form" ? (
             <p className="text-sm text-muted-foreground">
               {passwordMode
-                ? t(msg("Create the first administrator account. You can invite everyone else afterwards."))
-                : t(msg("Create the first administrator account, then sign in with your organization account using the same email."))}
+                ? t(
+                    msg(
+                      "Create the first administrator account. You can invite everyone else afterwards.",
+                    ),
+                  )
+                : t(
+                    msg(
+                      "Create the first administrator account, then sign in with your organization account using the same email.",
+                    ),
+                  )}
             </p>
           ) : null}
         </div>
@@ -168,11 +184,17 @@ function SetupScreen({ token }: { readonly token: string | null }) {
               <AlertDescription>
                 {token === null
                   ? t(msg("This link has no setup token in it. Copy the whole link."))
-                  : t(msg("This setup link is not valid. Use the latest link from the setup logs."))}
+                  : t(
+                      msg("This setup link is not valid. Use the latest link from the setup logs."),
+                    )}
               </AlertDescription>
             </Alert>
             <p className="text-sm text-muted-foreground">
-              {t(msg("On the server, run this command in the Baskule folder to print the setup link."))}
+              {t(
+                msg(
+                  "On the server, run this command in the Baskule folder to print the setup link.",
+                ),
+              )}
             </p>
             <CopyField label={t(msg("Command"))} value={SETUP_LINK_COMMAND} />
           </div>
@@ -209,9 +231,7 @@ function SetupScreen({ token }: { readonly token: string | null }) {
                   autoComplete="new-password"
                   required
                   value={password}
-                  hint={t(msg("At least {MIN_PASSWORD_LENGTH} characters."), {
-                    MIN_PASSWORD_LENGTH: MIN_PASSWORD_LENGTH,
-                  })}
+                  hint={t(msg`At least ${{ MIN_PASSWORD_LENGTH }} characters.`)}
                   error={showProblems && password.length < MIN_PASSWORD_LENGTH ? problem : null}
                   onChange={(event) => setPassword(event.currentTarget.value)}
                 />

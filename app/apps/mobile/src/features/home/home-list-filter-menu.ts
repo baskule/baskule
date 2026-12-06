@@ -76,7 +76,7 @@ export function buildHomeListFilterMenuItems(
   if (visible.projects.length > 0) {
     items.push({
       id: "project",
-      title: resolve(msg("Project", { $context: "filter menu heading" })),
+      title: resolve(msg({ context: "filter menu heading" })`Project`),
       items: [
         {
           id: "project:all",

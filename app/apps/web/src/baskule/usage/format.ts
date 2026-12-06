@@ -8,8 +8,6 @@ import type { UsageProviderKind } from "@t3tools/contracts";
 import { formatTokens as formatTokensFixed, formatUsd } from "@t3tools/shared/usageFormat";
 import type { DailyTotals } from "@t3tools/shared/usageMerge";
 
-
-
 import { PROVIDER_PRESENTATION } from "../../components/usage/usageProviders";
 import type { UsageDaily, UsageWindow, UsageWindowStatus } from "./api";
 
@@ -83,17 +81,15 @@ export function limitAmounts(status: UsageWindowStatus): string {
   const parts: string[] = [];
   if (status.limit.tokens !== undefined)
     parts.push(
-      resolveMessage(msg("{used} of {limit} tokens"), {
-        used: formatTokens(status.used.tokens),
-        limit: formatTokens(status.limit.tokens),
-      }),
+      resolveMessage(
+        msg`${{ used: formatTokens(status.used.tokens) }} of ${{ limit: formatTokens(status.limit.tokens) }} tokens`,
+      ),
     );
   if (status.limit.costUsd !== undefined)
     parts.push(
-      resolveMessage(msg("{used} of {limit}"), {
-        used: formatUsd(status.used.costUsd),
-        limit: formatUsd(status.limit.costUsd),
-      }),
+      resolveMessage(
+        msg`${{ used: formatUsd(status.used.costUsd) }} of ${{ limit: formatUsd(status.limit.costUsd) }}`,
+      ),
     );
   return parts.join(" · ");
 }
@@ -111,13 +107,13 @@ export function formatResetTime(iso: string, now: number, locale?: string): stri
     time,
   );
   const days = localDay(time) - localDay(now);
-  if (days <= 0) return resolveMessage(msg("today at {time}"), { time: clock });
-  if (days === 1) return resolveMessage(msg("tomorrow at {time}"), { time: clock });
+  if (days <= 0) return resolveMessage(msg`today at ${{ time: clock }}`);
+  if (days === 1) return resolveMessage(msg`tomorrow at ${{ time: clock }}`);
   const day =
     days < 7
       ? new Intl.DateTimeFormat(locale, { weekday: "long" }).format(time)
       : new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(time);
-  return resolveMessage(msg("{day} at {time}"), { day, time: clock });
+  return resolveMessage(msg`${{ day }} at ${{ time: clock }}`);
 }
 
 /** "Resets today at 01:00." or, once blocked, when messages can be sent again. */
@@ -128,8 +124,8 @@ export function resetSentence(
 ): string {
   const when = formatResetTime(status.resetsAt, now, locale);
   return status.blocked
-    ? resolveMessage(msg("You can send messages again {when}."), { when })
-    : resolveMessage(msg("Resets {when}."), { when });
+    ? resolveMessage(msg`You can send messages again ${{ when }}.`)
+    : resolveMessage(msg`Resets ${{ when }}.`);
 }
 
 const CHART_PROVIDER: UsageProviderKind = "pi";

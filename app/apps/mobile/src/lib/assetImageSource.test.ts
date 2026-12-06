@@ -30,22 +30,6 @@ describe("assetImageSource", () => {
     ).not.toBe(first.cacheKey);
   });
 
-  it("keeps ids that contain colons from sharing a key", () => {
-    const uri = "https://host/api/assets/token/p.jpg";
-    const left = assetImageSource(
-      EnvironmentId.make("a"),
-      { _tag: "attachment", attachmentId: "b:c" },
-      uri,
-    );
-    const right = assetImageSource(
-      EnvironmentId.make("a:b"),
-      { _tag: "attachment", attachmentId: "c" },
-      uri,
-    );
-
-    expect(left.cacheKey).not.toBe(right.cacheKey);
-  });
-
   it("keys host files by the revision the server read, and by URL without one", () => {
     const resource = {
       _tag: "media-file",

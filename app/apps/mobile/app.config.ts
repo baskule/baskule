@@ -1,11 +1,17 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Expo evaluates this synchronous Node configuration before the app runtime.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import { hashMessage } from "gt-i18n/internal";
+import { mFallback } from "gt-i18n";
+import defaultMessages from "./src/i18n/translations/en.json";
 import gtConfig from "./gt.config.json";
 import { nativePermissionMessages } from "./src/i18n/nativePermissions.ts";
 import type { ExpoConfig } from "expo/config";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+const permissionKeyByText = new Map(
+  Object.entries(defaultMessages).flatMap(([key, text]) =>
+    typeof text === "string" ? [[text, key] as const] : [],
+  ),
+);
 const nativeLocales = Object.fromEntries(
   [gtConfig.defaultLocale, ...gtConfig.locales].map((locale) => {
     const translations: Record<string, unknown> = JSON.parse(
@@ -19,8 +25,10 @@ const nativeLocales = Object.fromEntries(
       {
         ios: Object.fromEntries(
           Object.entries(nativePermissionMessages).map(([key, source]) => {
-            const translation = translations[hashMessage(source, { $format: "ICU" })];
-            return [key, typeof translation === "string" ? translation : source];
+            const text = mFallback(source);
+            const messageKey = permissionKeyByText.get(text);
+            const translation = messageKey === undefined ? undefined : translations[messageKey];
+            return [key, typeof translation === "string" ? translation : text];
           }),
         ),
       },
@@ -160,6 +168,11 @@ const dmSansFonts = {
   bold: "@expo-google-fonts/dm-sans/700Bold/DMSans_700Bold.ttf",
 } as const;
 
+const mesloFonts = {
+  regular: "./assets/fonts/MesloLGS-NF-Regular.ttf",
+  bold: "./assets/fonts/MesloLGS-NF-Bold.ttf",
+} as const;
+
 const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   "expo-widgets",
   {
@@ -260,8 +273,7 @@ const config: ExpoConfig = {
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: true,
       },
-      NSLocalNetworkUsageDescription:
-        nativePermissionMessages.NSLocalNetworkUsageDescription,
+      NSLocalNetworkUsageDescription: nativePermissionMessages.NSLocalNetworkUsageDescription,
       NSPhotoLibraryAddUsageDescription: nativePermissionMessages.NSPhotoLibraryAddUsageDescription,
       // System picture in picture needs background audio to start and survive outside the app.
       UIBackgroundModes: ["audio"],
@@ -308,7 +320,13 @@ const config: ExpoConfig = {
       "expo-font",
       {
         ios: {
-          fonts: [dmSansFonts.regular, dmSansFonts.medium, dmSansFonts.bold],
+          fonts: [
+            dmSansFonts.regular,
+            dmSansFonts.medium,
+            dmSansFonts.bold,
+            mesloFonts.regular,
+            mesloFonts.bold,
+          ],
         },
         android: {
           fonts: [
@@ -327,6 +345,14 @@ const config: ExpoConfig = {
               fontDefinitions: [
                 { path: dmSansFonts.bold, weight: 400 },
                 { path: dmSansFonts.bold, weight: 700 },
+              ],
+            },
+            {
+              // One family for both weights, as on iOS, so fontWeight picks the bold file.
+              fontFamily: "MesloLGS-NF-Regular",
+              fontDefinitions: [
+                { path: mesloFonts.regular, weight: 400 },
+                { path: mesloFonts.bold, weight: 700 },
               ],
             },
           ],
@@ -375,8 +401,7 @@ const config: ExpoConfig = {
     [
       "expo-camera",
       {
-        cameraPermission:
-          nativePermissionMessages.NSCameraUsageDescription,
+        cameraPermission: nativePermissionMessages.NSCameraUsageDescription,
         microphonePermission: nativePermissionMessages.NSMicrophoneUsageDescription,
         barcodeScannerEnabled: true,
         recordAudioAndroid: false,
@@ -392,19 +417,9 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
-        image: variant.assets.splashIcon,
-        resizeMode: "contain",
         backgroundColor: "#ffffff",
-        imageWidth: 288,
         dark: {
-          image: variant.assets.splashIconInverse,
           backgroundColor: "#0a0a0a",
-        },
-        android: {
-          // Android 12+ masks the central two thirds of the 288dp canvas; the transparent wordmark stays inside it.
-          image: variant.assets.splashIcon,
-          imageWidth: 288,
-          dark: { image: variant.assets.splashIconInverse },
         },
       },
     ],

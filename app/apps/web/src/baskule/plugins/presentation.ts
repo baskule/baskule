@@ -13,8 +13,6 @@ import type {
   SkippedKind,
 } from "@t3tools/contracts/baskule-plugins";
 
-
-
 export function categoryLabel(category: PluginCategory): string {
   switch (category) {
     case "productivity":
@@ -77,9 +75,9 @@ export function authText(auth: ServerAuth): string {
     case "oauth":
       return resolveMessage(msg("Each person signs in with their own account"));
     case "provider":
-      return resolveMessage(msg("Each person connects their account on {provider}"), {
-        provider: providerName(auth.provider),
-      });
+      return resolveMessage(
+        msg`Each person connects their account on ${{ provider: providerName(auth.provider) }}`,
+      );
   }
 }
 
@@ -92,9 +90,7 @@ export function setupText(setup: ServerSetup): string {
     case "needs_oauth_client":
       return resolveMessage(msg("Needs sign-in setup"));
     case "needs_provider":
-      return resolveMessage(msg("Needs {provider}"), {
-        provider: providerName(setup.provider),
-      });
+      return resolveMessage(msg`Needs ${{ provider: providerName(setup.provider) }}`);
   }
 }
 

@@ -1,7 +1,6 @@
 import { m as resolveMessage } from "../i18n/messages";
 import { msg } from "gt-react";
 
-
 // baskule: typed client for the Baskule front (Worker + ControlCell).
 // Same origin, cookie session (Better Auth at `/auth/*`); our API at `/api/baskule/*`.
 // Wire shapes: platform/README.md ("/api/baskule") and platform/src/control/service.ts.
@@ -179,7 +178,9 @@ const CODE_MESSAGES: Record<string, string> = {
     return resolveMessage(msg("Use a password of at least 8 characters."));
   },
   get invalid_invitation() {
-    return resolveMessage(msg("This invitation link is not valid, has expired or was already used."));
+    return resolveMessage(
+      msg("This invitation link is not valid, has expired or was already used."),
+    );
   },
   get space_wipe_failed() {
     return resolveMessage(msg("The space could not be wiped. Try again."));
@@ -212,7 +213,11 @@ const CODE_MESSAGES: Record<string, string> = {
     return resolveMessage(msg("The recording could not be transcribed. Try again."));
   },
   get transcription_key_rejected() {
-    return resolveMessage(msg("The transcription provider rejected the API key. Ask an admin to check AI → Voice input."));
+    return resolveMessage(
+      msg(
+        "The transcription provider rejected the API key. Ask an admin to check AI → Voice input.",
+      ),
+    );
   },
   get shared_api_key() {
     return resolveMessage(msg("This key is shared with chat. Change it on AI → Models."));
@@ -258,9 +263,10 @@ export function messageFromBody(
     if (code) return { message: code.replaceAll("_", " "), code };
   }
   if (status === 401) return { message: resolveMessage(msg("You are signed out.")), code: null };
-  if (status === 403) return { message: resolveMessage(msg("You don't have permission to do that.")), code: null };
+  if (status === 403)
+    return { message: resolveMessage(msg("You don't have permission to do that.")), code: null };
   if (status === 404) return { message: resolveMessage(msg("Not found.")), code: null };
-  return { message: resolveMessage(msg("The server answered {status}."), { status: status }), code: null };
+  return { message: resolveMessage(msg`The server answered ${{ status }}.`), code: null };
 }
 
 /** A JSON body, or a Blob sent as is with its own type as content-type. */

@@ -32,7 +32,7 @@ export function TeamSpacesPage() {
     <>
       <PageSection
         title={
-          spaces.data ? t(msg("Team spaces ({length})"), { length: team.length }) : t(msg("Team spaces"))
+          spaces.data ? t(msg`Team spaces (${{ length: team.length }})`) : t(msg("Team spaces"))
         }
         action={
           <Button size="sm" onClick={() => openCreateSpace(reload)}>
@@ -58,7 +58,8 @@ export function TeamSpacesPage() {
             trailing={
               <>
                 <Badge variant="secondary">
-                  {space.memberCount} {space.memberCount === 1 ? t(msg("member")) : t(msg("members"))}
+                  {space.memberCount}{" "}
+                  {space.memberCount === 1 ? t(msg("member")) : t(msg("members"))}
                 </Badge>
                 <Button
                   variant="outline"

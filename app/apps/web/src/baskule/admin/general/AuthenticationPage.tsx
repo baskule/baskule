@@ -28,7 +28,11 @@ export function AuthenticationPage() {
       {anonymous ? (
         <Alert>
           <AlertDescription>
-            {t(msg("Anonymous test installation. Everyone shares this workspace and can administer it."))}
+            {t(
+              msg(
+                "Anonymous test installation. Everyone shares this workspace and can administer it.",
+              ),
+            )}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -48,8 +52,16 @@ export function AuthenticationPage() {
           </span>
           <span className="text-xs text-muted-foreground">
             {anonymous
-              ? t(msg("Anyone who can open this address uses the shared workspace, without signing in."))
-              : t(msg("Invite people under People → Users, or allow Google signup for your domains below."))}
+              ? t(
+                  msg(
+                    "Anyone who can open this address uses the shared workspace, without signing in.",
+                  ),
+                )
+              : t(
+                  msg(
+                    "Invite people under People → Users, or allow Google signup for your domains below.",
+                  ),
+                )}
           </span>
         </PageRow>
       </PageSection>
@@ -77,7 +89,11 @@ export function AuthenticationPage() {
             >
               <span className="text-sm text-foreground">{t(msg("Email and password"))}</span>
               <span className="text-xs text-muted-foreground">
-                {t(msg("People sign in with the password you set or that they chose from an invitation."))}
+                {t(
+                  msg(
+                    "People sign in with the password you set or that they chose from an invitation.",
+                  ),
+                )}
               </span>
             </PageRow>
           ) : null}
@@ -103,9 +119,9 @@ export function AuthenticationPage() {
                   value={`${window.desktopBridge?.getBaskuleServer?.() ?? window.location.origin}/auth/callback/${provider.id}`}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {t(msg("Register this address at {provider} as the redirect URL."), {
-                    provider: provider.name,
-                  })}
+                  {t(
+                    msg`Register this address at ${{ provider: provider.name }} as the redirect URL.`,
+                  )}
                 </p>
               </div>
             </div>
@@ -144,7 +160,11 @@ function GoogleSignupForm({ initial }: { readonly initial: BaskuleAdminSettings 
     <form onSubmit={(event) => void submit(event)}>
       <PageSection
         title={t(msg("Google signup"))}
-        description={t(msg("Changes apply immediately. New users become members with their own personal workspace."))}
+        description={t(
+          msg(
+            "Changes apply immediately. New users become members with their own personal workspace.",
+          ),
+        )}
       >
         <fieldset disabled={busy} className="flex flex-col gap-4 p-4">
           <FormField
@@ -153,7 +173,11 @@ function GoogleSignupForm({ initial }: { readonly initial: BaskuleAdminSettings 
             value={domains}
             onChange={(event) => setDomains(event.currentTarget.value)}
             placeholder="company.com"
-            hint={t(msg("Separate domains with commas. Leave empty to require invitations. Google must verify the email and its Workspace domain."))}
+            hint={t(
+              msg(
+                "Separate domains with commas. Leave empty to require invitations. Google must verify the email and its Workspace domain.",
+              ),
+            )}
           />
           {error ? (
             <Alert variant="error" role="alert">

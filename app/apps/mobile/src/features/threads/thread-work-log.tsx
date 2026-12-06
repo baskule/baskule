@@ -1,3 +1,4 @@
+import { Atom } from "effect/reactivity";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { assetImageCachePolicy } from "../../lib/assetImageSource";
 
@@ -16,9 +17,10 @@ import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command
 import {
   getQuestionAnswerPreview,
   hasQuestionAnswer,
+  userInputRequestQuestions,
 } from "@t3tools/client-runtime/work-log/user-input";
 import * as Haptics from "expo-haptics";
-import { T, useGT, useMessages } from "gt-react-native";
+import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { Image } from "expo-image";
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { MaskedView } from "@expo/ui/community/masked-view";
@@ -50,15 +52,17 @@ import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
   type RunId,
+  type ScopedThreadRef,
   type ThreadId,
+  MessageId,
   type ToolActivityIcon,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { toolActivityFaviconUrl } from "@t3tools/shared/favicon";
-import { isJavaScriptReplTool } from "@t3tools/shared/toolActivity";
 import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
 import { highlightCommand, type HighlightedLines, withTokenStarts } from "../../lib/highlights";
 import {
@@ -77,9 +81,11 @@ import {
   formatItemFullDetail,
   type ThreadFeedActivity,
   workEntryRowLabel,
-} from "../../lib/threadActivity";
+} from "@t3tools/client-runtime/work-log/thread-feed";
 import {
   isJsonToolText,
+  threadReadTarget,
+  toolArgumentLanguage,
   toolCallLines,
   turnItemOutputImages,
   turnItemOutputText,
@@ -113,6 +119,10 @@ import Animated, {
 import { useAssetUrl } from "../../state/assets";
 
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
+import { useThreadShell } from "../../state/entities";
+import { environmentPresentations } from "../../state/presentation";
+import { orchestrationEnvironment } from "../../state/orchestration";
+import { useEnvironmentQuery } from "../../state/query";
 import { startShimmerSteps } from "./work-shimmer-steps";
 
 const SHIMMER_WIDTH = 72;
@@ -489,7 +499,7 @@ interface ThreadWorkLogProps {
   /** `groupId` is the group a lone call stands in for; it opens and closes with the row. */
   readonly onToggleRow: (rowId: string, anchorKey: string, groupId?: string) => void;
   readonly renderImage: MarkdownImageRenderer;
-  readonly renderReasoning: (text: string) => ReactNode;
+  readonly renderReasoning: (text: string, sourceId?: MessageId) => ReactNode;
   readonly onPressPreview: (source: FilePreviewSource) => void;
 }
 
@@ -523,7 +533,7 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
         environmentId={props.environmentId}
         workspaceRoot={props.workspaceRoot}
         markdown={plan.markdown}
-        renderMarkdown={props.renderReasoning}
+        renderMarkdown={(text) => props.renderReasoning(text, MessageId.make(plan.id))}
       />
     );
   }
@@ -786,12 +796,18 @@ function WorkspacePreparationRetryButton(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly runId: RunId;
+  readonly inline?: boolean;
 }) {
   const retryable = useAtomValue(
     environmentThreadDetails.threadAtom(scopeThreadRef(props.environmentId, props.threadId)),
     (thread) => {
-      const run = thread?.projection.runs.find((candidate) => candidate.id === props.runId);
-      return run?.status === "failed" && run.workspacePreparation !== undefined;
+      const projection = thread?.projection;
+      const run = projection?.runs.find((candidate) => candidate.id === props.runId);
+      return (
+        projection !== undefined &&
+        run !== undefined &&
+        workspacePreparationRetryRunIds([run], projection.turnItems).has(run.id)
+      );
     },
   );
   const gt = useGT();
@@ -799,11 +815,11 @@ function WorkspacePreparationRetryButton(props: {
   const [busy, setBusy] = useState(false);
   if (!retryable) return null;
   return (
-    <View className="ml-7 mt-2">
+    <View className={props.inline ? "shrink-0" : "ml-7 mt-2"}>
       <Button
-        label={gt("Retry")}
+        label={gt`Retry`}
         tone="secondary"
-        accessibilityLabel={gt("Retry workspace preparation")}
+        accessibilityLabel={gt`Retry workspace preparation`}
         disabled={busy}
         onPress={() => {
           setBusy(true);
@@ -876,6 +892,30 @@ function HighlightedCodeText({
 }
 
 // Rows that aren't sign-in notices read this, so every row reads an atom.
+const NO_TARGET_ENVIRONMENT = Atom.make(null);
+
+function ThreadReadWorkLogLink(props: {
+  readonly target: ScopedThreadRef;
+  readonly sourceEnvironmentId: EnvironmentId;
+  readonly title: string;
+  readonly linked: boolean;
+  readonly checkLinked: boolean;
+  readonly iconColor: ColorValue;
+}) {
+  const gt = useGT();
+  const open = useOpenLinkedThread();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={gt`Open thread ${{ title: props.title }}`}
+      hitSlop={6}
+      className="size-7 shrink-0 items-center justify-center rounded-md active:bg-subtle"
+      onPress={() => open(props.target)}
+    >
+      <SymbolView name="arrow.up.right" size={12} tintColor={props.iconColor} type="monochrome" />
+    </Pressable>
+  );
+}
 
 const ThreadWorkLogRow = function ThreadWorkLogRow(
   props: Omit<
@@ -897,6 +937,31 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const gt = useGT();
   const messages = useMessages();
   const openLinkedThread = useOpenLinkedThread();
+  const readTarget = threadReadTarget(row.projectedItem.item, props.environmentId);
+  const readRef = readTarget?.ref ?? null;
+  const remoteRead = readRef !== null && readRef.environmentId !== props.environmentId;
+  const targetConnectionPhase = useAtomValue(
+    remoteRead
+      ? environmentPresentations.presentationAtom(readRef.environmentId)
+      : NO_TARGET_ENVIRONMENT,
+    (environment) => environment?.connection.phase ?? null,
+  );
+  const targetConnected = targetConnectionPhase === "connected";
+  const readShell = useThreadShell(readRef);
+  const readTitleLookup = useEnvironmentQuery(
+    readRef && readShell === null && (!remoteRead || targetConnected)
+      ? orchestrationEnvironment.threadTitles({
+          environmentId: readRef.environmentId,
+          input: { threadIds: [readRef.threadId] },
+        })
+      : null,
+  );
+  const lookedUpTitle = readRef ? readTitleLookup.data?.[readRef.threadId] : undefined;
+  const readTitle =
+    readShell?.title.trim() ||
+    (typeof lookedUpTitle === "string" ? lookedUpTitle.trim() : "") ||
+    readTarget?.title;
+
   const streamsOutput =
     useCommandOutputStreaming(props.environmentId) &&
     row.projectedItem.item.type === "command_execution";
@@ -921,20 +986,17 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       : null;
     const label = warning
       ? resetTime
-        ? gt("Usage limit reached. Retry after {resetTime}.", { resetTime })
-        : gt("Usage limit reached.")
+        ? gt`Usage limit reached. Retry after ${{ resetTime }}.`
+        : gt`Usage limit reached.`
       : row.summary;
     const errorRow = (
       <WorkLogPressable
         accessibilityLabel={
           warning
             ? label
-            : gt("{summary}: {message}", {
-                summary: row.summary,
-                message: failureItem.failure.message,
-              })
+            : gt`${{ summary: row.summary }}: ${{ message: failureItem.failure.message }}`
         }
-        accessibilityHint={gt("Long press to copy.")}
+        accessibilityHint={gt`Long press to copy.`}
         onLongPress={() => props.onCopyRow(row.id, row.getCopyText())}
       >
         <View className="flex-1 py-1">
@@ -996,7 +1058,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         {errorRow}
         <View className="ml-7 mt-1.5 pb-1">
           <Button
-            label={gt("Verify Google account")}
+            label={gt`Verify Google account`}
             size="compact"
             tone="secondary"
             onPress={() => void tryOpenExternalUrl(verificationUrl, "provider-auth")}
@@ -1029,7 +1091,11 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       ? shownItem.exitCode
       : null;
   const fullDetail =
-    expanded && !reasoning && !call && !row.workEntry.questionAnswer
+    expanded &&
+    !reasoning &&
+    !call &&
+    !row.workEntry.questionAnswer &&
+    !(shownItem.type === "notification" && row.fetchesDetail)
       ? fetchedItem && !isRead
         ? formatItemFullDetail(row.projectedItem, fetchedItem)
         : row.getFullDetail()
@@ -1043,13 +1109,17 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         ? turnItemOutputText(shownItem)
         : fetchedItem
           ? (turnItemOutputText(fetchedItem) ??
-            (outputImages.length > 0 || viewedImagePath ? null : gt("No output.")))
+            (fetchedItem.type === "notification"
+              ? fetchedItem.summary
+              : outputImages.length > 0 || viewedImagePath
+                ? null
+                : gt`No output.`))
           : fetchedDetail.error
-            ? gt("Couldn't load output: {error}", { error: fetchedDetail.error })
+            ? gt`Couldn't load output: ${{ error: fetchedDetail.error }}`
             : row.fetchesDetail
               ? fetchedDetail.data
-                ? gt("Output is no longer available.")
-                : gt("Loading output…")
+                ? gt`Output is no longer available.`
+                : gt`Loading output…`
               : null;
   const exitLine =
     failedExitCode === null ? null : (
@@ -1058,13 +1128,17 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       </Text>
     );
   const toolPresentation = resolveWorkEntryToolPresentation(row.workEntry, undefined, messages);
-  const previewText = row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, false, messages);
+  const previewText =
+    readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, false, messages);
   const answerPreview = row.workEntry.questionAnswer
-    ? getQuestionAnswerPreview(row.workEntry.questionAnswer)
+    ? getQuestionAnswerPreview(
+        row.workEntry.questionAnswer,
+        userInputRequestQuestions(row.projectedItem.item),
+      )
     : null;
   const accessiblePreview = [previewText, answerPreview].filter(Boolean).join(": ");
   const displayText =
-    row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, expanded, messages);
+    readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(row.workEntry, expanded, messages);
   const isSystemNotice = row.projectedItem.item.type === "system_notice";
   const isUsageLimit =
     row.projectedItem.item.type === "error" &&
@@ -1073,6 +1147,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const iconIsDestructive =
     !isSystemNotice && !isUsageLimit && (row.icon === "alert" || row.icon === "warning");
   const failed = row.status === "failure";
+  const notice = row.projectedItem.item;
   const toolIcon = row.workEntry.toolIcon ?? row.workEntry.toolSource?.icon;
   const icon = reasoning ? "brain" : (toolPresentation?.icon ?? workRowSymbolName(row.icon));
 
@@ -1083,22 +1158,43 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       {...(isFreshRow(row.createdAt) ? { entering: FadeIn.duration(200) } : {})}
     >
       <WorkLogPressable
+        trailing={
+          readRef && readTitle ? (
+            <ThreadReadWorkLogLink
+              target={readRef}
+              sourceEnvironmentId={props.environmentId}
+              title={readTitle}
+              linked={remoteRead && targetConnectionPhase === null}
+              checkLinked={remoteRead && !targetConnected}
+              iconColor={props.iconSubtleColor}
+            />
+          ) : row.projectedItem.visibility === "local" &&
+            notice.type === "run_interrupt_result" &&
+            notice.runId !== null ? (
+            <WorkspacePreparationRetryButton
+              inline
+              environmentId={props.environmentId}
+              threadId={notice.threadId}
+              runId={notice.runId}
+            />
+          ) : null
+        }
         accessibilityRole={
           notifiedSubagentThreadId !== undefined ? "link" : canExpand ? "button" : undefined
         }
         accessibilityLabel={
           failed
-            ? gt("{preview}, tool call failed", { preview: accessiblePreview })
+            ? gt`${{ preview: accessiblePreview }}, tool call failed`
             : accessiblePreview
         }
         accessibilityHint={
           notifiedSubagentThreadId !== undefined
-            ? gt("Opens this agent's thread. Long press to copy.")
+            ? gt`Opens this agent's thread. Long press to copy.`
             : canExpand
               ? expanded
-                ? gt("Double tap to hide full details. Long press to copy.")
-                : gt("Double tap to show full details. Long press to copy.")
-              : gt("Long press to copy.")
+                ? gt`Double tap to hide full details. Long press to copy.`
+                : gt`Double tap to show full details. Long press to copy.`
+              : gt`Long press to copy.`
         }
         accessibilityState={canExpand ? { expanded } : undefined}
         onPress={() => {
@@ -1225,6 +1321,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
             <QuestionAnswerHistory
               environmentId={props.environmentId}
               answer={row.workEntry.questionAnswer}
+              questions={userInputRequestQuestions(row.projectedItem.item)}
             />
           ) : null}
           {viewedImagePath ? (
@@ -1268,30 +1365,32 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                     theme={props.themeAppearance}
                   />
                 ) : null,
-                ...(call.args ?? []).map(([key, value]) => {
-                  const language =
-                    key === "html"
-                      ? "html"
-                      : key === "code" &&
-                          shownItem.type === "dynamic_tool" &&
-                          isJavaScriptReplTool(shownItem.toolName)
-                        ? "typescript"
-                        : isJsonToolText(value)
-                          ? "json"
-                          : null;
-                  return language ? (
+                ...(call.args ?? []).map((argument) => {
+                  const { key, text, inlineJson } = argument;
+                  const language = toolArgumentLanguage(
+                    argument,
+                    shownItem.type === "dynamic_tool" ? shownItem : undefined,
+                  );
+                  const value = language ? (
+                    <ToolCodeText code={text} language={language} theme={props.themeAppearance} />
+                  ) : (
+                    text
+                  );
+                  return language && !inlineJson ? (
                     <View key={key}>
                       <Text className="font-mono text-2xs leading-normal text-foreground-muted">
                         {key}
                       </Text>
-                      <ToolCodeText
-                        code={value}
-                        language={language}
-                        theme={props.themeAppearance}
-                      />
+                      {value}
                     </View>
                   ) : (
-                    `${key} ${value}`
+                    <Text
+                      key={key}
+                      selectable
+                      className="font-mono text-2xs leading-normal text-foreground"
+                    >
+                      {key} {value}
+                    </Text>
                   );
                 }),
                 call.argsText,
@@ -1375,14 +1474,17 @@ export function ThreadWorkGroupToggle(props: {
   readonly themeAppearance: "light" | "dark";
   readonly toolSurface?: import("@t3tools/contracts").ToolActivitySurface;
   readonly toolIcon?: ToolActivityIcon;
+  /** The group's tool source, for an icon T3 found that the provider didn't send. */
+  readonly toolSourceKey?: string | undefined;
   readonly hasFailure: boolean;
   readonly shimmer: boolean;
   readonly thought?: string | undefined;
   readonly onToggle: () => void;
 }) {
   const gt = useGT();
+  const toolIcon = props.toolIcon;
   const statusLabel = props.hasFailure
-    ? gt("{preview}, tool call failed", { preview: props.summary })
+    ? gt`${{ preview: props.summary }}, tool call failed`
     : props.summary;
   const accessibilityLabel = props.thought ? `${props.thought} ${statusLabel}` : statusLabel;
   const icon =
@@ -1420,14 +1522,20 @@ export function ThreadWorkGroupToggle(props: {
             accessibilityLabel={accessibilityLabel}
             accessibilityHint={
               props.expanded
-                ? gt(
-                    "{count, plural, one {Double tap to hide {count} tool call.} other {Double tap to hide {count} tool calls.}}",
+                ? gt`${plural(
                     { count: props.hiddenCount },
-                  )
-                : gt(
-                    "{count, plural, one {Double tap to show {count} tool call.} other {Double tap to show {count} tool calls.}}",
+                    {
+                      one: part`Double tap to hide ${{ count: props.hiddenCount }} tool call.`,
+                      other: part`Double tap to hide ${{ count: props.hiddenCount }} tool calls.`,
+                    },
+                  )}`
+                : gt`${plural(
                     { count: props.hiddenCount },
-                  )
+                    {
+                      one: part`Double tap to show ${{ count: props.hiddenCount }} tool call.`,
+                      other: part`Double tap to show ${{ count: props.hiddenCount }} tool calls.`,
+                    },
+                  )}`
             }
             onPress={() => {
               void Haptics.selectionAsync();
@@ -1443,14 +1551,14 @@ export function ThreadWorkGroupToggle(props: {
                 label={props.summary}
                 showIcon
                 themeAppearance={props.themeAppearance}
-                toolIcon={props.toolIcon}
+                toolIcon={toolIcon}
               />
             ) : (
               <>
                 <WorkLogIconSlot>
                   <ToolActivityIconView
                     environmentId={props.environmentId}
-                    icon={props.toolIcon}
+                    icon={toolIcon}
                     fallback={icon}
                     fallbackColor={props.iconSubtleColor}
                     themeAppearance={props.themeAppearance}
@@ -1482,7 +1590,7 @@ export function ThreadThinkingRow(props: {
   readonly providerStartingDriver?: string | undefined;
 }) {
   const gt = useGT();
-  const label = props.providerStartingLabel ?? props.label ?? gt("Thinking");
+  const label = props.providerStartingLabel ?? props.label ?? gt`Thinking`;
   const driver = props.providerStartingDriver;
   return (
     <View
@@ -1639,6 +1747,7 @@ function toolGroupSummarySymbolName(kind: ToolGroupSummaryKind): AppSymbolName {
     case "browser":
     case "search":
       return { ios: "globe", android: "public" };
+    case "file-search":
     case "code-search":
       return "magnifyingglass";
     case "other":

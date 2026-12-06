@@ -20,6 +20,7 @@ declare module "pi-cell:t3-extension" {
     process: { env: Record<string, string | undefined>; argv: readonly string[] },
     fetcher: typeof fetch,
     readSkill: (path: string) => Promise<string>,
+    workspace: ReturnType<typeof import("./tools").computerOperations>["approvalWorkspace"],
   ): import("@earendil-works/pi-coding-agent").ExtensionFactory;
 }
 

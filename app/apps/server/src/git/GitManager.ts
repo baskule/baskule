@@ -58,7 +58,7 @@ import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 
 import * as ServerSettings from "../serverSettings.ts";
-import type { GitManagerServiceError } from "@t3tools/contracts";
+import { GitManagerServiceError } from "@t3tools/contracts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isNonRepositoryGitStderr } from "../vcs/GitVcsDriverCore.ts";
 
@@ -69,6 +69,8 @@ export interface GitActionProgressReporter {
 export interface GitRunStackedActionOptions {
   readonly actionId?: string;
   readonly progressReporter?: GitActionProgressReporter;
+  /** Runs right before a feature branch is checked out, after its name is prepared. */
+  readonly beforeCheckout?: Effect.Effect<void, GitManagerServiceError>;
 }
 
 export interface GitLocalStatusOptions {
@@ -94,6 +96,10 @@ export interface GitCreatePullRequestResult {
   readonly baseBranch: string;
   readonly headBranch: string;
   readonly title: string;
+  /** False when labels were asked for and could not be added; the pull request is open anyway. */
+  readonly labelsAdded?: boolean;
+  /** Why an open pull request asked for as a draft was not made one. */
+  readonly notDrafted?: string;
 }
 
 export class GitManager extends Context.Service<
@@ -103,6 +109,11 @@ export class GitManager extends Context.Service<
       input: VcsCreateWorktreeInput,
       options?: GitVcsDriver.CreateWorktreeOptions,
     ) => Effect.Effect<VcsCreateWorktreeResult, GitCommandError>;
+    /** Checks out the submodules of a worktree of the repository at `cwd`, as creating it does. */
+    readonly updateWorktreeSubmodules: (input: {
+      readonly cwd: string;
+      readonly worktreePath: string;
+    }) => Effect.Effect<void>;
     readonly status: (
       input: VcsStatusInput,
     ) => Effect.Effect<VcsStatusResult, GitManagerServiceError>;
@@ -142,10 +153,26 @@ function limitContext(value: string, maxChars: number): string {
   return `${value.slice(0, maxChars)}\n\n[truncated]`;
 }
 
-// Preserve command evidence when selectHistory drops oversized items; test verdicts are at the tail.
 function shortenSha(sha: string | undefined): string | null {
   if (!sha) return null;
   return sha.slice(0, SHORT_SHA_LENGTH);
+}
+
+const textGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+// Cut at a grapheme boundary: never a mark off its letter, half a flag or a joined emoji.
+function cutText(value: string, end: number): string {
+  const boundaries = [0];
+  for (const { index, segment } of textGraphemes.segment(value)) {
+    if (index + segment.length > end) break;
+    boundaries.push(index + segment.length);
+  }
+  // Segmenter splits some dependent vowel signs (Myanmar ါ) off their letter; drop the letter too.
+  let cut = boundaries.pop() ?? 0;
+  while (cut > 0 && /^\p{M}/u.test(value.slice(cut, cut + 2))) {
+    cut = boundaries.pop() ?? 0;
+  }
+  return value.slice(0, cut);
 }
 
 function truncateText(
@@ -155,10 +182,7 @@ function truncateText(
   if (!value) return undefined;
   if (value.length <= maxLength) return value;
   if (maxLength <= 3) return "...".slice(0, maxLength);
-  return `${value
-    .slice(0, Math.max(0, maxLength - 3))
-    .replace(/[\uD800-\uDBFF]$/u, "")
-    .trimEnd()}...`;
+  return `${cutText(value, Math.max(0, maxLength - 3)).trimEnd()}...`;
 }
 
 function withDescription(title: string, description: string | undefined) {
@@ -166,6 +190,9 @@ function withDescription(title: string, description: string | undefined) {
     ? { title, description, cta: { kind: "none" as const } }
     : { title, cta: { kind: "none" as const } };
 }
+
+const COMMIT_INDEX_SYNC_FAILED_DESCRIPTION =
+  "Git could not update its index after the commit. Check git status before your next commit.";
 
 function summarizeGitActionResult(
   result: Pick<GitRunStackedActionResult, "action" | "branch" | "commit" | "push" | "pr">,
@@ -237,10 +264,7 @@ function sanitizeProgressText(value: string): string | null {
   if (trimmed.length <= MAX_PROGRESS_TEXT_LENGTH) {
     return trimmed;
   }
-  return trimmed
-    .slice(0, MAX_PROGRESS_TEXT_LENGTH)
-    .replace(/[\uD800-\uDBFF]$/u, "")
-    .trimEnd();
+  return cutText(trimmed, MAX_PROGRESS_TEXT_LENGTH).trimEnd();
 }
 
 interface CommitAndBranchSuggestion {
@@ -348,6 +372,16 @@ export const make = Effect.gen(function* () {
       submodules,
     });
     return result;
+  });
+
+  const updateWorktreeSubmodules: GitManager["Service"]["updateWorktreeSubmodules"] = Effect.fn(
+    "GitManager.updateWorktreeSubmodules",
+  )(function* (input) {
+    const submodules = yield* projectSettingsFor(input).pipe(
+      Effect.map(({ settings }) => settings.worktreeSubmodules),
+      Effect.orElseSucceed(() => null),
+    );
+    yield* gitCore.updateWorktreeSubmodules(input.worktreePath, { submodules });
   });
 
   const readRepositoryInstructions = Effect.fn("GitManager.readRepositoryInstructions")(
@@ -608,6 +642,7 @@ export const make = Effect.gen(function* () {
     filePaths?: readonly string[],
     progressReporter?: GitActionProgressReporter,
     actionId?: string,
+    expectedBranch?: string,
   ) {
     const emit = (event: GitActionProgressPayload) =>
       progressReporter && actionId
@@ -700,6 +735,7 @@ export const make = Effect.gen(function* () {
     const committed = yield* gitCore
       .commit(cwd, suggestion.subject, suggestion.body, {
         timeoutMs: COMMIT_TIMEOUT_MS,
+        ...(expectedBranch !== undefined ? { expectedBranch } : {}),
         stage: {
           ...(filePaths ? { filePaths } : {}),
           ...(!preResolvedSuggestion && customCommit ? { unverified: true } : {}),
@@ -710,7 +746,7 @@ export const make = Effect.gen(function* () {
     if (!committed) {
       return { status: "skipped_no_changes" as const };
     }
-    const { commitSha } = committed;
+    const { commitSha, indexSyncFailed = false } = committed;
     if (currentHookName !== null) {
       yield* emit({
         kind: "hook_finished",
@@ -724,6 +760,7 @@ export const make = Effect.gen(function* () {
       status: "created" as const,
       commitSha,
       subject: suggestion.subject,
+      indexSyncFailed,
     };
   });
 
@@ -774,9 +811,22 @@ export const make = Effect.gen(function* () {
     settings: SourceControlTextGenerationSettings,
     cwd: string,
     branch: string | null,
+    recordCheckout: (branch: string) => Effect.Effect<void>,
+    beforeCheckout: Effect.Effect<void, GitManagerServiceError>,
     commitMessage?: string,
     filePaths?: readonly string[],
   ) {
+    // A detached checkout is identified by its commit; an unborn one has neither.
+    const readStartPoint = Effect.fn("GitManager.readStartPoint")(function* (
+      checkedOutBranch: string | null,
+    ) {
+      if (checkedOutBranch !== null) return `refs/heads/${checkedOutBranch}`;
+      return yield* gitCore.resolveCommit({ cwd, revision: "HEAD" }).pipe(
+        Effect.map((resolved): string | null => resolved.commitSha),
+        Effect.orElseSucceed(() => null),
+      );
+    });
+    const startPoint = yield* readStartPoint(branch);
     const suggestion = yield* resolveCommitAndBranchSuggestion({
       cwd,
       branch,
@@ -797,8 +847,33 @@ export const make = Effect.gen(function* () {
     const existingBranchNames = yield* gitCore.listLocalBranchNames(cwd);
     const resolvedBranch = resolveAutoFeatureBranchName(existingBranchNames, preferredBranch);
 
-    yield* gitCore.createRef({ cwd, refName: resolvedBranch });
-    yield* Effect.scoped(gitCore.switchRef({ cwd, refName: resolvedBranch }));
+    yield* beforeCheckout;
+    // Another checkout can switch HEAD while the branch name is generated.
+    const checkedOutBranch = yield* gitCore.readCurrentBranch(cwd);
+    if (checkedOutBranch !== branch || (yield* readStartPoint(checkedOutBranch)) !== startPoint) {
+      return yield* new GitManagerError({
+        operation: "runFeatureBranchStep",
+        cwd,
+        detail: `${branch ?? "The starting commit"} is no longer checked out at ${cwd}. Nothing was changed.`,
+      });
+    }
+    yield* gitCore.createRef({
+      cwd,
+      refName: resolvedBranch,
+      ...(startPoint !== null ? { startPoint } : {}),
+    });
+    yield* Effect.scoped(gitCore.switchRef({ cwd, refName: resolvedBranch })).pipe(
+      Effect.tap(() => recordCheckout(resolvedBranch)),
+      // A failing post-checkout hook can leave HEAD on the new branch.
+      Effect.tapError(() =>
+        gitCore.readCurrentBranch(cwd).pipe(
+          Effect.flatMap((branch) =>
+            branch === resolvedBranch ? recordCheckout(resolvedBranch) : Effect.void,
+          ),
+          Effect.ignore,
+        ),
+      ),
+    );
 
     return {
       branchStep: { status: "created" as const, name: resolvedBranch },
@@ -811,6 +886,7 @@ export const make = Effect.gen(function* () {
     function* (input, options) {
       const progress = yield* createProgressEmitter(input, options);
       const currentPhase = yield* Ref.make<Option.Option<GitActionProgressPhase>>(Option.none());
+      const createdBranch = yield* Ref.make<string | undefined>(undefined);
 
       const runAction = Effect.fn("runStackedAction.runAction")(function* (): Effect.fn.Return<
         GitRunStackedActionResult,
@@ -898,6 +974,8 @@ export const make = Effect.gen(function* () {
             textGenerationSettings,
             input.cwd,
             initialStatus.branch,
+            (branch) => Ref.set(createdBranch, branch),
+            options?.beforeCheckout ?? Effect.void,
             input.commitMessage,
             input.filePaths,
           );
@@ -910,7 +988,7 @@ export const make = Effect.gen(function* () {
 
         const currentBranch = branchStep.name ?? initialStatus.branch;
         const commitAction = isCommitAction(input.action) ? input.action : null;
-        const commit = commitAction
+        const commitStep = commitAction
           ? yield* Ref.set(currentPhase, Option.some("commit")).pipe(
               Effect.flatMap(() =>
                 runCommitStep(
@@ -923,10 +1001,12 @@ export const make = Effect.gen(function* () {
                   input.filePaths,
                   options?.progressReporter,
                   progress.actionId,
+                  input.featureBranch ? undefined : input.expectedBranch,
                 ),
               ),
             )
           : { status: "skipped_not_requested" as const };
+        const { indexSyncFailed, ...commit } = { indexSyncFailed: false, ...commitStep };
 
         const push = wantsPush
           ? yield* progress
@@ -943,13 +1023,16 @@ export const make = Effect.gen(function* () {
 
         const pr = { status: "skipped_not_requested" as const };
 
-        const toast = summarizeGitActionResult({
+        const completionToast = summarizeGitActionResult({
           action: input.action,
           branch: branchStep,
           commit,
           push,
           pr,
         });
+        const toast = indexSyncFailed
+          ? { ...completionToast, description: COMMIT_INDEX_SYNC_FAILED_DESCRIPTION }
+          : completionToast;
 
         const result = {
           action: input.action,
@@ -969,13 +1052,16 @@ export const make = Effect.gen(function* () {
       return yield* runAction().pipe(
         Effect.ensuring(invalidateStatus(input.cwd)),
         Effect.tapError((error) =>
-          Effect.flatMap(Ref.get(currentPhase), (phase) =>
-            progress.emit({
+          Effect.gen(function* () {
+            const phase = yield* Ref.get(currentPhase);
+            const branch = yield* Ref.get(createdBranch);
+            yield* progress.emit({
               kind: "action_failed",
               phase: Option.getOrNull(phase),
               message: error.message,
-            }),
-          ),
+              ...(branch !== undefined ? { createdBranch: branch } : {}),
+            });
+          }),
         ),
       );
     },
@@ -983,6 +1069,7 @@ export const make = Effect.gen(function* () {
 
   return GitManager.of({
     createWorktree,
+    updateWorktreeSubmodules,
     localStatus,
     remoteStatus,
     status,

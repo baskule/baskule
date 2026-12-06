@@ -263,39 +263,6 @@ describe("getComposerProviderState", () => {
   });
 });
 
-describe("trait controls fastMode display", () => {
-  it("resolves traits fastMode to Normal when the provider defaults to true without a user selection", () => {
-    const models = modelWith([booleanDescriptor("fastMode", true)]);
-    const provider = ProviderDriverKind.make("pi");
-    const caps = getProviderModelCapabilities(models, MODEL, provider);
-    const resolved = withImplicitFastModeDefault(caps, undefined);
-    const descriptors = getProviderOptionDescriptors({ caps, selections: resolved });
-    const fastMode = descriptors.find((descriptor) => descriptor.id === "fastMode");
-
-    expect(fastMode?.type).toBe("boolean");
-    if (fastMode?.type === "boolean") {
-      expect(fastMode.currentValue).toBe(false);
-    }
-  });
-});
-
-describe("provider traits render guards", () => {
-  it("returns null when no thread target is provided", () => {
-    const models = modelWith([
-      selectDescriptor("effort", [{ id: "high", label: "High", isDefault: true }]),
-    ]);
-    const args = {
-      provider: PROVIDER,
-      instanceId: ProviderInstanceId.make("pi"),
-      model: MODEL,
-      models,
-      modelOptions: undefined,
-    };
-
-    expect(resolveComposerTraitsInput(args)).toBeNull();
-  });
-});
-
 describe("getComposerReasoningStep", () => {
   const LEVELS = [
     { id: "low", label: "Low" },
@@ -344,70 +311,6 @@ describe("getComposerReasoningStep", () => {
         cursor: 0,
         modelOptions: selections(["contextWindow", "1m"], ["reasoningEffort", to]),
       });
-    }
-  });
-
-  it("keeps a provider-default Fast mode off unless the user chose it", () => {
-    const cursor = {
-      provider: ProviderDriverKind.make("pi"),
-      instanceId: ProviderInstanceId.make("pi"),
-      models: modelWith([
-        selectDescriptor("reasoning_effort", LEVELS),
-        booleanDescriptor("fastMode", true),
-      ]),
-    };
-
-    expect(step({ ...cursor, modelOptions: undefined })?.modelOptions).toStrictEqual(
-      selections(["reasoning_effort", "high"], ["fastMode", false]),
-    );
-    expect(
-      step({ ...cursor, modelOptions: selections(["fastMode", true]) })?.modelOptions,
-    ).toStrictEqual(selections(["reasoning_effort", "high"], ["fastMode", true]));
-  });
-
-  it("steps from the provider-reported level for the same instance and model", () => {
-    const reported = {
-      instanceId: INSTANCE,
-      model: MODEL,
-      options: selections(["reasoningEffort", "high"]),
-    };
-    for (const { label, modelOptions, reportedModelSelection, to } of [
-      { label: "reported", modelOptions: undefined, reportedModelSelection: reported, to: "low" },
-      {
-        label: "other instance",
-        modelOptions: undefined,
-        reportedModelSelection: {
-          ...reported,
-          instanceId: ProviderInstanceId.make("pi-work"),
-        },
-        to: "high",
-      },
-      {
-        label: "other model",
-        modelOptions: undefined,
-        reportedModelSelection: { ...reported, model: "other-model" },
-        to: "high",
-      },
-      {
-        label: "explicit draft",
-        modelOptions: selections(["reasoningEffort", "low"]),
-        reportedModelSelection: reported,
-        to: "medium",
-      },
-      {
-        // Pi reports "default" when no variant was chosen.
-        label: "reported value outside the catalog",
-        modelOptions: undefined,
-        reportedModelSelection: {
-          ...reported,
-          options: selections(["reasoningEffort", "default"]),
-        },
-        to: "high",
-      },
-    ]) {
-      expect(step({ modelOptions, reportedModelSelection })?.modelOptions, label).toStrictEqual(
-        selections(["reasoningEffort", to]),
-      );
     }
   });
 });

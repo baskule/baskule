@@ -1,7 +1,6 @@
 import { m as resolveMessage } from "../../i18n/messages";
 import { msg, useMessages } from "gt-react";
 
-
 // baskule: Settings → Desktop app: apps for the running release, connecting a
 // device, and in the desktop app the server it uses.
 import { DownloadIcon } from "lucide-react";
@@ -73,8 +72,10 @@ export function DownloadsView() {
         </PageSection>
       ) : null}
       <PageSection
-        title={version ? t(msg("Apps · version {version}"), { version: version }) : t(msg("Apps"))}
-        description={t(msg("The desktop app keeps you signed in and opens Baskule in its own window."))}
+        title={version ? t(msg`Apps · version ${{ version }}`) : t(msg("Apps"))}
+        description={t(
+          msg("The desktop app keeps you signed in and opens Baskule in its own window."),
+        )}
       >
         {info.error && downloads.length === 0 ? <PageMessage>{info.error}</PageMessage> : null}
         {info.loading && !info.data ? (

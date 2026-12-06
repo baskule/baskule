@@ -128,7 +128,7 @@ function PendingSecretRequestForm(props: {
       {link !== null ? (
         <View className="gap-1.5">
           <Button
-            label={gt("Open {host}", { host: link.host })}
+            label={gt`Open ${{ host: link.host }}`}
             tone="secondary"
             fullWidth
             onPress={() => void tryOpenExternalUrl(link.href, "secret-request")}
@@ -181,7 +181,7 @@ function PendingSecretRequestForm(props: {
         </Text>
       ) : null}
       <Button
-        label={gt("Save securely")}
+        label={gt`Save securely`}
         tone="primary"
         fullWidth
         disabled={submitting || !canSave}
@@ -200,7 +200,7 @@ function PendingSecretRequestForm(props: {
           </Text>
         </View>
         <Button
-          label={gt("Decline", { $context: "verb, refuses the secret request" })}
+          label={gt({ context: "verb, refuses the secret request" })`Decline`}
           tone="text"
           disabled={submitting}
           onPress={() => void send({ type: "decline" })}

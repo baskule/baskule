@@ -1,3 +1,4 @@
+import { useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
 import { useEnabledNavigationTabs } from "./navigation-tabs";
 import { NAVIGATION_TAB_ORDER } from "./navigation-tab-order";
@@ -7,25 +8,24 @@ import { View } from "react-native";
 import { AndroidHomeFabLayout } from "../../home/AndroidHomeFab";
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { useAndroidWorkspaceRoot } from "./AndroidWorkspaceTabsProvider";
-import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { WorkspaceTabPanes } from "./WorkspaceTabPanes";
 import { WorkspaceThreadSidebar } from "./WorkspaceThreadSidebar";
 import { WorkspaceAppBarScope } from "../../../components/ui/WorkspaceAppBar.android";
 
 /** The Home route in the sidebar column: the selected tab's list. */
 export function AndroidWorkspaceSidebar() {
-  const workspace = useWorkspaceTabs()!;
+  const selectedTab = useWorkspaceTabsSelector((state) => state.selectedTab)!;
   const enabled = useEnabledNavigationTabs();
   const { startNewTask } = useAdaptiveWorkspaceLayout();
   // Settings and Usage cover the sidebar.
   const coveredByPage =
-    (useAndroidWorkspaceRoot()?.settingsOpen ?? false) || workspace.state.selectedTab === "usage";
+    (useAndroidWorkspaceRoot()?.settingsOpen ?? false) || selectedTab === "usage";
   if (enabled.length === 0) return <WorkspaceNoTabs />;
   return (
     <WorkspaceAppBarScope>
       <WorkspaceTabPanes
         tabs={NAVIGATION_TAB_ORDER}
-        selected={workspace.state.selectedTab}
+        selected={selectedTab}
         renderTab={(tab) =>
           tab === "threads" ? (
             <AndroidHomeFabLayout sidebar disabled={coveredByPage} onStartNewTask={startNewTask}>

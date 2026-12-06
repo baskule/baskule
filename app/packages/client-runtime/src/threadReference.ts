@@ -1,4 +1,5 @@
-import { type MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
+import { type M as MFunctionType } from "gt-i18n";
 import { mFallback, msg } from "gt-i18n";
 import type { ComposerContextClipboardFragment, ScopedThreadRef } from "@t3tools/contracts";
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
@@ -30,7 +31,7 @@ export function threadChipCopyTarget(
   threadRef: ScopedThreadRef,
   title: string,
   hostedAppUrl?: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ThreadReferenceCopyTarget {
   const record = threadContextRecord(threadRef, title);
   return {

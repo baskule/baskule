@@ -4,13 +4,13 @@ import { useMessages, msg } from "gt-react";
 // baskule: compact run-status glyph for the flat chat list (replaces pin/PR/terminal/provider badges).
 import { CircleAlertIcon, LoaderCircleIcon, MessageCircleQuestionIcon } from "lucide-react";
 
-import type { SidebarThreadStatus } from "../components/Sidebar.logic";
+import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
 export function BaskuleChatStatus({
   status,
   unread = false,
 }: {
-  readonly status: SidebarThreadStatus;
+  readonly status: ThreadListStatus;
   readonly unread?: boolean;
 }) {
   const t = useMessages();

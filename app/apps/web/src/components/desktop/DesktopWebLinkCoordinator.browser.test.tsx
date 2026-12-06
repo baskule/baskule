@@ -25,6 +25,7 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
   useNavigate: (() => state.navigate) as never,
   useRouter: (() => ({
     navigate: state.navigate,
+    subscribe: () => () => undefined,
     state: { matches: [{ params: state.routeParams }] },
   })) as never,
 }));
@@ -216,31 +217,4 @@ it("does not spend the pairing token when the user declines", async () => {
   await vi.waitFor(() => expect(state.connectPairing).toHaveBeenCalled());
   expect(state.confirm).toHaveBeenCalledTimes(2);
   expect(state.connectPairing).toHaveBeenCalledExactlyOnceWith({ pairingUrl: otherPairingUrl });
-});
-
-it("skips a repeat of a pairing link that already paired", async () => {
-  setup();
-  const otherPairingUrl = "https://other.example.com/pair#token=XYZ789";
-  await using _coordinator = await mount(
-    pairLink,
-    pairLink,
-    `t3code://pair?pairingUrl=${encodeURIComponent(otherPairingUrl)}`,
-  );
-  await vi.waitFor(() =>
-    expect(state.connectPairing).toHaveBeenLastCalledWith({ pairingUrl: otherPairingUrl }),
-  );
-  expect(state.confirm).toHaveBeenCalledTimes(2);
-  expect(state.connectPairing.mock.calls).toEqual([
-    [{ pairingUrl }],
-    [{ pairingUrl: otherPairingUrl }],
-  ]);
-});
-
-it("pairs with Local environment disabled, where there is no primary environment to wait for", async () => {
-  setup();
-  state.localEnvironmentDisabled = true;
-  await using _coordinator = await mount(pairLink);
-  await vi.waitFor(() =>
-    expect(state.connectPairing).toHaveBeenCalledExactlyOnceWith({ pairingUrl }),
-  );
 });

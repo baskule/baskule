@@ -1,4 +1,4 @@
-import { useMessages, msg } from "gt-react";
+import { useMessages, msg, part, plural } from "gt-react";
 // baskule: Admin → Plugins → Installed: the plugins this organization added, whether each is
 // ready, who can use it and how many people signed in.
 import { Link } from "@tanstack/react-router";
@@ -24,7 +24,7 @@ export function InstalledPage() {
   const plugins = list?.plugins ?? [];
   return (
     <PageSection
-      title={list ? t(msg("Installed ({count})"), { count: plugins.length }) : t(msg("Installed"))}
+      title={list ? t(msg`Installed (${{ count: plugins.length }})`) : t(msg("Installed"))}
       action={
         <Button
           size="sm"
@@ -67,7 +67,7 @@ export function InstalledPage() {
                 <Button
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={t(msg("Open {name}"), { name: plugin.displayName })}
+                  aria-label={t(msg`Open ${{ name: plugin.displayName }}`)}
                   render={<Link to="/admin/$section/$page/$item" params={params} />}
                 >
                   <ChevronRightIcon />
@@ -85,7 +85,7 @@ export function InstalledPage() {
             <span className="truncate text-xs text-muted-foreground">
               {accessSummary(plugin.access, groups, t)}
               {signedIn > 0
-                ? ` · ${t(msg("{count, plural, one {{count} person signed in} other {{count} people signed in}}"), { count: signedIn })}`
+                ? ` · ${t(msg`${plural({ count: signedIn }, { one: part`${{ count: signedIn }} person signed in`, other: part`${{ count: signedIn }} people signed in` })}`)}`
                 : null}
             </span>
           </PageRow>

@@ -185,13 +185,9 @@ export function OverviewPage() {
               <span className="truncate text-xs text-muted-foreground">
                 {status === null
                   ? t(msg("Not checked yet"))
-                  : t(msg("{value1} · {sockets} {value3} · {activeRuns} {value5} in progress"), {
-                      value1: status.awake ? t(msg("Awake")) : t(msg("Asleep")),
-                      sockets: status.sockets,
-                      value3: status.sockets === 1 ? t(msg("connection")) : t(msg("connections")),
-                      activeRuns: status.activeRuns,
-                      value5: status.activeRuns === 1 ? t(msg("answer")) : t(msg("answers")),
-                    })}
+                  : t(
+                      msg`${{ value1: status.awake ? t(msg("Awake")) : t(msg("Asleep")) }} · ${{ sockets: status.sockets }} ${{ value3: status.sockets === 1 ? t(msg("connection")) : t(msg("connections")) }} · ${{ activeRuns: status.activeRuns }} ${{ value5: status.activeRuns === 1 ? t(msg("answer")) : t(msg("answers")) }} in progress`,
+                    )}
               </span>
               {status?.error ? (
                 <span className="text-xs text-destructive-foreground">{status.error}</span>

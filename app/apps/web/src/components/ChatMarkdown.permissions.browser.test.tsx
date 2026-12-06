@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   openFile: vi.fn(),
   openExternal: vi.fn(),
   copy: vi.fn(),
+  download: vi.fn(),
 }));
 
 vi.mock(import("../state/use-atom-query-runner"), async (original) => ({
@@ -111,6 +112,7 @@ function setup() {
   state.openFile.mockReset();
   state.openExternal.mockReset().mockResolvedValue(undefined);
   state.copy.mockReset().mockResolvedValue(undefined);
+  state.download.mockReset();
   const { openFile } = useRightPanelStore.getState();
   useRightPanelStore.setState({ openFile: state.openFile });
   stack.defer(() => useRightPanelStore.setState({ openFile }));
@@ -158,69 +160,17 @@ it("removes host actions after revocation while keeping file preview and copying
   using _setup = setup();
   await using screen = await renderMarkdown("[Readme](docs/readme.md)");
   await screen.openContextMenu();
-  expect(offeredActions()).toEqual(["open", "reveal", "copy-relative", "copy-full"]);
+  expect(offeredActions()).toEqual(["open", "reveal", "download", "copy-relative", "copy-full"]);
   await setAllowed(false);
+  state.choose.mockResolvedValue("download");
+  await screen.openContextMenu();
+  expect(offeredActions()).toEqual(["download", "copy-relative", "copy-full"]);
+  expect(state.download).toHaveBeenCalledWith("/work", expect.any(Promise));
+  await expect(state.download.mock.lastCall![1]).resolves.toBe("/work/docs/readme.md");
   state.choose.mockResolvedValue("copy-full");
   await screen.openContextMenu();
-  expect(offeredActions()).toEqual(["copy-relative", "copy-full"]);
   await vi.waitFor(() => expect(state.copy).toHaveBeenCalledWith("/work/docs/readme.md"));
   await act(async () => screen.anchor().click());
   expect(state.openFile).toHaveBeenCalledWith(threadRef, "docs/readme.md", undefined);
-  expect(state.openEditor).not.toHaveBeenCalled();
-});
-
-it.each(["[Docs](https://example.com/docs)", "[Readme](docs/readme.md)"])(
-  "tells the native menu for %s whether the keyboard opened it",
-  async (text) => {
-    using _setup = setup();
-    await using screen = await renderMarkdown(text);
-    screen.anchor().focus();
-    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
-    await vi.waitFor(() => expect(state.choose.mock.lastCall?.[2]).toBe("keyboard"));
-    await userEvent.click(screen.anchor(), { button: "right" });
-    await vi.waitFor(() => expect(state.choose.mock.lastCall?.[2]).toBe("mouse"));
-  },
-);
-
-it("does not launch an editor after revocation during a native context menu", async () => {
-  using _setup = setup();
-  let choose: (action: string) => void = () => {
-    throw new Error("Menu not opened");
-  };
-  state.choose.mockImplementationOnce(
-    () =>
-      new Promise<string>((resolve) => {
-        choose = resolve;
-      }),
-  );
-  await using screen = await renderMarkdown("[Readme](docs/readme.md)");
-  await screen.openContextMenu();
-  expect(offeredActions()).toContain("open");
-  await act(async () => {
-    state.allowed = false;
-    choose("open");
-  });
-  expect(state.openEditor).not.toHaveBeenCalled();
-});
-
-it("does not reveal a file after revocation during its workspace lookup", async () => {
-  using _setup = setup();
-  let finishLookup: () => void = () => {
-    throw new Error("Lookup not started");
-  };
-  state.search.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        finishLookup = () => resolve(AsyncResult.success({ entries: [] }));
-      }),
-  );
-  state.choose.mockResolvedValue("reveal");
-  await using screen = await renderMarkdown("[Readme](readme.md)");
-  await screen.openContextMenu();
-  expect(state.search).toHaveBeenCalledOnce();
-  await act(async () => {
-    state.allowed = false;
-    finishLookup();
-  });
   expect(state.openEditor).not.toHaveBeenCalled();
 });

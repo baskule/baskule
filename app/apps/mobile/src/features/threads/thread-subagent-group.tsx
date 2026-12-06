@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT, useMessages, plural, part } from "gt-react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -20,7 +20,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { cn } from "../../lib/cn";
-import type { ThreadFeedActivity } from "../../lib/threadActivity";
+import type { ThreadFeedActivity } from "@t3tools/client-runtime/work-log/thread-feed";
 import { serverEnvironment } from "../../state/server";
 import { environmentThreadDetails } from "../../state/threads";
 import { subagentCardElapsed } from "./subagent-card-presentation";
@@ -130,9 +130,13 @@ export function ThreadSubagentGroup(props: {
     };
   });
   const grouped = agents.length > 1;
-  const label = gt("{count, plural, one {{count} subagent} other {{count} subagents}}", {
-    count: agents.length,
-  });
+  const label = gt`${plural(
+    { count: agents.length },
+    {
+      one: part`${{ count: agents.length }} subagent`,
+      other: part`${{ count: agents.length }} subagents`,
+    },
+  )}`;
   const summary = summarizeSubagentStatuses(
     agents.map((agent) => agent.status),
     messages,
@@ -143,7 +147,7 @@ export function ThreadSubagentGroup(props: {
       {grouped ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("{label}, {summary}", { label, summary })}
+          accessibilityLabel={gt`${{ label }}, ${{ summary }}`}
           accessibilityState={{ expanded }}
           onPress={() => props.onToggleRow(props.anchorKey, props.anchorKey)}
           className="min-h-14 flex-row items-center gap-3 rounded-lg py-2 active:bg-subtle"
@@ -195,7 +199,7 @@ export function ThreadSubagentGroup(props: {
                 accessible
                 accessibilityRole={threadId === null ? undefined : "link"}
                 accessibilityHint={
-                  threadId !== null ? gt("Opens this agent's thread") : gt("Provider-managed agent")
+                  threadId !== null ? gt`Opens this agent's thread` : gt`Provider-managed agent`
                 }
                 disabled={threadId === null}
                 onPress={() => {

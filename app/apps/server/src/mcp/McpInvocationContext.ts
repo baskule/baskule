@@ -1,3 +1,4 @@
+import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
 import * as Fiber from "effect/Fiber";
 import {
   type AuthMcpClientAccess,
@@ -119,6 +120,8 @@ export interface McpInvocationScope {
   readonly client: McpClientCaller | undefined;
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
   readonly origin?: string | undefined;
+  /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
+  readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
 /**
@@ -141,6 +144,9 @@ export class McpInvocationContext extends Context.Service<
   McpInvocationContext,
   McpInvocationScope
 >()("t3/mcp/McpInvocationContext") {}
+
+export const pendingUploadOwner = (scope: McpInvocationScope): string =>
+  scope.thread?.threadId ?? scope.requestNamespace;
 
 /**
  * `McpSchema.EnabledWhen` for tools a delegated child must not see or call.

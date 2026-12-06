@@ -115,6 +115,12 @@ import Migration0107 from "./Migrations/107_DeferredSlashCommandIndex.ts";
 import Migration0111 from "./Migrations/111_SupersededRunAttemptIndex.ts";
 import Migration0112 from "./Migrations/112_LayoutCommandApprovals.ts";
 import Migration0116 from "./Migrations/116_ForkHistoryMembership.ts";
+import Migration0124 from "./Migrations/124_PullRequestThreadIndex.ts";
+import Migration0126 from "./Migrations/126_ScheduledTaskPendingOutcome.ts";
+import Migration0127 from "./Migrations/127_ScheduledRunPromptIndex.ts";
+import Migration0128 from "./Migrations/128_RunRestartContinuationIndex.ts";
+import Migration0129 from "./Migrations/129_PendingSettleScripts.ts";
+import Migration0130 from "./Migrations/130_CleanMessageSearchIndex.ts";
 import removeOpenCodeStorage, {
   hasOpenCodeStorage,
 } from "./Migrations/Baskule001_RemoveOpenCodeStorage.ts";
@@ -225,6 +231,12 @@ const migrationEntries = [
   [111, "SupersededRunAttemptIndex", Migration0111],
   [112, "LayoutCommandApprovals", Migration0112],
   [116, "ForkHistoryMembership", Migration0116],
+  [124, "PullRequestThreadIndex", Migration0124],
+  [126, "ScheduledTaskPendingOutcome", Migration0126],
+  [127, "ScheduledRunPromptIndex", Migration0127],
+  [128, "RunRestartContinuationIndex", Migration0128],
+  [129, "PendingSettleScripts", Migration0129],
+  [130, "CleanMessageSearchIndex", Migration0130],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

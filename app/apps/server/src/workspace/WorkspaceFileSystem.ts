@@ -139,6 +139,13 @@ export const make = Effect.gen(function* () {
   // baskule: host file access through a service, so a space cell can serve the computer's files.
   const NodeFSP = yield* HostFileSystem;
 
+  // Windows FUSE drives can reject the native realpath even when Node can walk the path.
+  const realpathWithFallback = (target: string) =>
+    NodeFSP.realpath(target).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR") throw error;
+      return NodeFSP.realpathLikeFileSystem(target);
+    });
+
   async function startsWithUtf8Bom(filePath: string): Promise<boolean> {
     const handle = await NodeFSP.open(
       filePath,
@@ -250,10 +257,9 @@ export const make = Effect.gen(function* () {
   };
 
   /**
-   * Workspace-relative paths must stay inside the root, symlinks included. An
-   * absolute or `~/` path reads a host file in place, such as a report an agent
-   * wrote to a temp directory; it gets no root check. A network path does, since
-   * Windows signs in to its host with the user's NTLM credentials.
+   * Relative paths stay inside the workspace root, including after resolving links.
+   * Absolute and home-relative paths use the configured host filesystem.
+   * Network paths must stay inside the root because Windows may send host credentials.
    */
   const resolveReadTarget = Effect.fn("WorkspaceFileSystem.resolveReadTarget")(function* (
     input: ProjectReadFileInput,
@@ -278,7 +284,7 @@ export const make = Effect.gen(function* () {
       // Others keep POSIX `link/..` semantics, which resolving first would change.
       const absolutePath = isNetworkPath(hostPath) ? path.resolve(hostPath) : hostPath;
       const realTargetPath = yield* Effect.tryPromise({
-        try: () => NodeFSP.realpath(absolutePath),
+        try: () => realpathWithFallback(absolutePath),
         catch: (cause) =>
           new WorkspaceFileSystemOperationError({
             workspaceRoot: input.cwd,
@@ -304,7 +310,7 @@ export const make = Effect.gen(function* () {
     });
 
     const realWorkspaceRoot = yield* Effect.tryPromise({
-      try: () => NodeFSP.realpath(path.resolve(input.cwd)),
+      try: () => realpathWithFallback(path.resolve(input.cwd)),
       catch: (cause) =>
         new WorkspaceFileSystemOperationError({
           workspaceRoot: input.cwd,
@@ -332,7 +338,7 @@ export const make = Effect.gen(function* () {
           try {
             return {
               realTargetPath: path.join(
-                await NodeFSP.realpath(candidate),
+                await realpathWithFallback(candidate),
                 path.relative(candidate, target.absolutePath),
               ),
               exists: candidate === target.absolutePath,
@@ -478,7 +484,12 @@ export const make = Effect.gen(function* () {
               new TextDecoder("utf-8", { fatal: true }).decode(fileBytes, { stream: truncated }),
             catch: binaryFileError,
           });
-          return { relativePath: target.relativePath, contents, byteLength: stat.size, truncated };
+          return {
+            relativePath: target.relativePath,
+            contents,
+            byteLength: truncated ? stat.size : offset,
+            truncated,
+          };
         }),
       (handle) =>
         handle === null

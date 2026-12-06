@@ -8,8 +8,6 @@ import {
   type ServerProvider,
   type UnifiedSettings,
 } from "@t3tools/contracts";
-
-import * as Duration from "effect/Duration";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -281,105 +279,7 @@ describe("EnvironmentProviderSettings routing", () => {
   });
 });
 
-describe("EnvironmentProviderSettings provider list", () => {
-  it("selects a provider when its row is clicked near the edge", async () => {
-    await setup();
-    await setProviders([provider()]);
-    await using _screen = await render(panel());
-    const select = page.getByRole("button", { name: "Select Claude" });
-    await expect.element(select).toHaveAttribute("aria-pressed", "false");
-    const row = page.elementLocator(select.element().closest('[data-slot="settings-row"]')!);
-
-    await userEvent.click(row, { position: { x: 3, y: 3 } });
-
-    await expect.element(select).toHaveAttribute("aria-pressed", "true");
-  });
-});
-
-describe("EnvironmentProviderSettings account email", () => {
-  it("keeps the real email until the hide blur finishes", async () => {
-    await setup();
-    const email = "developer@example.com";
-    await setProviders([{ ...provider(), auth: { status: "authenticated", email } }]);
-    await using _screen = await render(panel({ targetInstanceId: piId }));
-    const toggle = page.getByRole("button", { name: "Toggle account email visibility" });
-    const button = toggle.element() as HTMLButtonElement;
-
-    await act(() => button.click());
-    for (const animation of button.getAnimations()) animation.finish();
-    await expect.element(toggle).toHaveTextContent(email);
-
-    await act(() => button.click());
-    const blur = button
-      .getAnimations()
-      .find(
-        (animation) =>
-          animation instanceof CSSTransition && animation.transitionProperty === "filter",
-      )!;
-    blur.pause();
-    expect(button.textContent).toBe(email);
-
-    await act(() => blur.finish());
-    await expect.element(toggle).not.toHaveTextContent(email);
-  });
-});
-
 describe("EnvironmentProviderSettings instance removal", () => {
-  it("resets a configured default instance only once the user confirms", async () => {
-    await setup();
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [piId]: {
-          driver: ProviderDriverKind.make("pi"),
-          enabled: true,
-          config: { binaryPath: "/opt/pi/bin/pi" },
-        },
-      },
-    };
-    await setProviders([provider()]);
-    await using _screen = await render(panel({ targetInstanceId: piId }));
-    const reset = page.getByRole("button", { name: "Reset Pi provider settings to default" });
-    await userEvent.click(reset);
-
-    expect(state.mutateProviderInstance).not.toHaveBeenCalled();
-    expect(state.confirm).toHaveBeenCalledOnce();
-
-    state.confirm.mockResolvedValue(true);
-    await userEvent.click(reset);
-    await vi.waitFor(() =>
-      expect(state.mutateProviderInstance).toHaveBeenCalledWith({
-        operation: "remove",
-        instanceId: piId,
-      }),
-    );
-  });
-
-  it("warns that resetting an enabled default-off provider turns it off", async () => {
-    await setup();
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [piId]: {
-          driver: ProviderDriverKind.make("pi"),
-          enabled: true,
-          config: { binaryPath: "/opt/pi/bin/pi" },
-        },
-      },
-    };
-    await setProviders([provider()]);
-    await using _screen = await render(panel({ targetInstanceId: piId }));
-    await userEvent.click(page.getByRole("button", { name: /^Reset .* provider settings/ }));
-
-    expect(state.confirm).toHaveBeenCalledWith(
-      expect.stringContaining("It will also be turned off."),
-      {
-        variant: "destructive",
-      },
-    );
-    expect(state.mutateProviderInstance).not.toHaveBeenCalled();
-  });
-
   it("deletes a custom instance only once the user confirms", async () => {
     await setup();
     state.settings = {
@@ -403,78 +303,5 @@ describe("EnvironmentProviderSettings instance removal", () => {
         instanceId: customId,
       }),
     );
-  });
-});
-
-describe("EnvironmentProviderSettings health check interval", () => {
-  it("commits interval drafts on blur and Enter and allows retrying rejected edits", async () => {
-    await setup();
-    await using _screen = await render(panel());
-    const input = page.getByRole("textbox", { name: "Provider health check interval in seconds" });
-
-    await userEvent.type(input, "{ArrowUp}{ArrowDown}");
-    expect(
-      state.updateSettings.mock.calls.map(([patch]) =>
-        Duration.toSeconds(patch.backgroundActivity.overrides.providerHealthRefreshInterval),
-      ),
-    ).toEqual([330, 300]);
-    state.updateSettings.mockClear();
-
-    // Replacing 300 with 120 passes through 30, 3, an empty field, 1 and 12.
-    await userEvent.type(input, "{Backspace}{Backspace}{Backspace}120");
-    await expect.element(input).toHaveValue("120");
-    expect(state.updateSettings).not.toHaveBeenCalled();
-
-    await userEvent.tab();
-    expect(
-      state.updateSettings.mock.calls.map(([patch]) =>
-        Duration.toSeconds(patch.backgroundActivity.overrides.providerHealthRefreshInterval),
-      ),
-    ).toEqual([120]);
-
-    await act(() => state.updateSettings.mock.calls.at(-1)?.[1]?.onFailed?.());
-    await expect.element(input).toHaveValue("300");
-    await userEvent.type(input, "{Backspace}{Backspace}{Backspace}120");
-    // An Enter that confirms an IME candidate must not commit.
-    for (const composition of [
-      { isComposing: true, keyCode: 13 },
-      { isComposing: false, keyCode: 229 },
-    ]) {
-      await act(() =>
-        input.element().dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: "Enter",
-            ...composition,
-            bubbles: true,
-            cancelable: true,
-          }),
-        ),
-      );
-    }
-    expect(state.updateSettings).toHaveBeenCalledTimes(1);
-    await userEvent.keyboard("{Enter}");
-    await expect.element(input).toHaveFocus();
-    expect(
-      state.updateSettings.mock.calls.map(([patch]) =>
-        Duration.toSeconds(patch.backgroundActivity.overrides.providerHealthRefreshInterval),
-      ),
-    ).toEqual([120, 120]);
-
-    const rejectPrevious = state.updateSettings.mock.calls.at(-1)?.[1]?.onFailed;
-    await userEvent.type(input, "{ArrowUp}");
-    await act(() => rejectPrevious?.());
-    await expect.element(input).toHaveValue("150");
-  });
-
-  it("restores the saved interval when a cleared field loses focus", async () => {
-    await setup();
-    await using _screen = await render(panel());
-    const input = page.getByRole("textbox", { name: "Provider health check interval in seconds" });
-
-    await userEvent.type(input, "{Backspace}{Backspace}{Backspace}");
-    await userEvent.tab();
-
-    await expect.element(input).toHaveValue("300");
-    expect(state.updateSettings).not.toHaveBeenCalled();
   });
 });

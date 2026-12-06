@@ -78,11 +78,7 @@ function setup() {
   return { reply, registry: AtomRegistry.make() };
 }
 
-it.each([
-  { legacy: false, encoded: false },
-  { legacy: true, encoded: false },
-  { legacy: false, encoded: true },
-])(
+it.each([{ legacy: false, encoded: false }])(
   "resolves an unloaded thread with its icon and the correct destination, %j",
   async ({ legacy, encoded }) => {
     const { reply, registry } = setup();

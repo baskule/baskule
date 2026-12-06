@@ -1,10 +1,10 @@
+import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
   collectComposerModelMentions,
   type ComposerModelMentionOccurrence,
 } from "@t3tools/client-runtime/composer-model-mentions";
 
 import { isProviderSkillUserInvocable } from "@t3tools/client-runtime/providerSkills";
-
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { videoMimeType } from "@t3tools/shared/video";
 import { msg } from "gt-react-native";
@@ -20,7 +20,6 @@ import {
   ComposerContextId,
   type ComposerContextRecord,
   OrchestrationMessageContext,
-  type ScopedThreadRef,
   type ServerProviderSkill,
   type ThreadContextRecord,
 } from "@t3tools/contracts";
@@ -28,9 +27,7 @@ import * as Schema from "effect/Schema";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
-  formatComposerContextReference,
   isImageReferencesOnly,
-  replaceComposerContextReferences,
   sanitizeComposerContextLabel,
   toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
@@ -40,6 +37,8 @@ import {
   type ComposerInlineToken,
 } from "@t3tools/shared/composerInlineTokens";
 import { markdownMathRanges } from "@t3tools/shared/markdownMath";
+
+export { reidentifyComposerContext } from "@t3tools/shared/composerContextReferences";
 
 const isMessageContext = Schema.is(OrchestrationMessageContext);
 const decodeMessageContext = Schema.decodeUnknownOption(OrchestrationMessageContext);
@@ -57,9 +56,7 @@ export function composerContextSendBlockReason(
   if (!context) return null;
   if (context.records.length > COMPOSER_CONTEXT_MAX_RECORDS) {
     return m(
-      msg("Remove context items until there are at most {max}.", {
-        max: COMPOSER_CONTEXT_MAX_RECORDS,
-      }),
+      msg`Remove context items until there are at most ${{ max: COMPOSER_CONTEXT_MAX_RECORDS }}.`,
     );
   }
   return !isMessageContext(context) || decodeMessageContext(context)._tag === "None"
@@ -245,40 +242,6 @@ export function uploadedComposerContext(
         ? { ...record, attachmentId: ids.get(record.attachmentId) ?? record.attachmentId }
         : record,
     ),
-  };
-}
-
-/** Imports with fresh identities so a pasted record cannot overwrite an existing snapshot. */
-export function reidentifyComposerContext(
-  text: string,
-  records: readonly ComposerContextRecord[],
-  createId: () => string,
-) {
-  const ids = new Map(
-    records.map((record) => [record.contextId, ComposerContextId.make(createId())]),
-  );
-  return {
-    text: replaceComposerContextReferences(text, (ref) =>
-      formatComposerContextReference({
-        ...ref,
-        contextId: ids.get(ref.contextId) ?? ref.contextId,
-      }),
-    ),
-    context: {
-      version: 1 as const,
-      records: records.map((record) => ({
-        ...record,
-        contextId: ids.get(record.contextId)!,
-        ...(record.kind === "preview-annotation" &&
-        "screenshotContextId" in record &&
-        record.screenshotContextId
-          ? {
-              screenshotContextId:
-                ids.get(record.screenshotContextId) ?? record.screenshotContextId,
-            }
-          : {}),
-      })),
-    },
   };
 }
 

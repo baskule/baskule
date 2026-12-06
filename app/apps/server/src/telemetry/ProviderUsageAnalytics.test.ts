@@ -1,3 +1,4 @@
+import { RequestUsageLedger } from "./ProviderUsageAnalytics.ts";
 import {
   NodeId,
   ProviderInstanceId,
@@ -18,7 +19,6 @@ import * as AnalyticsService from "./AnalyticsService.ts";
 import { catalogModelLabel } from "./ProviderDimensions.ts";
 import {
   ProviderTurnAnalytics,
-  RequestUsageLedger,
   layer,
   providerTurnProperties,
   type ProviderTurnAnalyticsContext,

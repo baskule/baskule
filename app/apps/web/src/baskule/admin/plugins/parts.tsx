@@ -1,4 +1,4 @@
-import { useMessages, msg } from "gt-react";
+import { useMessages, msg, part, plural } from "gt-react";
 // baskule: the pieces of a plugin's page, before and after it is added: its header, who can use
 // it, its apps with their inline setup, and its skills.
 import type { Group } from "@t3tools/contracts/baskule";
@@ -171,9 +171,9 @@ export function AccessSection({
                   />
                   <span className="min-w-0 flex-1 truncate text-sm">{groupName(group)}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {t(msg("{count, plural, one {{count} person} other {{count} people}}"), {
-                      count: group.members.length,
-                    })}
+                    {t(
+                      msg`${plural({ count: group.members.length }, { one: part`${{ count: group.members.length }} person`, other: part`${{ count: group.members.length }} people` })}`,
+                    )}
                   </span>
                 </label>
               ))}
@@ -218,7 +218,7 @@ export function AppsSection({ servers }: { readonly servers: ReadonlyArray<Serve
   const choosing = servers.some((server) => server.include);
   return (
     <PageSection
-      title={t(msg("Apps ({count})"), { count: servers.length })}
+      title={t(msg`Apps (${{ count: servers.length }})`)}
       description={
         choosing
           ? t(
@@ -254,7 +254,7 @@ export function AppsSection({ servers }: { readonly servers: ReadonlyArray<Serve
                   )}
                   {server.include ? (
                     <Switch
-                      aria-label={t(msg("Keep {name}"), { name: server.name })}
+                      aria-label={t(msg`Keep ${{ name: server.name }}`)}
                       checked={server.include.checked}
                       onCheckedChange={server.include.onChange}
                     />
@@ -268,10 +268,7 @@ export function AppsSection({ servers }: { readonly servers: ReadonlyArray<Serve
                   <>
                     {" · "}
                     {t(
-                      msg(
-                        "{count, plural, one {{count} person signed in} other {{count} people signed in}}",
-                      ),
-                      { count: server.connectedMembers },
+                      msg`${plural({ count: server.connectedMembers }, { one: part`${{ count: server.connectedMembers }} person signed in`, other: part`${{ count: server.connectedMembers }} people signed in` })}`,
                     )}
                   </>
                 ) : null}
@@ -304,7 +301,7 @@ export function SkillsSection({
   const shown = all ? skills : skills.slice(0, SKILLS_SHOWN);
   return (
     <PageSection
-      title={t(msg("Skills ({count})"), { count: skills.length })}
+      title={t(msg`Skills (${{ count: skills.length }})`)}
       description={t(msg("Instructions the assistant reads when a task calls for them."))}
     >
       {shown.map((skill) => (
@@ -320,9 +317,9 @@ export function SkillsSection({
           </div>
           {skill.files && skill.files > 1 ? (
             <span className="shrink-0 text-xs text-muted-foreground">
-              {t(msg("{count, plural, one {{count} file} other {{count} files}}"), {
-                count: skill.files,
-              })}
+              {t(
+                msg`${plural({ count: skill.files }, { one: part`${{ count: skill.files }} file`, other: part`${{ count: skill.files }} files` })}`,
+              )}
             </span>
           ) : null}
         </div>
@@ -330,7 +327,7 @@ export function SkillsSection({
       {skills.length > shown.length ? (
         <div className="flex justify-end px-2 py-1.5">
           <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
-            {t(msg("{count} more"), { count: skills.length - shown.length })}
+            {t(msg`${{ count: skills.length - shown.length }} more`)}
           </Button>
         </div>
       ) : null}
@@ -350,18 +347,15 @@ export function NotAdded({
   if (skipped.length === 0) return null;
   return (
     <p className="px-3 text-xs text-muted-foreground sm:px-4">
-      {t(msg("Not added: {parts}"), {
-        parts: skipped
-          .map((part) =>
-            t(
-              msg("{subject}, {reason}", {
-                subject: part.subject,
-                reason: skippedText(part.kind),
-              }),
-            ),
-          )
-          .join("; "),
-      })}
+      {t(
+        msg`Not added: ${{
+          parts: skipped
+            .map((part) =>
+              t(msg`${{ subject: part.subject }}, ${{ reason: skippedText(part.kind) }}`),
+            )
+            .join("; "),
+        }}`,
+      )}
     </p>
   );
 }

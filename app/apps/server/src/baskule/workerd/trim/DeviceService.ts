@@ -76,6 +76,8 @@ export const layer = Layer.effect(
       readinessIfSupported: () => Effect.succeed(null),
       agentReadinessIfSupported: () => Effect.succeed(null),
       currentReadiness: () => Effect.succeed(null),
+      agentClaims: () => Effect.succeed([]),
+      releaseIdleClaim: () => Effect.succeed(false),
       sessionsForThread: () => Effect.succeed([]),
     };
     return service;

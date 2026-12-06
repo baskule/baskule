@@ -1,3 +1,4 @@
+import { orderAgentsSheetRows } from "./threadAgentsPresentation";
 import { SubagentStopButton } from "./SubagentStopButton";
 
 import { useAtomValue } from "@effect/atom-react";
@@ -5,7 +6,11 @@ import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
 } from "@t3tools/client-runtime/state/subagentRuntime";
-import type { ThreadTurnSubagents } from "@t3tools/client-runtime/state/thread-subagents";
+import {
+  subagentThreadTarget,
+  type SubagentThreadTarget,
+  type ThreadTurnSubagents,
+} from "@t3tools/client-runtime/state/thread-subagents";
 import {
   isOrchestrationV2WorkActive,
   type EnvironmentId,
@@ -99,7 +104,7 @@ export function ThreadAgentsSheet({ route }: StaticScreenProps<AgentsTarget>) {
           <T>No agents in this turn.</T>
         </Text>
       ) : (
-        subagents.map((subagent) => {
+        orderAgentsSheetRows(subagents).map((subagent) => {
           const group = workflowGroups.get(subagent.id);
           return group === undefined ? (
             <View key={subagent.id} className="border-b border-border">
@@ -126,7 +131,7 @@ export function ThreadAgentsSheet({ route }: StaticScreenProps<AgentsTarget>) {
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
-      <SheetHeader title={gt("Agents")} onClose={() => navigation.goBack()} />
+      <SheetHeader title={gt`Agents`} onClose={() => navigation.goBack()} />
       <ScreenContent>{content}</ScreenContent>
     </View>
   );
@@ -157,14 +162,14 @@ function AgentRow(props: {
       <View
         accessible
         className="min-w-0 flex-1"
-        accessibilityHint={gt("Provider-managed agent. Its work appears in the transcript.")}
+        accessibilityHint={gt`Provider-managed agent. Its work appears in the transcript.`}
       >
         {row}
       </View>
     ) : (
       <Pressable
         accessibilityRole="link"
-        accessibilityHint={gt("Opens this agent's thread")}
+        accessibilityHint={gt`Opens this agent's thread`}
         onPress={() => props.onOpen(childThreadId)}
         className="min-w-0 flex-1 active:opacity-70"
       >

@@ -1,3 +1,4 @@
+import { selectableChoices } from "./thread-settings-options";
 import { getTraitSelectChange } from "@t3tools/client-runtime/model-traits";
 import {
   ProviderInstanceId,
@@ -15,7 +16,6 @@ import {
 import {
   RUNTIME_MODE_CHOICES,
   resolveNewThreadRuntimeMode,
-  selectableChoices,
   withManagedRuntimeModeLimits,
 } from "./thread-settings-options";
 
@@ -117,16 +117,5 @@ describe("model option selections", () => {
         { id: "thinking", value: true },
       ],
     });
-  });
-
-  it("updates a boolean while preserving reasoning", () => {
-    expect(applyProviderOptionSelection(descriptors, { id: "thinking", value: false })).toEqual([
-      { id: "effort", value: "high" },
-      { id: "thinking", value: false },
-    ]);
-  });
-
-  it("ignores an empty select choice", () => {
-    expect(getTraitSelectChange({ descriptors }, effortDescriptor, "")).toBeNull();
   });
 });

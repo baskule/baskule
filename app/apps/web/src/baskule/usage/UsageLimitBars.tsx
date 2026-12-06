@@ -63,7 +63,7 @@ export function UsageLimitBars({
             <Badge variant="error">{t(msg("Reached"))}</Badge>
           ) : (
             <span className="text-sm font-medium text-foreground tabular-nums">
-              {t(msg("{share} used"), { share: formatShare(windowShare(status)) })}
+              {t(msg`${{ share: formatShare(windowShare(status)) }} used`)}
             </span>
           )}
         </div>

@@ -9,7 +9,10 @@ import { useId } from "react";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { AppText as Text } from "./ui/AppText";
 import { cn } from "../lib/cn";
-import { getProviderClient, openRouterIcon } from "@t3tools/client-runtime/provider-clients";
+import {
+  getProviderClient,
+  openRouterIcon,
+} from "@t3tools/client-runtime/provider-clients";
 type ProviderIconProps = {
   readonly provider: string | null | undefined;
   readonly iconUrl?: string | null | undefined;
@@ -24,7 +27,9 @@ export function ProviderIcon(props: ProviderIconProps) {
   const mono = isDarkMode ? "#e5e5e5" : "#171717";
 
   const packageIcon =
-    props.provider === "openrouter" ? openRouterIcon : getProviderClient(props.provider)?.icon;
+    props.provider === "openrouter"
+      ? openRouterIcon
+      : getProviderClient(props.provider)?.icon;
   if (packageIcon) {
     const themeFill = (fill: { readonly light: string; readonly dark: string }) =>
       isDarkMode ? fill.dark : fill.light;
@@ -77,15 +82,6 @@ export function ProviderIcon(props: ProviderIconProps) {
   );
 }
 
-export function providerInstanceNameLabel(props: {
-  readonly provider: string | null | undefined;
-  readonly iconUrl?: string | null | undefined;
-  readonly displayName: string;
-  readonly showBadge: boolean;
-}): string | null {
-  return props.showBadge ? props.displayName : null;
-}
-
 export function ProviderInstanceIcon(props: {
   readonly iconUrl?: string | null;
   readonly provider: string | null | undefined;
@@ -94,6 +90,7 @@ export function ProviderInstanceIcon(props: {
   readonly accentColor?: string;
   readonly showBadge?: boolean;
   readonly surfaceColor?: string;
+  readonly surfaceClassName?: string;
 }) {
   const accentColor = normalizeProviderAccentColor(props.accentColor);
   return (
@@ -108,7 +105,10 @@ export function ProviderInstanceIcon(props: {
           style={{ position: "absolute", right: -3, bottom: -3, width: 32, alignItems: "flex-end" }}
         >
           <View
-            className={cn(!accentColor && "bg-card", !props.surfaceColor && "border-screen")}
+            className={cn(
+              !accentColor && "bg-card",
+              !props.surfaceColor && (props.surfaceClassName ?? "border-screen"),
+            )}
             style={{
               height: 12,
               minWidth: 12,

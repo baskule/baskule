@@ -7,7 +7,7 @@ import type {
 } from "@t3tools/contracts";
 import { summarizeChangedFiles } from "@t3tools/shared/changedFileKind";
 import { isTemporaryWorktreeBranch } from "@t3tools/shared/git";
-import { msg } from "gt-react";
+import { msg, select } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import {
   buildMenuItems as gitMenuItems,
@@ -112,12 +112,12 @@ export function formatGitActionElapsed(
 
   const elapsedSeconds = Math.max(0, Math.floor((nowMs - startedAtMs) / 1_000));
   if (elapsedSeconds < 60) {
-    return resolve(msg("{seconds}s", { seconds: elapsedSeconds }));
+    return resolve(msg`${{ seconds: elapsedSeconds }}s`);
   }
 
   const minutes = Math.floor(elapsedSeconds / 60);
   const seconds = elapsedSeconds % 60;
-  return resolve(msg("{minutes}m {seconds}s", { minutes, seconds }));
+  return resolve(msg`${{ minutes }}m ${{ seconds }}s`);
 }
 
 export function buildMenuItems(
@@ -218,23 +218,17 @@ export function resolveDefaultBranchActionDialogCopy(
     return {
       title: resolve(msg("Commit & push to default ref?")),
       description: resolve(
-        msg(
-          'This action will commit and push changes on "{branch}". You can continue on this ref or create a feature ref and run the same action there.',
-          { branch },
-        ),
+        msg`This action will commit and push changes on "${{ branch }}". You can continue on this ref or create a feature ref and run the same action there.`,
       ),
-      continueLabel: resolve(msg("Commit & push to {branch}", { branch })),
+      continueLabel: resolve(msg`Commit & push to ${{ branch }}`),
     };
   }
   return {
     title: resolve(msg("Push to default ref?")),
     description: resolve(
-      msg(
-        'This action will push local commits on "{branch}". You can continue on this ref or create a feature ref and run the same action there.',
-        { branch },
-      ),
+      msg`This action will push local commits on "${{ branch }}". You can continue on this ref or create a feature ref and run the same action there.`,
     ),
-    continueLabel: resolve(msg("Push to {branch}", { branch })),
+    continueLabel: resolve(msg`Push to ${{ branch }}`),
   };
 }
 
@@ -249,18 +243,12 @@ export function resolveFeatureBranchUnavailableReason(
 ): string | null {
   if (!input.hasWorkingTreeChanges) {
     return resolve(
-      msg(
-        "There are no changes to commit, so a feature branch can't be named. Create a branch yourself or continue on {branch}.",
-        { branch: input.branchName },
-      ),
+      msg`There are no changes to commit, so a feature branch can't be named. Create a branch yourself or continue on ${{ branch: input.branchName }}.`,
     );
   }
   if (input.action === "push") {
     return resolve(
-      msg(
-        "This action doesn't commit your changes, so a feature branch can't be named. Create a branch yourself or continue on {branch}.",
-        { branch: input.branchName },
-      ),
+      msg`This action doesn't commit your changes, so a feature branch can't be named. Create a branch yourself or continue on ${{ branch: input.branchName }}.`,
     );
   }
   return null;

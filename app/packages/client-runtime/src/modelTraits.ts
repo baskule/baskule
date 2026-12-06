@@ -6,7 +6,7 @@ import {
 } from "@t3tools/shared/model";
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 const REASONING_DESCRIPTOR_IDS: ReadonlySet<string> = new Set([
   ...REASONING_EFFORT_OPTION_IDS,
@@ -89,7 +89,7 @@ export function buildTraitsTriggerDisplay(
     modelSelection?: ModelSelection | null;
     reportedModelSelection?: ModelSelection | null | undefined;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): {
   label: string;
   /** "Fast" or "Ultrafast" when a speed option is on. */
@@ -104,10 +104,9 @@ export function buildTraitsTriggerDisplay(
     if (descriptor.id === "fastMode" && descriptor.type === "boolean") {
       speedLabel =
         descriptor.currentValue === true
-          ? resolve(msg("Fast", { $context: "model speed tier" }))
+          ? resolve(msg({ context: "model speed tier" })`Fast`)
           : null;
-      fastModeFallbackLabel =
-        speedLabel ?? resolve(msg("Normal", { $context: "model speed tier" }));
+      fastModeFallbackLabel = speedLabel ?? resolve(msg({ context: "model speed tier" })`Normal`);
       continue;
     }
     const label =

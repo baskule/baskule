@@ -38,7 +38,8 @@ export async function requestBrowserLogin(
     method: "POST",
     credentials: "omit",
   });
-  if (!r.ok) throw new BaskuleApiError("server", resolveMessage(msg("Could not start browser sign-in.")));
+  if (!r.ok)
+    throw new BaskuleApiError("server", resolveMessage(msg("Could not start browser sign-in.")));
   return (await r.json()) as { id: string; secret: string; url: string };
 }
 
@@ -53,7 +54,11 @@ export async function pollBrowserLogin(
     credentials: "omit",
     body: JSON.stringify(pending),
   });
-  if (!r.ok) throw new BaskuleApiError("signed-out", resolveMessage(msg("Browser sign-in expired. Start again.")));
+  if (!r.ok)
+    throw new BaskuleApiError(
+      "signed-out",
+      resolveMessage(msg("Browser sign-in expired. Start again.")),
+    );
   return ((await r.json()) as { token: string | null }).token;
 }
 
@@ -106,7 +111,10 @@ export async function signIn(
     credentials: "omit",
   });
   if (response.status === 401 || response.status === 400) {
-    throw new BaskuleApiError("invalid-credentials", resolveMessage(msg("Wrong email or password.")));
+    throw new BaskuleApiError(
+      "invalid-credentials",
+      resolveMessage(msg("Wrong email or password.")),
+    );
   }
   if (response.status === 403) {
     throw new BaskuleApiError(
@@ -115,13 +123,16 @@ export async function signIn(
     );
   }
   if (response.status === 429) {
-    throw new BaskuleApiError("rate-limited", resolveMessage(msg("Too many attempts. Wait a minute and try again.")));
+    throw new BaskuleApiError(
+      "rate-limited",
+      resolveMessage(msg("Too many attempts. Wait a minute and try again.")),
+    );
   }
   const token = response.headers.get("set-auth-token");
   if (!response.ok || !token) {
     throw new BaskuleApiError(
       "server",
-      resolveMessage(msg("The server refused the sign-in (HTTP {status})."), { status: response.status }),
+      resolveMessage(msg`The server refused the sign-in (HTTP ${{ status: response.status }}).`),
     );
   }
   return token;
@@ -148,7 +159,7 @@ export async function fetchInstance(
   if (body?.product !== "baskule" || !body.authentication) {
     throw new BaskuleApiError(
       "server",
-      resolveMessage(msg("{server} is not a Baskule server."), { server: serverUrl }),
+      resolveMessage(msg`${{ server: serverUrl }} is not a Baskule server.`),
     );
   }
   return {
@@ -172,17 +183,24 @@ export async function redeemConnectCode(
   if (response.status === 404 || response.status === 400) {
     throw new BaskuleApiError(
       "invalid-credentials",
-      resolveMessage(msg("This connection link is not valid, has expired or was already used. Create a new one.")),
+      resolveMessage(
+        msg(
+          "This connection link is not valid, has expired or was already used. Create a new one.",
+        ),
+      ),
     );
   }
   if (response.status === 429) {
-    throw new BaskuleApiError("rate-limited", resolveMessage(msg("Too many attempts. Wait a minute and try again.")));
+    throw new BaskuleApiError(
+      "rate-limited",
+      resolveMessage(msg("Too many attempts. Wait a minute and try again.")),
+    );
   }
   const token = response.headers.get("set-auth-token");
   if (!response.ok || !token) {
     throw new BaskuleApiError(
       "server",
-      resolveMessage(msg("The server refused the connection (HTTP {status})."), { status: response.status }),
+      resolveMessage(msg`The server refused the connection (HTTP ${{ status: response.status }}).`),
     );
   }
   return token;
@@ -194,12 +212,15 @@ export async function fetchMe(serverUrl: string, token: string, fetchFn: Fetch =
     credentials: "omit",
   });
   if (response.status === 401) {
-    throw new BaskuleApiError("signed-out", resolveMessage(msg("Your session has ended. Sign in again.")));
+    throw new BaskuleApiError(
+      "signed-out",
+      resolveMessage(msg("Your session has ended. Sign in again.")),
+    );
   }
   if (!response.ok) {
     throw new BaskuleApiError(
       "server",
-      resolveMessage(msg("The server answered HTTP {status}."), { status: response.status }),
+      resolveMessage(msg`The server answered HTTP ${{ status: response.status }}.`),
     );
   }
   return (await response.json()) as BaskuleMe;

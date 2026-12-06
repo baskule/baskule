@@ -75,7 +75,7 @@ export function UsageLimitRecoveryCard({
   async function toggle(action: "resume" | "snooze") {
     if (!resetAt || !runId || !canSchedule) return;
     if (action === "snooze" && !snoozed && Date.parse(resetAt) <= Date.now()) {
-      setError(gt("The reset time has passed. Retry the thread manually."));
+      setError(gt`The reset time has passed. Retry the thread manually.`);
       return;
     }
     setPending(true);
@@ -94,7 +94,7 @@ export function UsageLimitRecoveryCard({
     setPending(false);
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
-      setError(errorDisplayMessage(cause, m) ?? gt("Could not change limit recovery."));
+      setError(errorDisplayMessage(cause, m) ?? gt`Could not change limit recovery.`);
     }
   }
   return (
@@ -102,30 +102,28 @@ export function UsageLimitRecoveryCard({
       <View className="min-w-0 flex-1 gap-1">
         <Text className="text-sm text-warning-foreground">
           {resetDate === null
-            ? gt(
-                "Usage limit reached. The provider did not report a reset time. Retry manually when your limit is available.",
-              )
+            ? gt`Usage limit reached. The provider did not report a reset time. Retry manually when your limit is available.`
             : resumesUpcoming
-              ? gt("Usage limit reached. Resumes {date}.", { date: resetDate })
+              ? gt`Usage limit reached. Resumes ${{ date: resetDate }}.`
               : resetPassed
-                ? gt("Usage limit reached. Reset {date}.", { date: resetDate })
-                : gt("Usage limit reached. Resets {date}.", { date: resetDate })}
+                ? gt`Usage limit reached. Reset ${{ date: resetDate }}.`
+                : gt`Usage limit reached. Resets ${{ date: resetDate }}.`}
         </Text>
         {canSchedule ? (
           <View className="-mb-3 -mt-2 flex-row flex-wrap gap-x-4">
             <RecoveryAction
               label={
                 scheduled
-                  ? gt("Cancel auto-resume")
+                  ? gt`Cancel auto-resume`
                   : resetPassed
-                    ? gt("Resume now")
-                    : gt("Resume at reset")
+                    ? gt`Resume now`
+                    : gt`Resume at reset`
               }
               disabled={pending}
               onPress={() => void toggle("resume")}
             />
             <RecoveryAction
-              label={snoozed ? gt("Wake now") : gt("Snooze until reset")}
+              label={snoozed ? gt`Wake now` : gt`Snooze until reset`}
               disabled={pending || (!snoozed && resetPassed)}
               onPress={() => void toggle("snooze")}
             />

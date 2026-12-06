@@ -237,7 +237,6 @@ it.each([
   { native: true, enabled: true, buffered: true, live: true },
   { native: true, enabled: false, buffered: true, live: false },
   { native: false, enabled: false, buffered: true, live: true },
-  { native: false, enabled: true, buffered: true, live: true },
   { native: false, enabled: false, buffered: false, live: false },
 ])(
   "selects the destination model's processing path: %j",

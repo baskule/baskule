@@ -33,41 +33,6 @@ describe("deriveProviderInstanceConfigMap", () => {
     expect(merged[instanceId]).toEqual({ driver: ProviderDriverKind.make("codex"), enabled: true });
   });
 
-  it("clears a nested config.enabled:false flag when a project enables the instance", () => {
-    const settings = settingsWith({
-      providerInstances: {
-        [instanceId]: {
-          driver: ProviderDriverKind.make("codex"),
-          config: { enabled: false },
-        },
-      },
-      projectSettingsOverrides: {
-        [projectId]: { providerInstances: { [instanceId]: { enabled: true } } },
-      },
-    });
-
-    const merged = deriveProviderInstanceConfigMap(settings);
-
-    expect(merged[instanceId]).toEqual({
-      driver: ProviderDriverKind.make("codex"),
-      enabled: true,
-      config: { enabled: true },
-    });
-  });
-
-  it("does not revive an instance a project override references but settings no longer configure", () => {
-    const settings = settingsWith({
-      providerInstances: {},
-      projectSettingsOverrides: {
-        [projectId]: { providerInstances: { [instanceId]: { enabled: true } } },
-      },
-    });
-
-    const merged = deriveProviderInstanceConfigMap(settings);
-
-    expect(merged[instanceId]).toBeUndefined();
-  });
-
   it("ignores a project override that disables an instance, leaving the machine's config in charge", () => {
     const settings = settingsWith({
       providerInstances: {

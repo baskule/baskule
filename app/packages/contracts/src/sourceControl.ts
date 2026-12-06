@@ -42,6 +42,11 @@ export const SourceControlCloneRepositoryResult = Schema.Struct({
 });
 export type SourceControlCloneRepositoryResult = typeof SourceControlCloneRepositoryResult.Type;
 
+export const SourceControlFailureReason = Schema.Literals([
+  "missing-tool", "unauthenticated", "forbidden", "rate-limited", "not-found", "unreachable", "invalid",
+]);
+export type SourceControlFailureReason = typeof SourceControlFailureReason.Type;
+
 export class SourceControlProviderError extends Schema.TaggedError<SourceControlProviderError>()(
   "SourceControlProviderError",
   {
@@ -51,6 +56,7 @@ export class SourceControlProviderError extends Schema.TaggedError<SourceControl
     command: Schema.optional(Schema.String),
     repository: Schema.optional(Schema.String),
     reference: Schema.optional(Schema.String),
+    reason: Schema.optional(SourceControlFailureReason),
     detail: Schema.String,
     cause: Schema.optional(Schema.Defect()),
   },

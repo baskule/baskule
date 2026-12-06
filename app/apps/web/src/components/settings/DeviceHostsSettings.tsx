@@ -106,9 +106,9 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
       toastManager.add({
         type: "error",
         title: t(msg("Device hosts not saved on all environments")),
-        description: t(msg("Could not update {value1}."), {
-          value1: failed.map((environment) => environment.label).join(", "),
-        }),
+        description: t(
+          msg`Could not update ${{ value1: failed.map((environment) => environment.label).join(", ") }}.`,
+        ),
       });
     }
   };
@@ -122,16 +122,14 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
       toastManager.add({
         type: failed.length ? "error" : "success",
         title: failed.length
-          ? t(msg("{label}: {failed} of {total} environments failed"), {
-              label: host.label,
-              failed: failed.length,
-              total: targets.length,
-            })
-          : t(msg("{label}: connection checks passed"), { label: host.label }),
+          ? t(
+              msg`${{ label: host.label }}: ${{ failed: failed.length }} of ${{ total: targets.length }} environments failed`,
+            )
+          : t(msg`${{ label: host.label }}: connection checks passed`),
         description: failed.length
-          ? t(msg("Could not connect from {targets}."), {
-              targets: failed.map((target) => target.label).join(", "),
-            })
+          ? t(
+              msg`Could not connect from ${{ targets: failed.map((target) => target.label).join(", ") }}.`,
+            )
           : t(msg("Connected or already available locally on each selected environment.")),
       });
       return results;
@@ -196,7 +194,7 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
                     }
                     summary={
                       summarizeLabels(environment.hosts.map((host) => host.label)) ||
-                      gt("No device hosts")
+                      gt`No device hosts`
                     }
                   >
                     <div className="px-3 sm:px-4 [&>div:first-child]:border-t-0">
@@ -374,12 +372,12 @@ function DeviceHostList({
               {
                 key: "connection",
                 label: failed.length
-                  ? gt("Connection failed")
+                  ? gt`Connection failed`
                   : pending
-                    ? gt("Checking connections")
+                    ? gt`Checking connections`
                     : ready
-                      ? gt("Connected")
-                      : gt("Connection not checked"),
+                      ? gt`Connected`
+                      : gt`Connection not checked`,
                 warning: failed.length > 0,
                 icon: failed.length ? (
                   <TriangleAlertIcon className="size-3.5" />
@@ -399,11 +397,11 @@ function DeviceHostList({
                     ))}
                   </div>
                 ) : pending ? (
-                  gt("Checking connections…")
+                  gt`Checking connections…`
                 ) : ready ? (
-                  gt("Connected or available locally on each listed machine")
+                  gt`Connected or available locally on each listed machine`
                 ) : (
-                  gt("Test the connection to check access from each machine")
+                  gt`Test the connection to check access from each machine`
                 ),
               },
             ]
@@ -411,7 +409,7 @@ function DeviceHostList({
               .filter((platform) => platform.available)
               .map((platform) => ({
                 key: platform.platform,
-                label: platform.platform === "ios" ? gt("iOS available") : gt("Android available"),
+                label: platform.platform === "ios" ? gt`iOS available` : gt`Android available`,
                 warning: false,
                 icon:
                   platform.platform === "ios" ? (
@@ -471,7 +469,7 @@ function DeviceHostList({
                 <Collapsible>
                   <div className="min-w-0 text-xs [--inline-button-white-space:normal]">
                     <CollapsibleTrigger
-                      aria-label={t(msg("{label} machine details"), { label: host.label })}
+                      aria-label={t(msg`${{ label: host.label }} machine details`)}
                       render={<InlineButton tone="muted" />}
                     >
                       <span className="line-clamp-1 break-all text-left">

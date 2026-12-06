@@ -91,21 +91,22 @@ export function GroupDetailPage({ id }: { readonly id: string }) {
               disabled={busy !== null}
               onClick={() =>
                 void confirmAction(
-                  t(msg("Delete {name}?\nIts people keep their accounts and spaces, but lose the plugins and permissions it gave them."), { name: shownName }),
+                  t(msg`Delete ${{ name: shownName }}?
+Its people keep their accounts and spaces, but lose the plugins and permissions it gave them.`),
                   "destructive",
                 ).then(async (confirmed) => {
                   if (!confirmed) return;
                   setBusy("delete");
                   try {
                     await groupsApi.remove(group.id);
-                    notifySuccess(t(msg("{name} was deleted"), { name: shownName }));
+                    notifySuccess(t(msg`${{ name: shownName }} was deleted`));
                     void navigate({
                       to: "/admin/$section/$page",
                       params: { section: "people", page: "groups" },
                     });
                   } catch (cause) {
                     setBusy(null);
-                    notifyGroupError(t(msg("Could not delete {name}"), { name: shownName }), cause);
+                    notifyGroupError(t(msg`Could not delete ${{ name: shownName }}`), cause);
                   }
                 })
               }
@@ -145,11 +146,15 @@ export function GroupDetailPage({ id }: { readonly id: string }) {
       )}
 
       <PageSection
-        title={builtin ? t(msg("People")) : t(msg("People ({count})"), { count: members.length })}
+        title={builtin ? t(msg("People")) : t(msg`People (${{ count: members.length }})`)}
       >
         {builtin ? (
           <PageMessage>
-            {t(msg("Everyone always includes every person, also the ones you add later. To give some people more, put them in another group."))}
+            {t(
+              msg(
+                "Everyone always includes every person, also the ones you add later. To give some people more, put them in another group.",
+              ),
+            )}
           </PageMessage>
         ) : (
           <>
@@ -165,13 +170,13 @@ export function GroupDetailPage({ id }: { readonly id: string }) {
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={t(msg("Remove {name} from the group"), { name: person.name })}
+                    aria-label={t(msg`Remove ${{ name: person.name }} from the group`)}
                     disabled={busy !== null}
                     onClick={() =>
                       void save(
                         `member:${person.id}`,
                         { members: group.members.filter((entry) => entry !== person.id) },
-                        t(msg("Could not remove {name}"), { name: person.name }),
+                        t(msg`Could not remove ${{ name: person.name }}`),
                       )
                     }
                   >

@@ -2,6 +2,7 @@ import { msg, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 
 import { APP_VERSION } from "~/branding";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
@@ -36,8 +37,9 @@ import {
 
 const UPDATE_RESTART_DELAY_MS = 5_000;
 
-export function useUpdateEverything(localUpdateVersion: string | null) {
-  const targetVersion = localUpdateVersion ?? APP_VERSION;
+export function useUpdateEverything(
+  localUpdateVersion: string | null,
+) {
   const { environments } = useEnvironments();
   const resolve = useMessages();
   const environmentIds = environmentIdsKey(environments.map(({ environmentId }) => environmentId));
@@ -59,7 +61,7 @@ export function useUpdateEverything(localUpdateVersion: string | null) {
   }));
   const { targets: servers, skipped } = collectServerUpdateTargets(
     machines,
-    targetVersion,
+    localUpdateVersion ?? APP_VERSION,
     resolve,
   );
   const restarts = collectRestartingMachines(machines, servers, localUpdateVersion !== null);

@@ -1,7 +1,6 @@
 import { useMessages, msg } from "gt-react";
 import { m as resolveMessage } from "../i18n/messages";
 
-
 // baskule: manage one team space (name, members, roles, plugins, deletion). Opened from the admin
 // spaces list and, for space owners, from the user menu. "New team space" uses the same dialog.
 import { EllipsisIcon, UserPlusIcon } from "lucide-react";
@@ -109,7 +108,7 @@ function CreateSpaceContent({
           .then(
             (space) => {
               notifySuccess(
-                t(msg("{name} created"), { name: space.name }),
+                t(msg`${{ name: space.name }} created`),
                 t(msg("Add the people who work in it.")),
               );
               onCreated(space);
@@ -127,7 +126,11 @@ function CreateSpaceContent({
       <DialogHeader>
         <DialogTitle>{t(msg("New team space"))}</DialogTitle>
         <DialogDescription>
-          {t(msg("Members of a team space share its chats, files and computer. You will be its owner."))}
+          {t(
+            msg(
+              "Members of a team space share its chats, files and computer. You will be its owner.",
+            ),
+          )}
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -321,7 +324,9 @@ function ManageSpaceContent({
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm">
                       {member.name}
-                      {isMe ? <span className="text-muted-foreground"> {t(msg("(you)"))}</span> : null}
+                      {isMe ? (
+                        <span className="text-muted-foreground"> {t(msg("(you)"))}</span>
+                      ) : null}
                     </span>
                     <span className="truncate text-xs text-muted-foreground">{member.email}</span>
                   </div>
@@ -335,7 +340,7 @@ function ManageSpaceContent({
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={t(msg("Options for {name}"), { name: member.name })}
+                            aria-label={t(msg`Options for ${{ name: member.name }}`)}
                             disabled={busy}
                           />
                         }
@@ -390,7 +395,11 @@ function ManageSpaceContent({
           </ul>
           {owners.length === 1 && !isPersonal ? (
             <p className="text-xs text-muted-foreground">
-              {t(msg("A space keeps at least one owner. Make someone else owner before changing yours."))}
+              {t(
+                msg(
+                  "A space keeps at least one owner. Make someone else owner before changing yours.",
+                ),
+              )}
             </p>
           ) : null}
         </div>
@@ -421,7 +430,9 @@ function ManageSpaceContent({
                     {(value: string | null) =>
                       candidates.find((person) => person.id === value)?.name ?? (
                         <span className="text-muted-foreground">
-                          {directory === null ? t(msg("Loading people…")) : t(msg("Choose a person"))}
+                          {directory === null
+                            ? t(msg("Loading people…"))
+                            : t(msg("Choose a person"))}
                         </span>
                       )
                     }
@@ -484,7 +495,7 @@ function ManageSpaceContent({
               void run(() => baskuleApi.deleteSpace(space.id), "Could not delete the space").then(
                 (ok) => {
                   if (!ok) return;
-                  notifySuccess(t(msg("{name} deleted"), { name: space.name }));
+                  notifySuccess(t(msg`${{ name: space.name }} deleted`));
                   onClose();
                 },
               );

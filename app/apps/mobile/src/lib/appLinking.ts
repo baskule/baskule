@@ -40,6 +40,12 @@ export function shouldHandleAppLink(value: string, cloudConfigured = false): boo
 const CLOUD_ONLY_LINK_PATH =
   /^[a-z][\w+.-]*:\/*(?:[^/]*\/--\/)?(?:connect-onboarding|settings\/(?:auth|waitlist))\/*$/i;
 
+/**
+ * A file path param spanning every remaining segment. React Navigation 7 has no `:param*`
+ * wildcard; it reads that as a one-segment param named `path*`.
+ */
+export const FILE_PATH_LINK_PARAM = ":path(.+)";
+
 /** Keep the published draft URLs while using the root thread screen. */
 export function restoreDraftLinkState(
   state: PartialState<NavigationState> | undefined,

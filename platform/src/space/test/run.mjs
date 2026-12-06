@@ -128,13 +128,13 @@ function watchThread(client, threadId) {
   return state;
 }
 
-async function launch(client, projectId, text, title = "Test chat", modelSelection = MODEL) {
+async function launch(client, projectId, text, title = "Test chat", modelSelection = MODEL, runtimeMode = "full-access") {
   const launched = await client.ok("orchestration.launchThread", {
     commandId: crypto.randomUUID(),
     projectId,
     title,
     modelSelection,
-    runtimeMode: "full-access",
+    runtimeMode,
     interactionMode: "default",
     workspaceStrategy: { type: "root" },
     initialMessage: { text, attachments: [], author: { id: "forged", name: "Mallory" } },
@@ -296,6 +296,7 @@ async function main() {
     const config = JSON.stringify(settingsRead);
     assert(config.includes('"threadSettlement":false') && config.includes('"threadPinReorder":true'), `capabilities: settlement must be off, pin reorder on`);
     assert(settingsRead.environment.capabilities.threadProjectFromScratch === false, "hosted mobile must hide Turn into project");
+    assert(settingsRead.environment.capabilities.threadWorkspaceMoves === false, "hosted clients must hide Move workspace");
     const instance = settingsRead.settings.providerInstances.pi;
     assert(instance?.driver === "pi" && instance.enabled, `managed Pi instance missing: ${JSON.stringify(instance ?? settingsRead).slice(0, 300)}`);
     return "terminal, settings writes and settle refused; settlement advertised off";
@@ -398,6 +399,55 @@ async function main() {
     await waitFor("turn settled", () => thread.settled(), 60_000);
     thread.stop();
     return `computer untouched while chatting; write/list/read/download via computerd; attachment ${claimed.id} round-trip`;
+  });
+
+  await check("pi-tool-approval", async () => {
+    const c = await RpcClient.open(BASE, "spapproval", alice);
+    const pid = (await c.ok("projects.ensureScratch", {})).projectId;
+    const read = '[[fake:tool ls {"path":"."}]]';
+    const inside = '[[fake:tool write {"path":"approval.txt","content":"approved fixture"}]]';
+    const outsidePath = "/sandbox/space/outside-approval.txt";
+    const outside = `[[fake:tool write ${JSON.stringify({ path: outsidePath, content: "declined fixture" })}]]`;
+    const projection = async (threadId) => {
+      const result = await c.ok("orchestration.getThreadProjection", { threadId });
+      return result.projection ?? result;
+    };
+    const approvalAfter = async (threadId, completedItem) => {
+      try {
+        return await waitFor("tool completed before approval", async () => {
+          const p = await projection(threadId);
+          const request = p.runtimeRequests.find((r) => r.status === "pending");
+          return request && p.turnItems.some((item) => item.status === "completed" &&
+            completedItem(item)) ? request : null;
+        }, 30_000);
+      } catch (error) {
+        const p = await projection(threadId);
+        const calls = await fetch(`http://127.0.0.1:${COMPUTERD_PORT}/_fake/calls`).catch(() => null);
+        throw new Error(JSON.stringify({ requests: p.runtimeRequests, items: p.turnItems, calls: calls?.ok ? await calls.json() : null }), { cause: error });
+      }
+    };
+    try {
+      const strict = await launch(c, pid, `${read} ${inside}`, "Approve writes", MODEL, "approval-required");
+      const strictRequest = await approvalAfter(strict, (item) => item.type === "dynamic_tool" && item.toolName === "ls");
+      await dispatch(c, { type: "runtime-request.respond", threadId: strict, requestId: strictRequest.id, decision: "accept" });
+      const strictProjection = await waitFor("accepted write", async () => {
+        const p = await projection(strict);
+        return p.runs.some((run) => run.status === "completed") ? p : null;
+      }, 60_000);
+      const accepted = await c.ok("projects.readFile", { cwd: strictProjection.thread.worktreePath, relativePath: "approval.txt" });
+      assert(accepted.contents === "approved fixture", "the approved write did not execute");
+
+      const automatic = await launch(c, pid, `${inside} ${outside}`, "Auto-accept workspace edits", MODEL, "auto-accept-edits");
+      const automaticRequest = await approvalAfter(automatic, (item) => item.type === "file_change" && item.fileName === "approval.txt");
+      const autoProjection = await projection(automatic);
+      const autoAccepted = await c.ok("projects.readFile", { cwd: autoProjection.thread.worktreePath, relativePath: "approval.txt" });
+      assert(autoAccepted.contents === "approved fixture", "the workspace write did not execute automatically");
+      await dispatch(c, { type: "runtime-request.respond", threadId: automatic, requestId: automaticRequest.id, decision: "decline" });
+      await waitFor("declined outside write", async () =>
+        (await projection(automatic)).runs.some((run) => run.status === "completed"), 60_000);
+      assert(!existsSync(join(RUN, "computers/spapproval", outsidePath.slice("/sandbox".length))), "the declined write executed");
+      return "reads bypass approval, in-workspace writes follow the selected mode, outside writes need approval";
+    } finally { c.close(); }
   });
 
   await check("revoke-closes-sockets", async () => {

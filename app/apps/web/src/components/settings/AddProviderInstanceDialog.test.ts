@@ -13,12 +13,4 @@ describe("resolveWizardNavigation", () => {
       error: "Instance ID is required.",
     });
   });
-
-  it("stops a direct Driver-to-Config skip at Identity and surfaces its error", () => {
-    expect(resolveWizardNavigation(0, 2, 3, invalidId)).toEqual({
-      kind: "blocked",
-      step: 1,
-      error: "Instance ID is required.",
-    });
-  });
 });

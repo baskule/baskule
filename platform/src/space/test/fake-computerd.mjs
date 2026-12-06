@@ -35,7 +35,13 @@ http.createServer(async (req, res) => {
   calls.push(`${req.method} ${space} ${what} ${url.searchParams.get("path") ?? ""}`);
   fs.mkdirSync(path.join(ROOT, space), { recursive: true });
   try {
-    if (what === "computer") return res.end(JSON.stringify({ state: state.get(space) ?? "stopped" }));
+    if (what === "computer") {
+      const current = state.get(space);
+      return res.end(JSON.stringify({
+        phase: current === "running" ? "ready" : current ?? "absent",
+        running: current === "running",
+      }));
+    }
     if (what === "computer/stop") { state.set(space, "stopped"); return res.end(JSON.stringify({ stopped: true })); }
     if (what === "computer/delete") {
       const { confirm } = JSON.parse((await body(req)).toString() || "{}");

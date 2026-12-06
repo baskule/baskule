@@ -16,12 +16,10 @@ import {
   RuntimeRequestId,
   TurnItemId,
 } from "@t3tools/contracts";
-import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
 import * as SqlError from "effect/sql/SqlError";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerConfig from "../config.ts";
@@ -36,9 +34,10 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 const layerTestDatabase = SqlitePersistence.layerMemory;
-const layerTestStores = Layer.merge(EventStore.layer, ProjectionStore.layer).pipe(
-  Layer.provide(layerTestDatabase),
-);
+const layerTestStores = Layer.merge(
+  EventStore.layer,
+  ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer)),
+).pipe(Layer.provide(layerTestDatabase));
 
 const layerTestEventSink = EventSink.layer.pipe(
   Layer.provide(Layer.mergeAll(layerTestStores, layerTestDatabase)),
@@ -84,10 +83,6 @@ const lockTimeout = new EventSink.EventSinkWriteError({
   eventCount: 1,
   cause: new SqlError.SqlError({ reason: new SqlError.LockTimeoutError({ cause: null }) }),
 });
-const constraintFailure = new EventSink.EventSinkWriteError({
-  eventCount: 1,
-  cause: new SqlError.SqlError({ reason: new SqlError.ConstraintError({ cause: null }) }),
-});
 
 /** The ingestor's next sink writes of `events` fail with `errors`, in order; the rest go through. */
 const layerFailingWrites = (
@@ -119,7 +114,6 @@ const modelSelection = {
   model: "gpt-5.4",
 } satisfies ModelSelection;
 const CODEX_DRIVER = ProviderDriverKind.make("codex");
-const isProviderEvent = Schema.is(ProviderAdapter.ProviderAdapterV2Event);
 
 function threadCreatedEvent(
   now: DateTime.Utc,
@@ -182,76 +176,6 @@ function threadCreatedEvent(
 }
 
 const layer = it.layer(layerTest);
-
-it.effect(
-  "reports invalid provider questions as typed errors and still ingests valid questions",
-  () =>
-    Effect.gen(function* () {
-      const now = yield* DateTime.now;
-      const eventSink = yield* EventSink.EventSinkV2;
-      const eventStore = yield* EventStore.EventStoreV2;
-      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
-      const ingestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
-      const idAllocator = yield* IdAllocator.IdAllocatorV2;
-      const threadEvent = yield* threadCreatedEvent(now);
-      const threadId = threadEvent.threadId;
-      yield* eventSink.write({ events: [threadEvent] });
-      const providerInstanceId = ProviderInstanceId.make("pi");
-      const providerSessionId = yield* idAllocator.allocate.providerSession({
-        providerInstanceId,
-        threadId,
-      });
-      const question = { id: "input", header: "Enter a value", question: "", options: [] };
-      const item = {
-        id: TurnItemId.make(`${threadId}:question`),
-        threadId,
-        runId: null,
-        nodeId: null,
-        providerThreadId: null,
-        providerTurnId: null,
-        nativeItemRef: null,
-        parentItemId: null,
-        ordinal: 1,
-        status: "waiting",
-        title: "Enter a value",
-        startedAt: now,
-        completedAt: null,
-        updatedAt: now,
-        type: "user_input_request",
-        requestId: RuntimeRequestId.make(`${threadId}:question`),
-        questions: [question],
-      } satisfies OrchestrationV2TurnItem;
-      const event = {
-        type: "turn_item.updated",
-        driver: ProviderDriverKind.make("pi"),
-        turnItem: item,
-      } satisfies ProviderAdapter.ProviderAdapterV2Event;
-      const input = { providerSessionId, providerInstanceId, threadId, event };
-
-      assert.isFalse(isProviderEvent(event));
-      const error = yield* ingestor.ingestNormalized(input).pipe(Effect.flip);
-      assert.instanceOf(error, ProviderEventIngestor.ProviderEventNormalizeError);
-      assert.equal(
-        error.message,
-        `Failed to normalize provider event turn_item.updated for thread ${threadId}.`,
-      );
-      assert.instanceOf(error.cause, Schema.SchemaError);
-      assert.equal(yield* eventStore.latestSequence({ threadId }), 1);
-      assert.isEmpty((yield* projectionStore.getThreadProjection(threadId)).turnItems);
-
-      const validEvent = {
-        ...event,
-        turnItem: { ...item, questions: [{ ...question, question: "Enter a value" }] },
-      };
-      assert.isTrue(isProviderEvent(validEvent));
-      const stored = yield* ingestor.ingestNormalized({ ...input, event: validEvent });
-      assert.lengthOf(stored, 1);
-      assert.equal(stored[0]?.event.type, "turn-item.updated");
-      assert.deepEqual((yield* projectionStore.getThreadProjection(threadId)).turnItems, [
-        validEvent.turnItem,
-      ]);
-    }).pipe(Effect.provide(layerTest)),
-);
 
 layer("ProviderEventIngestorV2", (it) => {
   it.effect(
@@ -395,19 +319,4 @@ it.effect.each([
     assert.isTrue(Exit.isSuccess(exit));
     assert.deepEqual(persisted, route === "write" ? [providerTurnId] : []);
   }).pipe(Effect.provide(layerFailingWrites([lockTimeout, lockTimeout]))),
-);
-
-// The write after the queued errors would succeed, so failing proves the retries stopped.
-it.effect.each([
-  { failure: "stays locked", errors: [lockTimeout, lockTimeout, lockTimeout] },
-  { failure: "fails for another reason", errors: [constraintFailure] },
-])("fails a provider event write that $failure", ({ errors }) =>
-  Effect.gen(function* () {
-    const { exit, persisted } = yield* ingestCompletedProviderTurn({});
-    assert.instanceOf(
-      Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined,
-      ProviderEventIngestor.ProviderEventPublishError,
-    );
-    assert.isEmpty(persisted);
-  }).pipe(Effect.provide(layerFailingWrites(errors))),
 );

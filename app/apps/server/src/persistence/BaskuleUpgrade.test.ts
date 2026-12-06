@@ -60,7 +60,11 @@ describe.each([
           AND name IN ('project', 'session_v2', 'session_message', 'kv')
       `;
       assert.deepStrictEqual(retired, []);
-      assert.deepStrictEqual((yield* history).at(-1), [120, "PeerLinkReachabilityErrors"]);
+      assert.deepStrictEqual(yield* history, [
+        ...migrationManifest.filter(([id]) => id <= 116),
+        [120, "PeerLinkReachabilityErrors"],
+        ...migrationManifest.filter(([id]) => id > 120),
+      ]);
       assert.deepStrictEqual(yield* sql`SELECT migration_id, name FROM baskule_sql_migrations`, [
         { migration_id: 1, name: "RemoveOpenCodeStorage" },
       ]);
@@ -161,7 +165,14 @@ describe.each([
           yield* sql`SELECT * FROM auth_sessions`.unprepared,
           sessions.map((row) => ({ ...row, proof_key_thumbprint: null })),
         );
-        assert.deepStrictEqual(yield* sql`SELECT * FROM scheduled_tasks`, schedules);
+        assert.deepStrictEqual(
+          yield* sql`SELECT * FROM scheduled_tasks`,
+          schedules.map((row) => ({
+            ...row,
+            pending_outcome_thread_id: null,
+            pending_outcome_message_id: null,
+          })),
+        );
         assert.deepStrictEqual(
           yield* sql`SELECT thread_id, project_id, title, payload_json FROM orchestration_v2_projection_threads`,
           threads,

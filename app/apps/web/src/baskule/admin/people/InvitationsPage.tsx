@@ -41,7 +41,7 @@ export function InvitationsPage() {
       <PageSection
         title={
           data.data
-            ? t(msg("Pending invitations ({length})"), { length: invitations.length })
+            ? t(msg`Pending invitations (${{ length: invitations.length }})`)
             : t(msg("Pending invitations"))
         }
         description={t(msg("A lost link can't be shown again: revoke it and invite again."))}
@@ -68,7 +68,9 @@ export function InvitationsPage() {
             }
             trailing={
               <>
-                {invitation.role === "admin" ? <Badge variant="info">{t(msg("Admin"))}</Badge> : null}
+                {invitation.role === "admin" ? (
+                  <Badge variant="info">{t(msg("Admin"))}</Badge>
+                ) : null}
                 <Button
                   variant="ghost-destructive"
                   size="sm"

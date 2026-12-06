@@ -30,12 +30,12 @@ export function WorkspaceEmptyDetail(props: {
         {props.onAddConnection ? (
           <View className="w-full max-w-[430px]">
             <EmptyState
-              title={gt("No environments connected")}
-              detail={gt("Add an environment to load projects and start coding sessions.")}
+              title={gt`No environments connected`}
+              detail={gt`Add an environment to load projects and start coding sessions.`}
               variant="plain"
               action={
                 <FloatingActionButton
-                  label={gt("Add environment")}
+                  label={gt`Add environment`}
                   icon="plus"
                   variant="extended"
                   tone="primary"
@@ -53,12 +53,12 @@ export function WorkspaceEmptyDetail(props: {
               type="hierarchical"
             />
             <Text className="text-center text-xl font-t3-bold">
-              {settings ? gt("Select a setting") : gt("Select a chat")}
+              {settings ? gt`Select a setting` : gt`Select a chat`}
             </Text>
             <Text className="text-center text-base text-foreground-muted">
               {settings
-                ? gt("Choose a page from the sidebar.")
-                : gt("Choose a chat from the sidebar or start a new chat.")}
+                ? gt`Choose a page from the sidebar.`
+                : gt`Choose a chat from the sidebar or start a new chat.`}
             </Text>
             {props.onStartNewTask && !settings ? (
               Platform.OS === "android" ? (

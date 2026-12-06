@@ -58,6 +58,36 @@ export function computerOperations(computer: Computerd, cwd: string, prepare: ()
     if (result.code !== 0) throw new Error(result.stderr || `Computer command exited with code ${result.code}`);
     return result.output;
   };
+  // The approval hook checks the same filesystem that runs the tool. A missing
+  // parent can be created by write, while any other inspection failure needs approval.
+  const inspectPath = async (argv: string[]) => {
+    const result = await exec(["env", "LC_ALL=C", ...argv]);
+    if (result.code !== 0) {
+      const error = new Error(result.stderr || "Computer filesystem inspection failed");
+      if (result.code === 1 && result.stderr.trimEnd().endsWith(": No such file or directory")) {
+        throw Object.assign(error, { code: "ENOENT" });
+      }
+      throw error;
+    }
+    return result.output.toString();
+  };
+  const approvalWorkspace = {
+    cwd,
+    realpath: async (path: string) => {
+      const resolved = await inspectPath(["realpath", "-e", "-z", "--", path]);
+      if (!resolved.endsWith("\0")) throw new Error("Missing computer path terminator");
+      return resolved.slice(0, -1);
+    },
+    stat: async (path: string) => {
+      const [type, links] = (await inspectPath(["stat", "-Lc", "%F\n%h", "--", path])).trimEnd().split("\n");
+      return {
+        isDirectory: () => type === "directory",
+        isFile: () => type === "regular file" || type === "regular empty file",
+        nlink: Number(links),
+      };
+    },
+    lstat: (path: string) => inspectPath(["stat", "-c", "%f", "--", path]),
+  };
   const bash: BashOperations = {
     exec: async (command, _cwd, { onData, signal, timeout }) => {
       const result = await exec(["bash", "-lc", command], {
@@ -72,6 +102,7 @@ export function computerOperations(computer: Computerd, cwd: string, prepare: ()
     await checked(["bash", "-c", 'cat > "$1"', "_", path], content);
   };
   return {
+    approvalWorkspace,
     bash,
     read: { readFile, access: async (path: string) => { await checked(["test", "-r", path]); } },
     write: { writeFile, mkdir: async (path: string) => { await checked(["mkdir", "-p", "--", path]); } },

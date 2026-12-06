@@ -25,11 +25,17 @@ export function useHideTestFilesPreference() {
 export function useReviewFileFilter(parsed: ReviewParsedDiff, includePath?: string) {
   const preference = useHideTestFilesPreference();
   const { hideTestFiles } = preference;
-  const visible = useMemo(
+  const withoutTests = useMemo(
     () => filterReviewTestFiles(parsed, hideTestFiles, includePath),
     [parsed, hideTestFiles, includePath],
   );
   const hiddenCount =
-    parsed.kind === "files" && visible.kind === "files" ? parsed.fileCount - visible.fileCount : 0;
-  return { ...preference, parsed: visible, hiddenCount };
+    parsed.kind === "files" && withoutTests.kind === "files"
+      ? parsed.fileCount - withoutTests.fileCount
+      : 0;
+  return {
+    ...preference,
+    parsed: withoutTests,
+    hiddenCount,
+  };
 }

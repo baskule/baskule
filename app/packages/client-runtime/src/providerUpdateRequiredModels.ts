@@ -1,8 +1,8 @@
 import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@t3tools/contracts";
 import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
-import { mFallback, msg } from "gt-i18n";
+import { mFallback, msg, select, part } from "gt-i18n";
 import { formatConjunctionList } from "./listFormat.ts";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 const withV = (version: string) => (version.startsWith("v") ? version : `v${version}`);
 
@@ -56,7 +56,7 @@ export function providerUpdateChannelLags(
 export function formatProviderUpdateRequiredNotice(
   provider: UpdateRequiredProvider,
   searchQuery = "",
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
   locale = "en",
 ): string | null {
   const models = matchingUpdateRequiredModels(provider, searchQuery);
@@ -73,21 +73,22 @@ export function formatProviderUpdateRequiredNotice(
   const latestVersion = channelLatestVersionBelow(provider, minVersion);
   if (latestVersion) {
     return resolve(
-      msg(
-        "{runtime, select, codex {Using {names} requires the Codex CLI {version} or newer, but the newest this install can update to is {latestVersion}. Install the Codex CLI another way or wait for a newer release.} other {Using {names} requires {providerName} {version} or newer, but the newest this install can update to is {latestVersion}. Install {providerName} another way or wait for a newer release.}}",
-        { runtime, providerName, version, names, latestVersion: withV(latestVersion) },
-      ),
+      msg`${select(
+        { runtime },
+        {
+          codex: part`Using ${{ names }} requires the Codex CLI ${{ version }} or newer, but the newest this install can update to is ${{ latestVersion: withV(latestVersion) }}. Install the Codex CLI another way or wait for a newer release.`,
+          other: part`Using ${{ names }} requires ${{ providerName }} ${{ version }} or newer, but the newest this install can update to is ${{ latestVersion: withV(latestVersion) }}. Install ${{ providerName }} another way or wait for a newer release.`,
+        },
+      )}`,
     );
   }
   return resolve(
-    msg(
-      "{runtime, select, codex {Update the Codex CLI to {version} or newer to use {names}.} other {Update {providerName} to {version} or newer to use {names}.}}",
+    msg`${select(
+      { runtime },
       {
-        runtime,
-        providerName,
-        version,
-        names,
+        codex: part`Update the Codex CLI to ${{ version }} or newer to use ${{ names }}.`,
+        other: part`Update ${{ providerName }} to ${{ version }} or newer to use ${{ names }}.`,
       },
-    ),
+    )}`,
   );
 }

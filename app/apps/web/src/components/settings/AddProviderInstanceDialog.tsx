@@ -64,7 +64,7 @@ function validateInstanceId(
       msg("Instance ID must start with a letter and use only letters, digits, '-', or '_'."),
     );
   }
-  if (existing.has(id)) return resolve(msg("An instance named ''{id}'' already exists.", { id }));
+  if (existing.has(id)) return resolve(msg`An instance named '${{ id }}' already exists.`);
   return null;
 }
 
@@ -182,7 +182,7 @@ export function AddProviderInstanceDialog({
   const instanceIdError = validateInstanceId(instanceId, existingIds, m);
   const showInstanceIdError = hasAttemptedSubmit && instanceIdError !== null;
   const identityStep = 1;
-  const previewLabel = label.trim() || gt("{provider} Workspace", { provider: driverOption.label });
+  const previewLabel = label.trim() || gt`${{ provider: driverOption.label }} Workspace`;
 
   const configDraft = configByDriver[driver] ?? EMPTY_CONFIG_DRAFT;
 
@@ -251,11 +251,11 @@ export function AddProviderInstanceDialog({
       setIsSaving(false);
       toastManager.add({
         type: "error",
-        title: gt("Could not add provider instance"),
+        title: gt`Could not add provider instance`,
         description:
           error instanceof Error
             ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-            : gt("The settings update failed."),
+            : gt`The settings update failed.`,
       });
       return;
     }
@@ -263,20 +263,23 @@ export function AddProviderInstanceDialog({
 
     toastManager.add({
       type: "success",
-      title: gt("Provider instance added"),
-      description: gt("{provider} instance ''{instanceId}'' was added.", {
-        provider: driverOption.label,
-        instanceId,
-      }),
+      title: gt`Provider instance added`,
+      description: gt`${{ provider: driverOption.label }} instance '${{ instanceId }}' was added.`,
     });
     onOpenChange(false);
+  };
+  const handleIdentityKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.defaultPrevented || e.key !== "Enter" || e.repeat || e.nativeEvent.isComposing) return;
+    if (e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    navigateToStep(wizardStep + 1);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <WizardPopup size="wide">
         <WizardHeader
-          title={gt("Add provider")}
+          title={gt`Add provider`}
           description={
             <T>
               Add an account or configure a provider on <Var>{environmentLabel}</Var>.
@@ -322,7 +325,7 @@ export function AddProviderInstanceDialog({
                   aria-describedby="add-provider-label-description"
                   size="sm"
                   className="w-full @min-[32rem]/settings-row:w-56"
-                  placeholder={gt("e.g. Work")}
+                  placeholder={gt`e.g. Work`}
                   value={label}
                   onChange={(event) => setIdentityDraft({ label: event.target.value })}
                 />
@@ -360,8 +363,8 @@ export function AddProviderInstanceDialog({
               }
             />
             <SettingsRow
-              title={gt("Accent color")}
-              description={gt("Optional marker shown in the picker.")}
+              title={gt`Accent color`}
+              description={gt`Optional marker shown in the picker.`}
               control={
                 <ProviderAccentColorPicker
                   displayName={label || driverOption.label}
@@ -400,7 +403,7 @@ export function AddProviderInstanceDialog({
                 : setWizardStep((step) => Math.max(0, step - 1))
             }
           >
-            {wizardStep === 0 ? gt("Cancel") : gt("Back")}
+            {wizardStep === 0 ? gt`Cancel` : gt`Back`}
           </Button>
           {wizardStep < 2 ? (
             <Button size="sm" disabled={isSaving} onClick={() => navigateToStep(wizardStep + 1)}>
@@ -412,7 +415,7 @@ export function AddProviderInstanceDialog({
               disabled={isSaving || !canManageProviders}
               onClick={() => void handleSave()}
             >
-              {isSaving ? gt("Adding...") : gt("Add instance")}
+              {isSaving ? gt`Adding...` : gt`Add instance`}
             </Button>
           )}
         </WizardFooter>

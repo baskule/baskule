@@ -42,6 +42,7 @@ export function normalizeModelMetricLabel(model: string | null | undefined): str
   if (normalized.includes("claude")) {
     return "claude";
   }
+  // Antigravity's default alias names no model; its default is a Gemini model.
   if (normalized.includes("gemini")) {
     return "gemini";
   }

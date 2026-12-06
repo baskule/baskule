@@ -1,8 +1,10 @@
+import { THREAD_DETAILS_ITEMS } from "./threadDetailsItems";
+import { setThreadDetailsItem } from "./threadDetailsItems";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  moveThreadDetailsBlock,
+  resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
-  setThreadDetailsItem,
-  THREAD_DETAILS_ITEMS,
 } from "./threadDetailsItems";
 const usage = THREAD_DETAILS_ITEMS.find((item) => item.id === "usage")!;
 

@@ -79,7 +79,7 @@ export const ThreadErrorBanner = memo(function ThreadErrorBanner({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Dismiss error")}
+                aria-label={gt`Dismiss error`}
                 onClick={onDismiss}
               >
                 <XIcon />

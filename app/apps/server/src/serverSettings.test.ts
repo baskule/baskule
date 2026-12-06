@@ -1,3 +1,4 @@
+import { readServerSettingsFromDisk } from "./serverSettings.ts";
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
@@ -7,7 +8,6 @@ import * as Layer from "effect/Layer";
 
 import * as ServerConfig from "./config.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
-import { readServerSettingsFromDisk } from "./serverSettings.ts";
 
 it.effect("loads saved settings and ignores retired provider instances", () =>
   Effect.gen(function* () {

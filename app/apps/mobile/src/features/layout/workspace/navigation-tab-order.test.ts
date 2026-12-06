@@ -1,3 +1,4 @@
+import { effectiveHiddenNavigationTabs } from "./navigation-tab-order";
 import { describe, expect, it } from "vite-plus/test";
 import {
   NAVIGATION_TAB_ORDER,
@@ -65,7 +66,13 @@ describe("navigation tab order", () => {
     expect(resolveSelectedNavigationTab(undefined, ["threads"], "threads")).toBe("usage");
     expect(resolveSelectedNavigationTab(undefined, ["threads"], "usage")).toBe("usage");
     expect(
-      resolveSelectedNavigationTab(undefined, NAVIGATION_TAB_ORDER, "threads"),
-    ).toBeUndefined();
+      visibleNavigationTabs(
+        undefined,
+        effectiveHiddenNavigationTabs(["issues", "pullRequests"], "threads", "issues"),
+      ),
+    ).toEqual(["threads", "usage"]);
+    expect(
+      visibleNavigationTabs(undefined, effectiveHiddenNavigationTabs([], "threads", "issues")),
+    ).toEqual(["threads", "usage"]);
   });
 });

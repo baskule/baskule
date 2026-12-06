@@ -166,7 +166,9 @@ export function SettingsPasswordRouteScreen() {
         setConfirmation("");
         setDone(true);
       })
-      .catch((cause: unknown) => setError(errorText(cause, t(msg("Could not change the password.")))))
+      .catch((cause: unknown) =>
+        setError(errorText(cause, t(msg("Could not change the password.")))),
+      )
       .finally(() => {
         savingRef.current = false;
         setSaving(false);
@@ -259,16 +261,14 @@ function UsageLimit(props: { readonly status: UsageWindowStatus }) {
   const amounts = [
     status.limit.tokens === undefined
       ? null
-      : t(msg("{used} of {limit} tokens"), {
-          used: formatTokens(status.used.tokens),
-          limit: formatTokens(status.limit.tokens),
-        }),
+      : t(
+          msg`${{ used: formatTokens(status.used.tokens) }} of ${{ limit: formatTokens(status.limit.tokens) }} tokens`,
+        ),
     status.limit.costUsd === undefined
       ? null
-      : t(msg("{used} of {limit}"), {
-          used: formatUsd(status.used.costUsd),
-          limit: formatUsd(status.limit.costUsd),
-        }),
+      : t(
+          msg`${{ used: formatUsd(status.used.costUsd) }} of ${{ limit: formatUsd(status.limit.costUsd) }}`,
+        ),
   ].filter(Boolean);
   // Windows reset within a month, so month and day are never ambiguous without the year.
   const resets = new Date(status.resetsAt).toLocaleString(locale, {
@@ -286,7 +286,7 @@ function UsageLimit(props: { readonly status: UsageWindowStatus }) {
         >
           {status.blocked
             ? t(msg("Reached"))
-            : t(msg("{share}% used"), { share: Math.min(100, Math.floor(share * 100)) })}
+            : t(msg`${{ share: Math.min(100, Math.floor(share * 100)) }}% used`)}
         </Text>
       </View>
       <View
@@ -301,7 +301,7 @@ function UsageLimit(props: { readonly status: UsageWindowStatus }) {
         />
       </View>
       <Text className="text-xs text-foreground-muted">
-        {[...amounts, t(msg("Resets {time}"), { time: resets })].join(" · ")}
+        {[...amounts, t(msg`Resets ${{ time: resets }}`)].join(" · ")}
       </Text>
     </View>
   );
@@ -350,7 +350,7 @@ export function SettingsAccountUsageRouteScreen() {
                   icon="chart.bar.xaxis"
                   label={label}
                   valuePosition="trailing"
-                  value={`${t(msg("{tokens} tokens"), { tokens: formatTokens(state.value.totals[key].tokens) })} · ${formatUsd(state.value.totals[key].costUsd)}`}
+                  value={`${t(msg`${{ tokens: formatTokens(state.value.totals[key].tokens) }} tokens`)} · ${formatUsd(state.value.totals[key].costUsd)}`}
                 />
               ))}
             </SettingsSection>
@@ -393,7 +393,11 @@ export function SettingsPluginsRouteScreen() {
   const signInInBrowser = () =>
     Dialog.confirm({
       title: t(msg("Sign in in the browser?")),
-      message: t(msg("Sign in from Settings → Plugins in the browser, then close the browser to return here.")),
+      message: t(
+        msg(
+          "Sign in from Settings → Plugins in the browser, then close the browser to return here.",
+        ),
+      ),
       confirmText: t(msg("Open browser")),
       onConfirm: () => {
         setBusy(true);
@@ -414,7 +418,7 @@ export function SettingsPluginsRouteScreen() {
     plugin.servers.length === 1 ? plugin.displayName : server.name;
   const disconnect = (plugin: MemberPlugin, server: MemberServer) =>
     Dialog.confirm({
-      title: t(msg("Disconnect {name}?"), { name: serverName(plugin, server) }),
+      title: t(msg`Disconnect ${{ name: serverName(plugin, server) }}?`),
       message: t(msg("The assistant can no longer act as you there until you sign in again.")),
       confirmText: t(msg("Disconnect")),
       destructive: true,
@@ -441,7 +445,7 @@ export function SettingsPluginsRouteScreen() {
           <SettingsRow
             key={server.id}
             icon="link"
-            label={t(msg("Sign in to {name}"), { name })}
+            label={t(msg`Sign in to ${{ name }}`)}
             value={t(msg("In the browser"))}
             disabled={busy}
             onPress={signInInBrowser}
@@ -452,7 +456,7 @@ export function SettingsPluginsRouteScreen() {
           <SettingsRow
             key={server.id}
             icon="exclamationmark.triangle"
-            label={t(msg("Reconnect {name}"), { name })}
+            label={t(msg`Reconnect ${{ name }}`)}
             value={t(msg("Your sign-in expired"))}
             valuePosition="below"
             disabled={busy}
@@ -495,12 +499,14 @@ export function SettingsPluginsRouteScreen() {
                 key={plugin.id}
                 title={plugin.displayName}
                 footer={
-                  plugin.enabled ? plugin.description || undefined : t(msg("Paused by an administrator"))
+                  plugin.enabled
+                    ? plugin.description || undefined
+                    : t(msg("Paused by an administrator"))
                 }
               >
                 <SettingsSwitchRow
                   icon="bolt.circle"
-                  label={t(msg("Use {name}"), { name: plugin.displayName })}
+                  label={t(msg`Use ${{ name: plugin.displayName }}`)}
                   value={plugin.on}
                   disabled={busy || !plugin.enabled}
                   onValueChange={(on) =>
@@ -516,7 +522,11 @@ export function SettingsPluginsRouteScreen() {
               plugin.servers.some((server) => server.connection.state !== "not_required"),
             ) ? (
               <Text textRole="footnote" className="px-4 text-foreground-muted">
-                {t(msg("Plugins you sign in to act as you, also in team spaces: each person's chats use their own sign-in."))}
+                {t(
+                  msg(
+                    "Plugins you sign in to act as you, also in team spaces: each person's chats use their own sign-in.",
+                  ),
+                )}
               </Text>
             ) : null}
           </>

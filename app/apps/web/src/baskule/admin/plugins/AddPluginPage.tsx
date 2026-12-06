@@ -295,7 +295,7 @@ function PluginReview({
             }
           : {}),
       });
-      notifySuccess(t(msg("{name} was added"), { name: added.displayName }));
+      notifySuccess(t(msg`${{ name: added.displayName }} was added`));
       void navigate({
         to: "/admin/$section/$page/$item",
         params: { section: "plugins", page: "installed", item: added.id },

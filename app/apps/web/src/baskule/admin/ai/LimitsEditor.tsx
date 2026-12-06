@@ -63,13 +63,13 @@ export function settingsOf(
     const tokens = entry.tokens.trim() === "" ? undefined : parseTokens(entry.tokens);
     if (tokens === null || (tokens !== undefined && tokens < 1))
       return {
-        error: t(msg("{name}: enter tokens as a whole number, such as 500k or 2M.", { name })),
+        error: t(msg`${{ name }}: enter tokens as a whole number, such as 500k or 2M.`),
       };
     const cost = entry.cost.trim() === "" ? undefined : Number(entry.cost.replace(",", "."));
     if (cost !== undefined && (!Number.isFinite(cost) || cost <= 0))
-      return { error: t(msg("{name}: enter a cost above zero, such as 5 or 12.50.", { name })) };
+      return { error: t(msg`${{ name }}: enter a cost above zero, such as 5 or 12.50.`) };
     if (tokens === undefined && cost === undefined)
-      return { error: t(msg("{name}: set a token limit, a cost limit, or both.", { name })) };
+      return { error: t(msg`${{ name }}: set a token limit, a cost limit, or both.`) };
     rules.push({
       window,
       ...(tokens === undefined ? {} : { tokens }),
@@ -198,7 +198,7 @@ function LimitsForm({ initial }: { readonly initial: UsageLimitSettings }) {
                         const tokens = parseTokens(entry.tokens);
                         return tokens === null
                           ? t(msg("For example 500k or 2M."))
-                          : t(msg("{tokens} tokens"), { tokens: tokens.toLocaleString(locale) });
+                          : t(msg`${{ tokens: tokens.toLocaleString(locale) }} tokens`);
                       })()}
                     />
                     <FormField

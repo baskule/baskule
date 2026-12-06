@@ -59,13 +59,13 @@ function fixture(nativePdfViewer = false) {
 describe("PDF document navigation", () => {
   it("keeps native PDF rendering when the browser supports it", async () => {
     const test = fixture(true);
-    await installPdfDocumentNavigation(test.cdp);
+    await installPdfDocumentNavigation(test.cdp, { handleAuthRequests: false });
     expect(test.send.mock.calls.map(([method]) => method)).toEqual(["Runtime.evaluate"]);
   });
 
   it("commits the PDF URL for client rendering without redirects or server-side PDF rendering", async () => {
     const test = fixture();
-    await installPdfDocumentNavigation(test.cdp);
+    await installPdfDocumentNavigation(test.cdp, { handleAuthRequests: false });
     const { method, params } = await test.navigate();
     expect(method).toBe("Fetch.fulfillRequest");
     expect(params).toMatchObject({ responseCode: 200, requestId: "request-1" });
@@ -82,6 +82,7 @@ describe("PDF document navigation", () => {
       patterns: [
         { urlPattern: "*/api/assets/*", resourceType: "Document", requestStage: "Response" },
       ],
+      handleAuthRequests: false,
     });
   });
 
@@ -89,7 +90,7 @@ describe("PDF document navigation", () => {
     "fails unavailable PDF assets with HTTP %s",
     async (status) => {
       const test = fixture();
-      await installPdfDocumentNavigation(test.cdp);
+      await installPdfDocumentNavigation(test.cdp, { handleAuthRequests: false });
       expect(await test.navigate(source, "main", "GET", status)).toEqual({
         method: "Fetch.failRequest",
         params: { requestId: "request-1", errorReason: "Failed" },
@@ -102,7 +103,7 @@ describe("PDF document navigation", () => {
 
   it("rejects a non-PDF response instead of committing a successful PDF tab", async () => {
     const test = fixture();
-    await installPdfDocumentNavigation(test.cdp);
+    await installPdfDocumentNavigation(test.cdp, { handleAuthRequests: false });
     expect(await test.navigate(source, "main", "GET", 200, "text/html")).toMatchObject({
       method: "Fetch.failRequest",
     });
@@ -110,7 +111,7 @@ describe("PDF document navigation", () => {
 
   it("allows redirects to reach their asset response", async () => {
     const test = fixture();
-    await installPdfDocumentNavigation(test.cdp);
+    await installPdfDocumentNavigation(test.cdp, { handleAuthRequests: false });
     expect(await test.navigate(source, "main", "GET", 302)).toMatchObject({
       method: "Fetch.continueRequest",
     });
@@ -118,7 +119,7 @@ describe("PDF document navigation", () => {
 
   it("accepts a partial PDF response", async () => {
     const test = fixture();
-    await installPdfDocumentNavigation(test.cdp);
+    await installPdfDocumentNavigation(test.cdp, { handleAuthRequests: false });
     expect(
       await test.navigate(source, "main", "GET", 206, "Application/PDF; charset=binary"),
     ).toMatchObject({
@@ -128,7 +129,7 @@ describe("PDF document navigation", () => {
 
   it("intercepts PDF assets behind the space route", async () => {
     const test = fixture();
-    await installPdfDocumentNavigation(test.cdp);
+    await installPdfDocumentNavigation(test.cdp, { handleAuthRequests: false });
     expect(
       await test.navigate(source.replace("/api/assets/", "/s/space-id/api/assets/")),
     ).toMatchObject({
@@ -143,7 +144,7 @@ describe("PDF document navigation", () => {
     [source, "main", "POST"],
   ])("leaves other browser requests alone: %s, %s, %s", async (url, frameId, method) => {
     const test = fixture();
-    await installPdfDocumentNavigation(test.cdp);
+    await installPdfDocumentNavigation(test.cdp, { handleAuthRequests: false });
     expect(await test.navigate(url, frameId, method)).toEqual({
       method: "Fetch.continueRequest",
       params: { requestId: "request-1" },
@@ -152,7 +153,7 @@ describe("PDF document navigation", () => {
 
   it("escapes filenames in the browser document", async () => {
     const test = fixture();
-    await installPdfDocumentNavigation(test.cdp);
+    await installPdfDocumentNavigation(test.cdp, { handleAuthRequests: false });
     const result = await test.navigate(
       "https://environment.test/api/assets/token/%3Cscript%3E.pdf",
     );
@@ -163,7 +164,7 @@ describe("PDF document navigation", () => {
 
   it("resumes navigation when committing the document fails", async () => {
     const test = fixture();
-    await installPdfDocumentNavigation(test.cdp);
+    await installPdfDocumentNavigation(test.cdp, { handleAuthRequests: false });
     test.send.mockRejectedValueOnce(new Error("Tab closed"));
     expect(await test.navigate()).toEqual({
       method: "Fetch.continueRequest",

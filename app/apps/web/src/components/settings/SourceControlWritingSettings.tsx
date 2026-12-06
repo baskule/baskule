@@ -155,7 +155,7 @@ export function SourceControlWritingSettingsSection() {
   );
 
   return (
-    <SettingsSection id="source-control-text-generation" title={gt("Commit messages")}>
+    <SettingsSection id="source-control-text-generation" title={gt`Commit messages`}>
       <SettingsRow
         serverScoped
         settingKeys={["sourceControlWritingStyle"]}
@@ -165,7 +165,7 @@ export function SourceControlWritingSettingsSection() {
         resetAction={
           isSourceControlWritingStyleDirty ? (
             <SettingResetButton
-              ariaLabel={gt("Reset commit message writing to default")}
+              ariaLabel={gt`Reset commit message writing to default`}
               onClick={() =>
                 updateSettings({
                   sourceControlWritingStyle: {
@@ -193,11 +193,11 @@ export function SourceControlWritingSettingsSection() {
             <SelectTrigger
               size="sm"
               className="w-full sm:w-56"
-              aria-label={gt("Commit message writing")}
+              aria-label={gt`Commit message writing`}
             >
               <SelectValue>
                 {(value: SourceControlWritingStyleMode | null) =>
-                  value === null ? gt("Mixed") : messages(MODE_OPTIONS[value].label)
+                  value === null ? gt`Mixed` : messages(MODE_OPTIONS[value].label)
                 }
               </SelectValue>
             </SelectTrigger>
@@ -219,10 +219,8 @@ export function SourceControlWritingSettingsSection() {
                   value={allInstructions ?? ""}
                   onChange={(event) => setAllInstructions(event.target.value)}
                   rows={4}
-                  aria-label={gt(
-                    "Custom commit message instructions for all selected environments",
-                  )}
-                  placeholder={gt("Write the instructions each selected environment should use.")}
+                  aria-label={gt`Custom commit message instructions for all selected environments`}
+                  placeholder={gt`Write the instructions each selected environment should use.`}
                 />
                 <Button
                   size="sm"
@@ -268,8 +266,8 @@ export function SourceControlWritingSettingsSection() {
                 }
               }}
               rows={4}
-              placeholder={gt("Keep commit subjects under 60 characters.")}
-              aria-label={gt("Custom commit message instructions")}
+              placeholder={gt`Keep commit subjects under 60 characters.`}
+              aria-label={gt`Custom commit message instructions`}
             />
           </div>
         ) : null}
@@ -280,9 +278,7 @@ export function SourceControlWritingSettingsSection() {
           serverScoped
           settingKeys={["sourceControlWriterModelSelection"]}
           {...setting("source-control-writer-model")}
-          description={gt(
-            "Model for commit messages and branch or bookmark names. When disabled, use the text generation model configured for this environment.",
-          )}
+          description={gt`Model for commit messages and branch or bookmark names. When disabled, use the text generation model configured for this environment.`}
           control={
             !hasServerTargets ? (
               <span className="text-sm text-muted-foreground">
@@ -304,8 +300,8 @@ export function SourceControlWritingSettingsSection() {
                     instanceEntries={writerEntries}
                     modelOptionsByInstance={modelOptionsByInstance}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                    triggerAriaLabel={gt("Source control writer model")}
-                    {...(mixedWriterModel ? { triggerLabel: gt("Mixed") } : {})}
+                    triggerAriaLabel={gt`Source control writer model`}
+                    {...(mixedWriterModel ? { triggerLabel: gt`Mixed` } : {})}
                     {...(environmentId
                       ? {
                           onOpenProviderSetup: (instanceId: ProviderInstanceId) => {
@@ -322,7 +318,7 @@ export function SourceControlWritingSettingsSection() {
                       if (reason) {
                         toastManager.add({
                           type: "error",
-                          title: gt("Source control writer model not saved"),
+                          title: gt`Source control writer model not saved`,
                           description: reason,
                         });
                         return;
@@ -370,7 +366,7 @@ export function SourceControlWritingSettingsSection() {
                       if (reason) {
                         toastManager.add({
                           type: "error",
-                          title: gt("Writer model not saved"),
+                          title: gt`Writer model not saved`,
                           description: reason,
                         });
                         return;
@@ -386,7 +382,7 @@ export function SourceControlWritingSettingsSection() {
                         : null,
                     });
                   }}
-                  aria-label={gt("Use a separate source control writer model")}
+                  aria-label={gt`Use a separate source control writer model`}
                 />
               </div>
             )

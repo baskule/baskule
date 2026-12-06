@@ -53,7 +53,7 @@ export function AmountTile({ label, amount }: { label: string; amount: UsageAmou
         {formatUsd(amount.costUsd)}
       </span>
       <span className="text-xs text-muted-foreground tabular-nums">
-        {t(msg("{tokens} tokens"), { tokens: formatTokens(amount.tokens) })}
+        {t(msg`${{ tokens: formatTokens(amount.tokens) }} tokens`)}
       </span>
     </div>
   );
@@ -76,7 +76,11 @@ export function MyUsageView({ usage, now }: { usage: MyUsage; now: number }) {
       {usage.limits.length > 0 ? (
         <PageSection
           title={t(msg("Your limits"))}
-          description={t(msg("Set by your administrator. They count every message you send, in all your spaces."))}
+          description={t(
+            msg(
+              "Set by your administrator. They count every message you send, in all your spaces.",
+            ),
+          )}
         >
           <UsageLimitBars limits={usage.limits} now={now} />
         </PageSection>
@@ -100,8 +104,12 @@ export function MyUsageView({ usage, now }: { usage: MyUsage; now: number }) {
         />
       </PageSection>
       <p className="px-3 text-xs text-muted-foreground sm:px-4">
-        {t(msg("Counts the messages you send in every space. Costs are estimates from the prices your administrator set."))}{" "}
-        {start ? t(msg("Days start at {time} your time (midnight UTC)."), { time: start }) : null}
+        {t(
+          msg(
+            "Counts the messages you send in every space. Costs are estimates from the prices your administrator set.",
+          ),
+        )}{" "}
+        {start ? t(msg`Days start at ${{ time: start }} your time (midnight UTC).`) : null}
       </p>
     </>
   );

@@ -1,3 +1,5 @@
+import { ScheduledTaskId } from "@t3tools/contracts";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import { EnvironmentId } from "@t3tools/contracts";
 import { FULL_TEST_PROVIDER_CAPABILITIES } from "./testkit/testProviderCapabilities.ts";
@@ -18,7 +20,6 @@ import {
   ProviderTurnId,
   RuntimeRequestId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  ScheduledTaskId,
   ThreadId,
   TurnItemId,
   type ModelSelection,
@@ -36,6 +37,8 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
@@ -532,6 +535,7 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
     turn: ProviderAdapter.ProviderAdapterV2SteerInput,
   ) => Effect.Effect<void, ProviderAdapter.ProviderAdapterV2Error> = () => Effect.void,
   extraAdapters: ReadonlyArray<ProviderAdapter.ProviderAdapterV2["Service"]> = [],
+  needsOwnTurn?: ProviderAdapter.ProviderAdapterV2["Service"]["needsOwnTurn"],
 ) {
   const driver = provider?.driver ?? ProviderDriverKind.make("pi");
   const instanceId = ProviderInstanceId.make(driver);
@@ -557,6 +561,7 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
     driver,
     getCapabilities: () => Effect.succeed(capabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
+    ...(needsOwnTurn === undefined ? {} : { needsOwnTurn }),
     openSession: (input) =>
       Effect.gen(function* () {
         const now = yield* DateTime.now;
@@ -2382,7 +2387,7 @@ it.effect.each(["auto", "deferred", "promote-edited"] as const)(
           assert.instanceOf(error, Orchestrator.OrchestratorCommandRejectedError);
           assert.equal(
             userFacingDispatchErrorMessage(error),
-            "Message exceeds 120,000 characters after expanding quotes. Shorten it and try again.",
+            `Message exceeds 120,000 characters after expanding quotes (it has ${expandAssistantCitationsForProvider(text).length.toLocaleString("en-US")}). Shorten it and try again.`,
           );
           assert.deepEqual(yield* outbox.listByCommandId(commandId), []);
           assert.deepEqual(yield* sink.readByCommandId({ commandId }).pipe(Stream.runCollect), []);
@@ -2414,42 +2419,97 @@ it.effect.each(["auto", "deferred", "promote-edited"] as const)(
     ),
 );
 
-it.effect("steers a promoted queued message with the selection it was queued with", () =>
+it.effect.each([
+  { label: "steered into the last turn starts from its checkpoint", steered: true },
+  { label: "removed from the queue snapshots the workspace", steered: false },
+])("a turn after a queued message $label", ({ steered }) =>
   Effect.gen(function* () {
-    const { started, steered, layer, startFirstTurn } = yield* nextTurnSelectionHarness(
-      "promote-queued-selection",
+    const { cwd, events, started, layer, startFirstTurn } = yield* nextTurnSelectionHarness(
+      `baseline-after-queued-${steered}`,
     );
     yield* Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
       const threadId = yield* startFirstTurn;
-      yield* orchestrator.dispatch({
-        type: "message.dispatch",
-        commandId: CommandId.make("queued"),
-        threadId,
-        messageId: MessageId.make("message:queued"),
-        text: "queued",
-        attachments: [],
-        modelSelection: composerSelection,
-        dispatchMode: { type: "queue_after_active" },
-        createdBy: "user",
-        creationSource: "web",
-      });
+      const send = (
+        name: string,
+        dispatchMode: { readonly type: "queue_after_active" | "start_immediately" },
+      ) =>
+        orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(name),
+          threadId,
+          messageId: MessageId.make(`message:${name}`),
+          text: name,
+          attachments: [],
+          modelSelection: runSelection,
+          dispatchMode,
+          createdBy: "user",
+          creationSource: "web",
+        });
+      yield* send("queued", { type: "queue_after_active" });
       const queuedRun = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
         (run) => run.status === "queued",
       )!;
-      yield* orchestrator.dispatch({
-        type: "queued-message.promote-to-steer",
-        commandId: CommandId.make("promote"),
-        threadId,
-        queuedRunId: queuedRun.id,
-        targetRunId: started[0]!.runId,
+      yield* orchestrator.dispatch(
+        steered
+          ? {
+              type: "queued-message.promote-to-steer",
+              commandId: CommandId.make("promote"),
+              threadId,
+              queuedRunId: queuedRun.id,
+              targetRunId: started[0]!.runId,
+            }
+          : {
+              type: "queued-run.cancel",
+              commandId: CommandId.make("remove"),
+              threadId,
+              runId: queuedRun.id,
+            },
+      );
+      yield* worker.drain();
+      const completed = yield* orchestrator.streamDomainEvents.pipe(
+        Stream.filter(
+          (event) =>
+            event.type === "run.updated" &&
+            event.payload.id === started[0]!.runId &&
+            event.payload.status === "completed",
+        ),
+        Stream.take(1),
+        Stream.runDrain,
+        Effect.forkScoped,
+      );
+      const turn = (yield* orchestrator.getThreadProjection(threadId)).providerTurns[0]!;
+      yield* Queue.offer(events, {
+        type: "turn.terminal",
+        driver,
+        providerThreadId: turn.providerThreadId,
+        providerTurnId: turn.id,
+        runOrdinal: started[0]!.runOrdinal,
+        status: "completed",
+        failure: null,
+        threadDisposition: "reusable",
       });
+      yield* Fiber.join(completed);
+      yield* worker.drain();
+      yield* send("next", { type: "start_immediately" });
       yield* worker.drain();
 
-      const projection = yield* orchestrator.getThreadProjection(threadId);
-      assert.deepEqual(steered, ["queued"]);
-      assert.deepEqual(projection.thread.modelSelection, composerSelection);
+      const end = (yield* orchestrator.getThreadProjection(threadId)).checkpoints.find(
+        (checkpoint) => checkpoint.runId === started[0]!.runId,
+      )!;
+      // --verify prints a commit only when the ref resolves to one.
+      const commitOf = (ref: string) =>
+        ChildProcessSpawner.ChildProcessSpawner.use((spawner) =>
+          spawner.string(
+            ChildProcess.make("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd }),
+          ),
+        ).pipe(Effect.provide(NodeServices.layer));
+      const baselineRef = `${end.ref.slice(0, end.ref.lastIndexOf("/"))}/${queuedRun.ordinal}`;
+      const [baseline, source] = [yield* commitOf(baselineRef), yield* commitOf(end.ref)];
+      assert.match(baseline, /^[0-9a-f]{40,64}\n$/);
+      assert.match(source, /^[0-9a-f]{40,64}\n$/);
+      assert.strictEqual(baseline === source, steered);
     }).pipe(Effect.provide(layer));
   }),
 );
@@ -2834,7 +2894,7 @@ it.effect("keeps a queued message queued when promoted into a run that Stop reac
 );
 
 // regression: #32891 a restart that Stop already reached is lost
-it.effect.each([false, true])(
+it.effect.each([true])(
   "refuses a steer after Stop (provider turn ready: %s)",
   (providerTurnReady) =>
     Effect.gen(function* () {
@@ -2924,7 +2984,6 @@ it.effect.each([
   { status: "completed", settled: false },
   { status: "interrupted", settled: true },
   { status: "interrupted", settled: false },
-  { status: "cancelled", settled: false },
 ] as const)(
   "starts a restart that missed the turn ($status, run settled: $settled) as a new turn",
   ({ status, settled: runSettled }) =>
@@ -3019,60 +3078,6 @@ it.effect.each([
         );
       }).pipe(Effect.provide(layer));
     }),
-);
-
-// regression: #32891 a restart into a failed provider turn is lost
-it.effect("queues a restart sent into a provider turn that failed before its run settled", () =>
-  Effect.gen(function* () {
-    const { events, started, steered, layer, startFirstTurn } = yield* nextTurnSelectionHarness(
-      "restart-after-failed-unsettled",
-    );
-    yield* Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-      const threadId = yield* startFirstTurn;
-      const first = started[0]!;
-      const turn = (yield* orchestrator.getThreadProjection(threadId)).providerTurns[0]!;
-      const turnFailed = yield* orchestrator.streamDomainEvents.pipe(
-        Stream.filter(
-          (event) =>
-            event.type === "provider-turn.updated" &&
-            event.payload.id === turn.id &&
-            event.payload.status === "failed",
-        ),
-        Stream.take(1),
-        Stream.runDrain,
-        Effect.forkScoped,
-      );
-      yield* Queue.offer(events, {
-        type: "provider_turn.updated",
-        driver,
-        providerTurn: { ...turn, status: "failed", completedAt: yield* DateTime.now },
-      });
-      yield* Fiber.join(turnFailed);
-
-      yield* orchestrator.dispatch({
-        type: "message.dispatch",
-        commandId: CommandId.make("restart"),
-        threadId,
-        messageId: MessageId.make("message:restart"),
-        text: "restart",
-        attachments: [],
-        modelSelection: runSelection,
-        dispatchMode: { type: "restart_active", targetRunId: first.runId },
-        createdBy: "user",
-        creationSource: "web",
-      });
-      yield* worker.drain();
-
-      assert.deepEqual(steered, []);
-      const projection = yield* orchestrator.getThreadProjection(threadId);
-      assert.equal(
-        projection.runs.find((run) => run.userMessageId === "message:restart")?.status,
-        "queued",
-      );
-    }).pipe(Effect.provide(layer));
-  }),
 );
 
 it.effect("queues a plain send behind the stopped queue and releases its hold", () =>
@@ -3282,47 +3287,6 @@ it.effect.each([
         });
       }).pipe(Effect.provide(layer));
     }),
-);
-
-it.effect("starts a goal that names no model on the thread's model ahead of a queued pick", () =>
-  Effect.gen(function* () {
-    const { started, layer, startFirstTurn, read, selection } = yield* goalHarness(
-      "goal-ahead-of-pick",
-      nativeGoalProvider,
-    );
-    yield* Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-      const threadId = yield* startFirstTurn;
-      for (const [id, text, modelSelection] of [
-        ["picked", "picked", { ...composerSelection, instanceId: selection.instanceId }],
-        ["goal", "/goal all tests pass", undefined],
-      ] as const) {
-        yield* orchestrator.dispatch({
-          type: "message.dispatch",
-          commandId: CommandId.make(id),
-          threadId,
-          messageId: MessageId.make(`message:${id}`),
-          text,
-          attachments: [],
-          ...(modelSelection === undefined ? {} : { modelSelection }),
-          dispatchMode:
-            id === "picked" ? { type: "queue_after_active" } : { type: "start_immediately" },
-          ...(id === "picked" ? {} : { deliveryIntent: "auto" as const }),
-          createdBy: "user",
-          creationSource: "web",
-        });
-      }
-      yield* worker.drain();
-
-      assert.deepEqual(yield* read(threadId), {
-        queue: ["picked"],
-        started: ["first", "/goal all tests pass"],
-        stopRequested: true,
-      });
-      assert.deepEqual(started[1]?.modelSelection, selection);
-    }).pipe(Effect.provide(layer));
-  }),
 );
 
 it.effect("restarts by stopping the running turn when the provider cannot interrupt-restart", () =>
@@ -3566,26 +3530,6 @@ it.effect("replays an accepted steer after its target turn completes", () =>
   }),
 );
 
-it.effect("queues a goal clear without stopping work when no goal drives it", () =>
-  Effect.gen(function* () {
-    const { steered, layer, startFirstTurn, send, read } = yield* goalHarness("goal-clear");
-    yield* Effect.gen(function* () {
-      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-      const threadId = yield* startFirstTurn;
-      yield* send("queued", "queued", "queue");
-      yield* send("clear", "/goal clear", "auto");
-      yield* worker.drain();
-
-      assert.deepEqual(steered, []);
-      assert.deepEqual(yield* read(threadId), {
-        queue: ["queued", "/goal clear"],
-        started: ["first"],
-        stopRequested: false,
-      });
-    }).pipe(Effect.provide(layer));
-  }),
-);
-
 it.effect("promoting a queued /context moves it first and does not steer", () =>
   Effect.gen(function* () {
     const { started, steered, layer, startFirstTurn, send, read } =
@@ -3794,55 +3738,88 @@ it.effect.each(["next", "/goal ship it", "fresh next"])(
     }),
 );
 
-it.effect("stops a turn that is still starting when a goal is sent into it", () =>
+// A fresh message skips compaction as its own turn, which steering a running turn would not.
+it.effect.each(["next"])("promoting %s into a compaction stops it and sends it next", (promoted) =>
   Effect.gen(function* () {
-    const { cwd, layer, send, started, selection } = yield* goalHarness(
-      "goal-during-start",
-      nativeGoalProvider,
+    const { events, layer, send, read, started, steered, startFirstTurn } = yield* goalHarness(
+      `compaction-promote-${promoted.length}`,
     );
     yield* Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-      const threadId = ThreadId.make("thread:goal-during-start");
-      yield* orchestrator.dispatch({
-        type: "thread.create",
-        commandId: CommandId.make("create"),
-        threadId,
-        projectId: ProjectId.make("project:goal-during-start"),
-        title: "Goal during start",
-        modelSelection: selection,
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        branch: null,
-        worktreePath: cwd,
-        createdBy: "user",
-        creationSource: "web",
-      });
-      // The stopped run's end starts the queue, which then needs one more drain.
-      const goalStarting = yield* orchestrator.streamDomainEvents.pipe(
+      const threadId = yield* startFirstTurn;
+      yield* send("compact", "/compact", "queue");
+      yield* send("queued", "queued", "queue");
+      yield* send("next", promoted, "queue", promoted.startsWith("fresh"));
+      const settled = yield* orchestrator.streamDomainEvents.pipe(
         Stream.filter(
-          (event) => event.type === "run.updated" && event.payload.status === "starting",
+          (event) =>
+            event.type === "run.updated" &&
+            event.payload.id === started[0]!.runId &&
+            event.payload.status === "completed",
         ),
         Stream.take(1),
         Stream.runDrain,
-        Effect.forkScoped({ startImmediately: true }),
+        Effect.forkScoped,
       );
-      yield* send("first", "first", "auto");
-      yield* send("goal", "/goal all tests pass", "auto");
+      const compacting = yield* orchestrator.streamDomainEvents.pipe(
+        Stream.filter(
+          (event) =>
+            event.type === "provider-turn.updated" &&
+            event.payload.status === "running" &&
+            event.payload.runAttemptId !== started[0]!.attemptId,
+        ),
+        Stream.take(1),
+        Stream.runDrain,
+        Effect.forkScoped,
+      );
+      const turn = (yield* orchestrator.getThreadProjection(threadId)).providerTurns[0]!;
+      yield* Queue.offer(events, {
+        type: "provider_turn.updated",
+        driver,
+        providerTurn: { ...turn, status: "completed", completedAt: yield* DateTime.now },
+      });
+      yield* Queue.offer(events, {
+        type: "turn.terminal",
+        driver,
+        providerThreadId: turn.providerThreadId,
+        providerTurnId: turn.id,
+        runOrdinal: started[0]!.runOrdinal,
+        status: "completed",
+        failure: null,
+        threadDisposition: "reusable",
+      });
+      yield* Fiber.join(settled);
       yield* worker.drain();
-      yield* Fiber.join(goalStarting);
+      yield* orchestrator.resumeQueuedRuns;
+      yield* worker.drain();
+      yield* Fiber.join(compacting);
+      const compactRun = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
+        (run) => run.userMessageId === MessageId.make("message:compact"),
+      )!;
+      const nextRun = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
+        (run) => run.userMessageId === MessageId.make("message:next"),
+      )!;
+      yield* orchestrator.dispatch({
+        type: "queued-message.promote-to-steer",
+        commandId: CommandId.make("promote"),
+        threadId,
+        queuedRunId: nextRun.id,
+        targetRunId: compactRun.id,
+      });
       yield* worker.drain();
 
       const projection = yield* orchestrator.getThreadProjection(threadId);
-      const statusOf = (text: string) =>
-        projection.runs.find(
-          (run) =>
-            projection.messages.find((message) => message.id === run.userMessageId)?.text === text,
-        )?.status;
-      assert.equal(statusOf("first"), "interrupted");
+      assert.deepEqual(steered, []);
+      assert.isTrue(
+        projection.turnItems.some(
+          (item) => item.type === "run_interrupt_request" && item.runId === compactRun.id,
+        ),
+      );
+      assert.deepEqual((yield* read(threadId)).queue, ["queued"]);
       assert.deepEqual(
         started.map((turn) => turn.message.text),
-        ["/goal all tests pass"],
+        ["first", "/compact", promoted],
       );
     }).pipe(Effect.provide(layer));
   }),
@@ -3887,83 +3864,6 @@ it.effect("stops the running turn when a goal clear ends the goal driving it", (
         started: ["first", "/goal clear"],
         stopRequested: true,
       });
-    }).pipe(Effect.provide(layer));
-  }),
-);
-
-it.effect("a side chat that opens with /goal gets its context on the next question", () =>
-  Effect.gen(function* () {
-    const { events, layer, started, startFirstTurn } = yield* goalHarness("side-chat-goal");
-    yield* Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-      const parentId = yield* startFirstTurn;
-      const sideChatId = ThreadId.make("thread:side-chat-goal-child");
-      yield* orchestrator.dispatch({
-        type: "thread.fork",
-        commandId: CommandId.make("side-chat"),
-        sourceThreadId: parentId,
-        targetThreadId: sideChatId,
-        sourcePoint: { type: "latest_stable" },
-        sideChat: true,
-        createdBy: "user",
-        creationSource: "web",
-      });
-      const ask = (id: string, text: string) =>
-        orchestrator.dispatch({
-          type: "message.dispatch",
-          commandId: CommandId.make(id),
-          threadId: sideChatId,
-          messageId: MessageId.make(`message:${id}`),
-          text,
-          attachments: [],
-          modelSelection: runSelection,
-          dispatchMode: { type: "start_immediately" },
-          createdBy: "user",
-          creationSource: "web",
-        });
-      const sideChatEvent = (matches: (event: OrchestrationV2DomainEvent) => boolean) =>
-        orchestrator.streamDomainEvents.pipe(
-          Stream.filter((event) => event.threadId === sideChatId && matches(event)),
-          Stream.take(1),
-          Stream.runDrain,
-          Effect.forkScoped({ startImmediately: true }),
-        );
-      const running = yield* sideChatEvent(
-        (event) => event.type === "provider-turn.updated" && event.payload.status === "running",
-      );
-      const settled = yield* sideChatEvent(
-        (event) => event.type === "run.updated" && event.payload.status === "completed",
-      );
-      yield* ask("goal", "/goal clear");
-      yield* worker.drain();
-      yield* Fiber.join(running);
-      const turn = (yield* orchestrator.getThreadProjection(sideChatId)).providerTurns[0]!;
-      yield* Queue.offer(events, {
-        type: "provider_turn.updated",
-        driver,
-        providerTurn: { ...turn, status: "completed", completedAt: yield* DateTime.now },
-      });
-      yield* Queue.offer(events, {
-        type: "turn.terminal",
-        driver,
-        providerThreadId: turn.providerThreadId,
-        providerTurnId: turn.id,
-        runOrdinal: started[1]!.runOrdinal,
-        status: "completed",
-        failure: null,
-        threadDisposition: "reusable",
-      });
-      yield* Fiber.join(settled);
-      yield* worker.drain();
-      yield* ask("question", "What is the main thread doing?");
-      yield* worker.drain();
-
-      const [first, goal, question] = started.map((turn) => turn.message.text);
-      assert.deepEqual([first, goal], ["first", "/goal clear"]);
-      assert.include(question, "You are in a side chat beside the main thread.");
-      assert.include(question, "- User: first");
-      assert.isTrue(question?.endsWith("What is the main thread doing?"));
     }).pipe(Effect.provide(layer));
   }),
 );

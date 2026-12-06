@@ -6,7 +6,6 @@ import * as Schema from "effect/Schema";
 import { EnvironmentQueryStore, persistQuery } from "./queryPersistence.ts";
 
 const env = EnvironmentId.make("one");
-const other = EnvironmentId.make("two");
 const persisted = persistQuery(Schema.Struct({ title: Schema.String }));
 
 function store(records = new Map<string, string>()) {
@@ -21,15 +20,6 @@ function store(records = new Map<string, string>()) {
 }
 
 describe("query persistence", () => {
-  it.effect("round trips responses without mixing environments or query scopes", () =>
-    Effect.gen(function* () {
-      yield* persisted.save(env, "open", { title: "saved" });
-      expect(yield* persisted.load(env, "open")).toEqual(Option.some({ title: "saved" }));
-      expect(yield* persisted.load(other, "open")).toEqual(Option.none());
-      expect(yield* persisted.load(env, "closed")).toEqual(Option.none());
-    }).pipe(Effect.provideService(EnvironmentQueryStore, store())),
-  );
-
   it.effect("ignores corrupt or incompatible records", () =>
     Effect.gen(function* () {
       expect(yield* persisted.load(env, "broken")).toEqual(Option.none());

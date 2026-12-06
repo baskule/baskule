@@ -1,18 +1,54 @@
+import { projectEnvironment } from "../state/projects";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthSourceControlWriteScope } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { act, render } from "../../test/render";
 import { CommandPalette } from "./CommandPalette";
 import { openCommandPalette } from "../commandPaletteBus";
+import { DraftId } from "../composerDraftStore";
 import { primaryServerKeybindingsAtom } from "../state/server";
+
+const createdProject = {
+  _tag: "Success",
+  value: { projectId: "project-created", workspaceRoot: "/workspace/new-project" },
+} as const;
 
 const scopes = vi.hoisted(() => ({
   denied: undefined as string | undefined,
+  isBrowsePending: false,
+  hasRemote: false,
+  browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
+  moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
+  createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
+  openDraft: vi.fn<(projectRef?: ReturnType<typeof scopeProjectRef>) => Promise<void>>(),
+  addProject:
+    vi.fn<
+      (command?: {
+        readonly environmentId: EnvironmentId;
+        readonly input: { readonly projectId: ProjectId; readonly workspaceRoot: string };
+      }) => Promise<{ _tag: "Success"; value: Partial<EnvironmentProject> }>
+    >(),
+  waitForProject: vi.fn<() => Promise<EnvironmentProject | undefined>>(),
 }));
-const setup = (deniedScope?: string) => {
+const setup = (deniedScope?: string, isBrowsePending = false) => {
   scopes.denied = deniedScope;
+  scopes.hasRemote = false;
+  scopes.browse.mockClear();
+  scopes.moveWorkspace.mockClear();
+  scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
+  scopes.openDraft.mockReset().mockResolvedValue(undefined);
+  scopes.addProject.mockReset().mockResolvedValue({
+    _tag: "Success",
+    value: { id: ProjectId.make("project-cloned") },
+  });
+  scopes.isBrowsePending = isBrowsePending;
+  scopes.waitForProject.mockReset().mockResolvedValue(undefined);
 };
 
 vi.mock("@effect/atom-react", async (original) => ({
@@ -34,20 +70,26 @@ vi.mock("../hooks/useSettings", async (original) => ({
 vi.mock("../hooks/useScratchProject", () => ({
   useScratchProject: () => ({ scratchEnvironmentId: () => null }),
 }));
-vi.mock("../hooks/useNewProject", () => ({ useNewProject: () => async () => undefined }));
 vi.mock("../hooks/useHandleNewThread", () => ({
   useHandleNewThread: () => ({
     activeDraftThread: null,
     activeThread: null,
     defaultProjectRef: null,
-    handleNewThread: async () => undefined,
+    handleNewThread: scopes.openDraft,
   }),
   useNewThreadHandler: () => async () => undefined,
 }));
 vi.mock("../connection/useDesktopLocalBootstraps", () => ({ useDesktopLocalBootstraps: () => [] }));
 vi.mock("../state/use-atom-command", () => ({
   // The add-project destination step starts a clone and follows its project id.
-  useAtomCommand: () => async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+  useAtomCommand: (command: unknown) =>
+    command === projectEnvironment.createNew
+      ? scopes.createNewProject
+      : command === projectEnvironment.create
+        ? scopes.addProject
+        : command === projectEnvironment.moveThreadWorkspace
+          ? scopes.moveWorkspace
+          : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   useAtomQueryRunner: () => async () => ({ _tag: "Success", value: { folders: [] } }),
@@ -67,6 +109,20 @@ vi.mock("../state/environments", async (original) => ({
           newProjectsRoot: "/workspace/",
         },
       },
+      ...(scopes.hasRemote
+        ? [
+            {
+              environmentId: "remote",
+              label: "Build machine",
+              connection: { phase: "connected" },
+              entry: { target: { _tag: "BearerConnectionTarget", connectionId: "saved:remote" } },
+              serverConfig: {
+                environment: { platform: { os: "linux" }, capabilities: {} },
+                settings: { addProjectBaseDirectory: "/remote/" },
+              },
+            },
+          ]
+        : []),
     ],
   }),
   usePrimaryEnvironmentId: () => "local",
@@ -81,7 +137,7 @@ vi.mock("../state/entities", async (original) => ({
   useAnyEnvironmentHiding: () => false,
   useEnvironmentThreadRefs: () => [],
   useServerConfigs: () => new Map(),
-  waitForProject: async () => undefined,
+  waitForProject: scopes.waitForProject,
 }));
 vi.mock("../state/queries", async (original) => ({
   ...(await original<typeof import("../state/queries")>()),
@@ -89,6 +145,8 @@ vi.mock("../state/queries", async (original) => ({
     matches: [],
     query,
     isPending: false,
+    isSettled: true,
+    failed: false,
   }),
 }));
 vi.mock("../state/session", async (original) => ({

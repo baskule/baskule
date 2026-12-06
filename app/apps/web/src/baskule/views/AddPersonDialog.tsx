@@ -1,7 +1,6 @@
 import { m as resolveMessage } from "../../i18n/messages";
 import { msg, useMessages } from "gt-react";
 
-
 // baskule: admin adds a person, with a temporary password or an invitation link to share.
 import { CheckIcon, CopyIcon, RefreshCwIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -57,7 +56,7 @@ export function CopyField({ label, value }: { readonly label: string; readonly v
         <Button
           variant="outline"
           size="icon"
-          aria-label={t(msg("Copy {value1}"), { value1: label.toLowerCase() })}
+          aria-label={t(msg`Copy ${{ value1: label.toLowerCase() }}`)}
           onClick={() => {
             void writeTextToClipboard(value).then(() => {
               setCopied(true);
@@ -158,13 +157,19 @@ export function AddPersonDialog({
             <DialogHeader>
               <DialogTitle>
                 {created.mode === "password"
-                  ? t(msg("{name} was added"), { name: created.name })
+                  ? t(msg`${{ name: created.name }} was added`)
                   : t(msg("Invitation ready"))}
               </DialogTitle>
               <DialogDescription>
                 {created.mode === "password"
-                  ? t(msg("Share these sign-in details privately. They can change the password from their account menu."))
-                  : t(msg("Send this link to {email} privately. It works once and lets them choose their name and password."), { email: created.email })}
+                  ? t(
+                      msg(
+                        "Share these sign-in details privately. They can change the password from their account menu.",
+                      ),
+                    )
+                  : t(
+                      msg`Send this link to ${{ email: created.email }} privately. It works once and lets them choose their name and password.`,
+                    )}
               </DialogDescription>
             </DialogHeader>
             <DialogPanel>
@@ -210,7 +215,11 @@ export function AddPersonDialog({
                 </ToggleGroup>
                 <p className="text-xs text-muted-foreground">
                   {mode === "invitation"
-                    ? t(msg("They open the link, choose their name and sign-in method, and join the organization."))
+                    ? t(
+                        msg(
+                          "They open the link, choose their name and sign-in method, and join the organization.",
+                        ),
+                      )
                     : t(msg("You create the account now and give them the password."))}
                 </p>
               </div>
@@ -228,7 +237,9 @@ export function AddPersonDialog({
                 autoComplete="off"
                 autoFocus
                 value={email}
-                error={email.length > 0 && !emailValid ? t(msg("Enter a valid email address.")) : null}
+                error={
+                  email.length > 0 && !emailValid ? t(msg("Enter a valid email address.")) : null
+                }
                 onChange={(event) => setEmail(event.currentTarget.value)}
               />
               <div className="flex flex-col gap-1.5">
@@ -239,7 +250,9 @@ export function AddPersonDialog({
                   </SelectTrigger>
                   <SelectPopup alignItemWithTrigger={false}>
                     <SelectItem value="member">{t(msg("Member"))}</SelectItem>
-                    <SelectItem value="admin">{t(msg("Admin: manages people and spaces"))}</SelectItem>
+                    <SelectItem value="admin">
+                      {t(msg("Admin: manages people and spaces"))}
+                    </SelectItem>
                   </SelectPopup>
                 </Select>
               </div>
