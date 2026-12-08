@@ -51,3 +51,47 @@ it.live("reads the committed shell from a migrated space without starting its se
     });
   }).pipe(Effect.scoped),
 );
+
+it.live("upgrades the released SpaceCell migration ledger and keeps stored tool references", () =>
+  Effect.gen(function* () {
+    const storage = yield* Effect.acquireRelease(Effect.sync(makeFakeDoStorage), (storage) =>
+      Effect.sync(() => storage.db.close()),
+    );
+    const initial = yield* DoSql.make(storage);
+    yield* runMigrations({ toMigrationInclusive: 130 }).pipe(
+      Effect.provideService(SqlClient.SqlClient, initial.client),
+    );
+    const base64 = Buffer.alloc(3_000, 7).toString("base64");
+    const payload = JSON.stringify({
+      type: "dynamic_tool",
+      viewedImagePath: "/sandbox/space/chats/screenshot.png",
+      output: {
+        type: "image",
+        file: { base64, type: "image/png" },
+      },
+    });
+    yield* initial.client`
+      INSERT INTO orchestration_v2_projection_turn_items (
+        turn_item_id, thread_id, ordinal, type, status, updated_at, payload_json
+      ) VALUES ('tool-1', 'chat-1', 1, 'dynamic_tool', 'completed', '2026-12-01T00:00:00Z', ${payload})
+    `;
+
+    const updated = yield* DoSql.make(storage);
+    const migrate = runMigrations().pipe(
+      Effect.provideService(SqlClient.SqlClient, updated.client),
+    );
+    expect(yield* migrate).toEqual([
+      [132, "DropCommandReceiptSequenceIndex"],
+      [133, "StripStoredToolOutputImageBytes"],
+    ]);
+
+    const [item] = yield* updated.client<{ thread_id: string; payload_json: string }>`
+      SELECT thread_id, payload_json FROM orchestration_v2_projection_turn_items
+      WHERE turn_item_id = 'tool-1'
+    `;
+    expect(item?.thread_id).toBe("chat-1");
+    expect(item?.payload_json).toContain("/sandbox/space/chats/screenshot.png");
+    expect(item?.payload_json).not.toContain(base64);
+    expect(yield* migrate).toEqual([]);
+  }).pipe(Effect.scoped),
+);

@@ -42,6 +42,8 @@ class T3NativeControlsModule : Module() {
       DateFormat.is24HourFormat(context)
     }
 
+    AsyncFunction("consumeLaunchIntent", ::consumeLaunchIntent).runOnQueue(Queues.MAIN)
+
     AsyncFunction("generateDpopKey") { T3DpopKeys.generate() }
 
     AsyncFunction("dpopKeyMatches") { privateKey: ByteArray, publicKey: ByteArray ->

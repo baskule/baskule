@@ -28,6 +28,7 @@ describe("spaceRegistration", () => {
       environmentId: "env-acme",
     });
     expect(registration.target.label).toBe("Acme");
+    expect(registration.target.baskuleSpace).toBe(true);
     expect(registration.target.environmentId).toBe("env-acme");
     expect(registration.profile).toMatchObject({
       connectionId: registration.target.connectionId,

@@ -1,3 +1,4 @@
+import { trimMessageText } from "./model.ts";
 import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";
 import { parseUrl } from "./url.ts";
 
@@ -54,7 +55,7 @@ export function sanitizeLinkedPrompt(raw: string): LinkedPrompt {
       return kept;
     })
     .join("");
-  return { text: text.trim(), hiddenCharacters };
+  return { text: trimMessageText(text), hiddenCharacters };
 }
 
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;

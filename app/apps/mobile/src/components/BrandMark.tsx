@@ -13,13 +13,13 @@ const DEFAULT_STAGE_LABEL =
     ? msg({ context: "app release stage badge" })`Dev`
     : appVariant === "preview"
       ? msg({ context: "app release stage badge" })`Preview`
-      : msg({ context: "app release stage badge" })`Beta`;
+      : null;
 
 export function BrandMark(props: { readonly compact?: boolean; readonly stageLabel?: string }) {
   const m = useMessages();
   const compact = props.compact ?? false;
   const iconSize = compact ? 32 : 44;
-  const stageLabel = props.stageLabel ?? m(DEFAULT_STAGE_LABEL);
+  const stageLabel = props.stageLabel ?? (DEFAULT_STAGE_LABEL ? m(DEFAULT_STAGE_LABEL) : null);
 
   return (
     <View className="flex-row items-center gap-3">

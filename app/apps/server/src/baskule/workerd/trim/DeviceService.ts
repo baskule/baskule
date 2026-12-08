@@ -18,6 +18,10 @@ import * as Stream from "effect/Stream";
 import type * as Real from "../../../device/DeviceService.ts";
 import { unsupportedInBaskule } from "./unsupported.ts";
 
+export const isDeviceListFailedError: typeof Real.isDeviceListFailedError = <I>(
+  _value: I,
+): _value is I & Real.DeviceListFailedError => false;
+
 export const DEVICE_HUB_ROUTE_PREFIX = "/api/device-hub";
 
 const DISABLED: DeviceServiceState = {

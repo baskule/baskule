@@ -84,7 +84,9 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
           ]
         : [msg`Relay cannot provision the managed endpoint (${{ reason: error.reason }}).`];
     case "RelayEnvironmentLinkLimitExceededError":
-      return [msg`Relay refused the link: this account already has its maximum of ${{ maxTunnels: error.maxTunnels }} managed tunnels. Unlink an environment to free one up.`];
+      return [
+        msg`Relay refused the link: this account already has its maximum of ${{ maxTunnels: error.maxTunnels }} managed tunnels. Unlink an environment to free one up.`,
+      ];
     case "RelayAgentActivityPublishProofExpiredError":
       return [msg("Relay rejected an expired agent activity publish proof.")];
     case "RelayAgentActivityPublishProofInvalidError":

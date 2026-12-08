@@ -587,6 +587,7 @@ export const layerWithOptions = (
         Math.max(
           1,
           options.idleTimeoutMs ??
+            runtime.idleTimeoutMs ??
             ((runtime.canResumeAfterRestart ??
             runtime.providerSession.capabilities.turns.supportsNativeResume === true)
               ? DEFAULT_IDLE_TIMEOUT_MS
@@ -1710,6 +1711,8 @@ export const layerWithOptions = (
               : yield* probedRuntime.hasPendingBackgroundWork.pipe(
                   Effect.catchCause(() => Effect.succeed(false)),
                 );
+          const runtimeProcessBound =
+            hasPendingRuntimeWork && probedRuntime.backgroundTasksEndWithProcess === true;
           const hasPendingWork =
             hasPendingRuntimeWork ||
             // Closing now would skip the archive of a child whose parent has not taken its result.
@@ -1724,9 +1727,7 @@ export const layerWithOptions = (
             const now = yield* Clock.currentTimeMillis;
             const pinnedSinceMs = entry.pinnedSinceMs ?? now;
             // Closing the process would kill work that ends with it, so only cap pins it would survive.
-            const processBound =
-              hasPendingRuntimeWork && probedRuntime.backgroundTasksEndWithProcess === true;
-            if (processBound || now - pinnedSinceMs < maxIdlePinMs) {
+            if (runtimeProcessBound || now - pinnedSinceMs < maxIdlePinMs) {
               const shouldContinuePin = yield* Ref.modify(sessions, (latest) => {
                 const latestEntry = latest.get(key);
                 if (
@@ -2325,14 +2326,16 @@ export const layerWithOptions = (
               ) {
                 return "skipped" as const;
               }
-              // Unloading kills background terminals; keep threads with pending work loaded.
+              // Unloading kills background terminals.
               const hasPendingWork =
                 entry.runtime.hasPendingBackgroundWorkForThread === undefined
                   ? false
                   : yield* entry.runtime
                       .hasPendingBackgroundWorkForThread(pending.providerThread)
                       .pipe(Effect.catchCause(() => Effect.succeed(false)));
-              if (hasPendingWork) return { retryAfterMs: idleTimeoutFor(entry.runtime) };
+              if (hasPendingWork) {
+                return { retryAfterMs: idleTimeoutFor(entry.runtime) };
+              }
               const child = yield* delegatedChildArchive(input.threadId);
               // Unloading now would miss the archive once the parent takes the result.
               if (child === "awaiting_delivery") {

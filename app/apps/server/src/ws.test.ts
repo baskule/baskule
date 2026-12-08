@@ -1,3 +1,65 @@
+import type { ServerProvider } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts";
+import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts";
+import { isListedThreadLineage } from "@t3tools/contracts";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
+import { OrchestrationV2ThreadStreamItem } from "@t3tools/contracts";
+import { applyThreadStreamItem } from "../../../packages/client-runtime/src/state/threadStream.ts";
+import { initialThreadStreamState } from "../../../packages/client-runtime/src/state/threadStream.ts";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts";
+import { WsRpcGroup } from "@t3tools/contracts";
+import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
+import * as EventStore from "./orchestration-v2/EventStore.ts";
+import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { OrchestrationV2ThreadFamily } from "@t3tools/contracts";
+import { OrchestrationV2WorktreeThreadIds } from "@t3tools/contracts";
+import * as EventSink from "./orchestration-v2/EventSink.ts";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts";
+import * as ExternalLauncher from "./process/externalLauncher.ts";
+import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
+import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
+import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
+import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
+import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
+import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
+import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
+import * as Queue from "effect/Queue";
+import { RpcServer } from "effect/rpc";
+import { RpcSerialization } from "effect/rpc";
+import { WS_RPC_SERVER_OPTIONS } from "./ws.ts";
+import { layerWsRpc } from "./ws.ts";
+import { AuthSessionId } from "@t3tools/contracts";
+import * as ServerBrowser from "./preview/ServerBrowser.ts";
+import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
+import type { ServerConfigStreamEvent } from "@t3tools/contracts";
+import { ServerSettingsUpdateResult } from "@t3tools/contracts";
+import { WS_METHODS } from "@t3tools/contracts";
+import * as Keybindings from "./keybindings.ts";
+import { RpcMessage } from "effect/rpc";
+import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts";
+import { SERVER_SETTINGS_DEFAULTS_DIGEST } from "@t3tools/contracts";
+import { expandCompactServerConfig } from "@t3tools/contracts";
+import { applyServerSettingsWirePatch } from "@t3tools/contracts";
+import { applyServerProviderDeltas } from "@t3tools/contracts";
+import { expandProviderModelCapabilities } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderSession } from "@t3tools/contracts";
+import { ProviderSessionId } from "@t3tools/contracts";
+import { NodeId } from "@t3tools/contracts";
+import { RunId } from "@t3tools/contracts";
+import type { OrchestrationV2CheckpointScope } from "@t3tools/contracts";
+import { CheckpointScopeId } from "@t3tools/contracts";
+import type { OrchestrationV2Checkpoint } from "@t3tools/contracts";
+import { CheckpointId } from "@t3tools/contracts";
+import { CheckpointRef } from "@t3tools/contracts";
+import * as RpcTest from "effect/rpc/RpcTest";
+import type { OrchestrationV2SearchThreadInput } from "@t3tools/contracts";
+import { AuthSourceControlWriteScope } from "@t3tools/contracts";
+import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import { assert, it } from "@effect/vitest";
 import {
   EventId,
@@ -6,10 +68,17 @@ import {
   ThreadId,
   TurnItemId,
   type OrchestrationV2StoredEvent,
+  type OrchestrationV2Subagent,
+  type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   type OrchestrationProjectShell,
-  type ServerConfigStreamEvent,
+  type ProviderOptionDescriptor,
 } from "@t3tools/contracts";
+import {
+  DEFAULT_RESOLVED_KEYBINDINGS,
+  KEYBINDINGS_DEFAULTS_DIGEST,
+  mergeWithDefaultKeybindings,
+} from "@t3tools/shared/keybindings";
 import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -18,9 +87,14 @@ import * as Cause from "effect/Cause";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
+import {
+  applyShellStreamEvents,
+  mergeShellSnapshotProjects,
+} from "../../../packages/client-runtime/src/state/shellReducer.ts";
 import * as Statement from "effect/sql/Statement";
 import { vi } from "vite-plus/test";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
@@ -31,10 +105,93 @@ import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import {
+  sameProvidersIgnoringCheckedAt,
   subscribeOrchestrationV2Shell,
   subscribeOrchestrationV2Thread,
 } from "./ws.ts";
 
+it("sameProvidersIgnoringCheckedAt ignores volatile check stamps but catches real and legacy snapshot changes", () => {
+  const base: ServerProvider = {
+    instanceId: ProviderInstanceId.make("codex"),
+    driver: ProviderDriverKind.make("codex"),
+    enabled: true,
+    installed: true,
+    version: "1.0.0",
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-10-25T00:00:00.000Z",
+    models: [{ slug: "gpt", name: "GPT", isCustom: false, capabilities: null }],
+    slashCommands: [],
+    skills: [],
+    usageLimits: {
+      checkedAt: "2026-10-25T00:00:00.000Z",
+      windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 25 }],
+    },
+    versionAdvisory: {
+      status: "current",
+      currentVersion: "1.0.0",
+      latestVersion: "1.0.0",
+      updateCommand: null,
+      canUpdate: false,
+      checkedAt: null,
+      message: null,
+    },
+    workspaceSnapshots: [
+      { cwd: "/repo", checkedAt: "2026-10-25T00:00:00.000Z", slashCommands: [], skills: [] },
+    ],
+  };
+
+  assert.isTrue(
+    sameProvidersIgnoringCheckedAt(
+      [base],
+      [
+        {
+          ...base,
+          checkedAt: "2026-10-25T00:05:00.000Z",
+          usageLimits: { ...base.usageLimits!, checkedAt: "2026-10-25T00:05:00.000Z" },
+          versionAdvisory: {
+            ...base.versionAdvisory!,
+            checkedAt: "2026-10-25T00:05:00.000Z",
+          },
+        },
+      ],
+    ),
+  );
+  assert.isFalse(sameProvidersIgnoringCheckedAt([base], [{ ...base, status: "warning" }]));
+  assert.isFalse(
+    sameProvidersIgnoringCheckedAt(
+      [base],
+      [
+        {
+          ...base,
+          usageLimits: {
+            ...base.usageLimits!,
+            windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 30 }],
+          },
+        },
+      ],
+    ),
+  );
+  assert.isFalse(
+    sameProvidersIgnoringCheckedAt(
+      [base],
+      [{ ...base, versionAdvisory: { ...base.versionAdvisory!, latestVersion: "1.1.0" } }],
+    ),
+  );
+  assert.isFalse(
+    sameProvidersIgnoringCheckedAt(
+      [base],
+      [
+        {
+          ...base,
+          workspaceSnapshots: [
+            { cwd: "/repo", checkedAt: "2026-10-25T00:05:00.000Z", slashCommands: [], skills: [] },
+          ],
+        },
+      ],
+    ),
+  );
+});
 const ReplayTestLayer = OrchestrationEventStore.layer.pipe(
   Layer.provideMerge(SqlitePersistence.layerMemory),
 );
@@ -95,7 +252,11 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
           }),
         ),
         Stream.takeUntil((item) => item.sequence === liveSequence),
-        Stream.map((item) => ({ kind: item.kind as string, sequence: item.sequence })),
+        Stream.map((item) => ({
+          kind: item.kind as string,
+          sequence: item.sequence,
+          throughSequence: "throughSequence" in item ? item.throughSequence : undefined,
+        })),
         Stream.runCollect,
       );
     const subscription = Effect.gen(function* () {
@@ -145,6 +306,10 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
     assert.deepEqual(
       items.flatMap((item) => (item.sequence === undefined ? [] : [item.sequence])),
       [after!.sequence, liveSequence],
+    );
+    assert.equal(
+      items.find((item) => item.kind === "synchronized")?.throughSequence,
+      scope === "shell" ? highWater!.sequence : undefined,
     );
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer));
 
@@ -347,7 +512,644 @@ it.effect("shell groups read distinct threads once and keep each event's own seq
       ["scalar:thread:active"],
       ["scalar:thread:missing"],
     ]);
+
+    // Past the event replay's cap, the published-event log replays one row per changed key.
+    let longGapHead = 0;
+    for (let version = 2; version < 1_200; version++) {
+      longGapHead = yield* insert("thread", "thread:active", version);
+    }
+    const store = yield* OrchestrationEventStore.OrchestrationEventStore;
+    yield* store.publishCommitted(
+      yield* store
+        .readApplicationEvents({ afterSequence: 0, throughSequence: longGapHead })
+        .pipe(Stream.runCollect),
+    );
+    shellReads.length = 0;
+    batchFails = false;
+    const longGapItems = Array.from(yield* collect(after));
+    assert.deepEqual(
+      longGapItems.flatMap((item): ReadonlyArray<ReadonlyArray<string | number>> =>
+        item.kind === "thread.updated"
+          ? [[item.kind, item.sequence, item.thread.id]]
+          : item.kind === "thread.removed"
+            ? [[item.kind, item.sequence, item.threadId]]
+            : item.kind === "project.updated"
+              ? [[item.kind, item.sequence, item.project.id]]
+              : [],
+      ),
+      [
+        ["thread.removed", archived, "thread:archived"],
+        ["project.updated", projectUpdated, project.id],
+        ["thread.removed", missing, "thread:missing"],
+        ["thread.updated", longGapHead, "thread:active"],
+      ],
+    );
+    assert.deepEqual(longGapItems.at(-1), { kind: "synchronized", throughSequence: longGapHead });
+    assert.deepEqual(shellReads, [["thread:archived", "thread:missing", "thread:active"]]);
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
+
+it.effect(
+  "shell replay certifies highWater on synchronized so filtered gaps do not force a reload",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* OrchestrationEventStore.OrchestrationEventStore;
+      const sql = yield* SqlClient.SqlClient;
+      const now = "2026-10-27T00:00:00.000Z";
+      const subagentId = ThreadId.make("thread:filtered-subagent");
+      const projectId = ProjectId.make("project:filtered-replay");
+      const project = {
+        id: projectId,
+        title: "Filtered",
+        workspaceRoot: "/tmp/filtered",
+        defaultModelSelection: null,
+        scripts: [],
+        createdAt: now,
+        updatedAt: now,
+      } satisfies OrchestrationProjectShell;
+      let nextVersion = 0;
+      const insertProject = (sequence?: number) =>
+        sequence === undefined
+          ? sql<{ sequence: number }>`
+              INSERT INTO orchestration_events (
+                event_id, aggregate_kind, stream_id, stream_version, event_type,
+                occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+              ) VALUES (
+                ${`filtered-replay:project:${nextVersion}`}, 'project', ${projectId}, ${nextVersion++},
+                'project.meta-updated', ${now}, 'server',
+                ${JSON.stringify({ projectId, updatedAt: now })}, '{}', 2
+              ) RETURNING sequence
+            `.pipe(Effect.map(([row]) => row!.sequence))
+          : sql<{ sequence: number }>`
+              INSERT INTO orchestration_events (
+                sequence, event_id, aggregate_kind, stream_id, stream_version, event_type,
+                occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+              ) VALUES (
+                ${sequence}, ${`filtered-replay:project:${nextVersion}`}, 'project', ${projectId}, ${nextVersion++},
+                'project.meta-updated', ${now}, 'server',
+                ${JSON.stringify({ projectId, updatedAt: now })}, '{}', 2
+              ) RETURNING sequence
+            `.pipe(Effect.map(([row]) => row!.sequence));
+      const insertFilteredSubagentMessages = (count: number) =>
+        sql.withTransaction(
+          Effect.gen(function* () {
+            let last = 0;
+            for (let index = 0; index < count; index++) {
+              const version = nextVersion++;
+              const [row] = yield* sql<{ sequence: number }>`
+                INSERT INTO orchestration_events (
+                  event_id, aggregate_kind, stream_id, stream_version, event_type,
+                  occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+                ) VALUES (
+                  ${`filtered-replay:subagent:${version}`}, 'thread', ${subagentId}, ${version},
+                  'message.updated', ${now}, 'server', ${JSON.stringify({
+                    createdBy: "agent",
+                    creationSource: "web",
+                    id: `message:filtered:${version}`,
+                    threadId: subagentId,
+                    runId: null,
+                    nodeId: null,
+                    role: "assistant",
+                    text: "delta",
+                    attachments: [],
+                    streaming: true,
+                    createdAt: now,
+                    updatedAt: now,
+                  })}, '{}', 2
+                ) RETURNING sequence
+              `;
+              last = row!.sequence;
+            }
+            return last;
+          }),
+        );
+
+      const baseline = yield* insertProject(10_000);
+      assert.equal(baseline, 10_000);
+      const afterFiltered = yield* insertFilteredSubagentMessages(900);
+      assert.equal(afterFiltered, 10_900);
+
+      const runShell = (
+        input: Parameters<typeof subscribeOrchestrationV2Shell>[0],
+        eventStore: OrchestrationEventStore.OrchestrationEventStore["Service"] = {
+          ...store,
+          streamProjectedApplicationEvents: () => Stream.empty,
+        },
+      ) =>
+        subscribeOrchestrationV2Shell(input).pipe(
+          Effect.flatMap(Stream.runCollect),
+          Effect.provideService(OrchestrationEventStore.OrchestrationEventStore, eventStore),
+          Effect.provideService(ThreadManagement.ThreadManagementService, {
+            listActiveSubagentThreadIds: () => Effect.succeed([subagentId]),
+            listActiveShellIndex: () => Effect.succeed([]),
+            readShellSnapshot: () =>
+              Effect.succeed(
+                Effect.succeed({
+                  schemaVersion: 2,
+                  snapshotSequence: afterFiltered,
+                  threads: [],
+                  archivedThreads: [],
+                }),
+              ),
+          } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+          Effect.provideService(ProjectStore.ProjectStoreV2, {
+            listShells: () => Effect.succeed([]),
+          } as unknown as ProjectStore.ProjectStoreV2["Service"]),
+          Effect.provideService(ProjectService.ProjectService, {
+            getShell: () => Effect.succeedSome(project),
+          } as unknown as ProjectService.ProjectService["Service"]),
+          Effect.provideServiceEffect(
+            ProjectEnrichment.ProjectEnrichmentService,
+            PubSub.unbounded().pipe(
+              Effect.tap(PubSub.shutdown),
+              Effect.map(
+                (changes) =>
+                  ({
+                    subscribeChanges: PubSub.subscribe(changes),
+                  }) as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"],
+              ),
+            ),
+          ),
+        );
+
+      // 1. 900 filtered subagent events emit only a verified synchronized marker at 10,900.
+      const firstResume = Array.from(
+        yield* runShell({
+          afterSequence: baseline,
+          httpSnapshotFallback: true,
+          requestCompletionMarker: true,
+        }),
+      );
+      assert.deepEqual(firstResume, [{ kind: "synchronized", throughSequence: 10_900 }]);
+
+      // Idle resume at highWater omits throughSequence.
+      const idleResume = Array.from(
+        yield* runShell({
+          afterSequence: afterFiltered,
+          httpSnapshotFallback: true,
+          requestCompletionMarker: true,
+        }),
+      );
+      assert.deepEqual(idleResume, [{ kind: "synchronized" }]);
+
+      // Full snapshot omits throughSequence on synchronized (snapshot already carries snapshotSequence).
+      const fullSnapshot = Array.from(
+        yield* runShell({
+          requestCompletionMarker: true,
+        }),
+      );
+      assert.deepEqual(
+        fullSnapshot.map((item) => (item.kind === "synchronized" ? item : { kind: item.kind })),
+        [{ kind: "snapshot" }, { kind: "synchronized" }],
+      );
+
+      // Old client omitting requestCompletionMarker receives no synchronized marker.
+      const legacyClient = Array.from(
+        yield* runShell({
+          afterSequence: baseline,
+          httpSnapshotFallback: true,
+        }),
+      );
+      assert.deepEqual(legacyClient, []);
+
+      // 2. 101 more events push the gap from baseline to 1,001 (> 1,000), including one visible delta.
+      const visible = yield* insertProject();
+      const afterSecondGap = yield* insertFilteredSubagentMessages(100);
+      assert.equal(afterSecondGap, 11_001);
+
+      // Resuming from the certified 10,900 delivers the visible delta strictly before synchronized(11,001).
+      const secondResume = Array.from(
+        yield* runShell({
+          afterSequence: afterFiltered,
+          httpSnapshotFallback: true,
+          requestCompletionMarker: true,
+        }),
+      );
+      assert.deepEqual(
+        secondResume.map((item) =>
+          item.kind === "project.updated" ? { kind: item.kind, sequence: item.sequence } : item,
+        ),
+        [
+          { kind: "project.updated", sequence: visible },
+          { kind: "synchronized", throughSequence: 11_001 },
+        ],
+      );
+
+      // Without the advanced cursor, baseline (10,000) would now be refused with snapshot-required.
+      const staleResume = Array.from(
+        yield* runShell({
+          afterSequence: baseline,
+          httpSnapshotFallback: true,
+          requestCompletionMarker: true,
+        }),
+      );
+      assert.deepEqual(staleResume, [{ kind: "snapshot-required" }]);
+
+      // 3. A mid-replay projection failure fails the stream and never emits synchronized.
+      const runFailingReplay = (afterSequence: number) =>
+        Effect.gen(function* () {
+          const emittedBeforeFailure: Array<unknown> = [];
+          const exit = yield* subscribeOrchestrationV2Shell({
+            afterSequence,
+            httpSnapshotFallback: true,
+            requestCompletionMarker: true,
+          }).pipe(
+            Effect.flatMap((stream) =>
+              stream.pipe(
+                Stream.tap((item) =>
+                  Effect.sync(() => {
+                    emittedBeforeFailure.push(item);
+                  }),
+                ),
+                Stream.runDrain,
+              ),
+            ),
+            Effect.provideService(OrchestrationEventStore.OrchestrationEventStore, {
+              ...store,
+              streamProjectedApplicationEvents: () => Stream.empty,
+            }),
+            Effect.provideService(ThreadManagement.ThreadManagementService, {
+              listActiveSubagentThreadIds: () => Effect.succeed([subagentId]),
+            } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+            Effect.provideService(ProjectStore.ProjectStoreV2, {
+              listShells: () => Effect.succeed([]),
+            } as unknown as ProjectStore.ProjectStoreV2["Service"]),
+            Effect.provideService(ProjectService.ProjectService, {
+              getShell: () => Effect.fail("project read failed"),
+            } as unknown as ProjectService.ProjectService["Service"]),
+            Effect.provideServiceEffect(
+              ProjectEnrichment.ProjectEnrichmentService,
+              PubSub.unbounded().pipe(
+                Effect.map(
+                  (changes) =>
+                    ({
+                      subscribeChanges: PubSub.subscribe(changes),
+                    }) as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"],
+                ),
+              ),
+            ),
+            Effect.exit,
+          );
+          assert.isTrue(Exit.isFailure(exit));
+          assert.deepEqual(emittedBeforeFailure, []);
+        });
+      yield* runFailingReplay(afterFiltered);
+
+      // 4. Changed-key replay (> 1,000 events in ShellChangeLog) certifies throughSequence on
+      //    both visible+filtered and all-filtered/empty replays, and never on failed or evicted resumes.
+      const publishRange = (fromExclusive: number, throughInclusive: number) =>
+        store
+          .readApplicationEvents({
+            afterSequence: fromExclusive,
+            throughSequence: throughInclusive,
+          })
+          .pipe(Stream.runCollect, Effect.flatMap(store.publishCommitted));
+      yield* publishRange(baseline - 1, afterSecondGap);
+
+      const changesWithVisible = Array.from(
+        yield* runShell({
+          afterSequence: baseline,
+          httpSnapshotFallback: true,
+          requestCompletionMarker: true,
+        }),
+      );
+      assert.deepEqual(
+        changesWithVisible.map((item) =>
+          item.kind === "project.updated" ? { kind: item.kind, sequence: item.sequence } : item,
+        ),
+        [
+          { kind: "project.updated", sequence: visible },
+          { kind: "synchronized", throughSequence: afterSecondGap },
+        ],
+      );
+
+      // Changed-key replay mid-projection failure never emits synchronized.
+      yield* runFailingReplay(baseline);
+
+      // Purely filtered > 1,000-event changed-key replay emits only synchronized(throughSequence).
+      const afterLongFiltered = yield* insertFilteredSubagentMessages(1_050);
+      yield* publishRange(afterSecondGap, afterLongFiltered);
+      const changesAllFiltered = Array.from(
+        yield* runShell({
+          afterSequence: afterSecondGap,
+          httpSnapshotFallback: true,
+          requestCompletionMarker: true,
+        }),
+      );
+      assert.deepEqual(changesAllFiltered, [
+        { kind: "synchronized", throughSequence: afterLongFiltered },
+      ]);
+
+      // Oversize event replay falls back to verified changed-key replay when covered, or refuses when not.
+      const oversizeStore: OrchestrationEventStore.OrchestrationEventStore["Service"] = {
+        ...store,
+        streamProjectedApplicationEvents: () => Stream.empty,
+        getReplayStats: () => Effect.succeed({ eventCount: 1, rawPayloadBytes: 9 * 1024 * 1024 }),
+      };
+      const oversizeCovered = Array.from(
+        yield* runShell(
+          {
+            afterSequence: afterSecondGap,
+            httpSnapshotFallback: true,
+            requestCompletionMarker: true,
+          },
+          oversizeStore,
+        ),
+      );
+      assert.deepEqual(oversizeCovered, [
+        { kind: "synchronized", throughSequence: afterLongFiltered },
+      ]);
+
+      // Evicting the cursor from ShellChangeLog (> 50 distinct keys) forces snapshot-required or an
+      // authoritative snapshot without throughSequence.
+      const evictedHead = yield* sql.withTransaction(
+        Effect.gen(function* () {
+          let last = afterLongFiltered;
+          for (let index = 0; index < 51; index++) {
+            const evictProjectId = ProjectId.make(`project:evict:${index}`);
+            const version = nextVersion++;
+            const [row] = yield* sql<{ sequence: number }>`
+              INSERT INTO orchestration_events (
+                event_id, aggregate_kind, stream_id, stream_version, event_type,
+                occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+              ) VALUES (
+                ${`filtered-replay:evict:${version}`}, 'project', ${evictProjectId}, 0,
+                'project.meta-updated', ${now}, 'server',
+                ${JSON.stringify({ projectId: evictProjectId, updatedAt: now })}, '{}', 2
+              ) RETURNING sequence
+            `;
+            last = row!.sequence;
+          }
+          return last;
+        }),
+      );
+      yield* publishRange(afterLongFiltered, evictedHead);
+      const evictedRefused = Array.from(
+        yield* runShell({
+          afterSequence: baseline,
+          httpSnapshotFallback: true,
+          requestCompletionMarker: true,
+        }),
+      );
+      assert.deepEqual(evictedRefused, [{ kind: "snapshot-required" }]);
+      const evictedSnapshot = Array.from(
+        yield* runShell({
+          afterSequence: baseline,
+          requestCompletionMarker: true,
+        }),
+      );
+      assert.deepEqual(
+        evictedSnapshot.map((item) => (item.kind === "synchronized" ? item : { kind: item.kind })),
+        [{ kind: "snapshot" }, { kind: "synchronized" }],
+      );
+      const oversizeEvicted = Array.from(
+        yield* runShell(
+          {
+            afterSequence: afterLongFiltered,
+            httpSnapshotFallback: true,
+            requestCompletionMarker: true,
+          },
+          oversizeStore,
+        ),
+      );
+      assert.deepEqual(oversizeEvicted, [{ kind: "snapshot-required" }]);
+    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
+
+// Shell updates batch through `Stream.groupedWithin`, whose window needs real time to close.
+it.live.each(["events", "changes", "live", "live-compact-deltas"] as const)(
+  "a nested child that wakes after filtered events reaches its root on the client (%s)",
+  (mode) =>
+    Effect.gen(function* () {
+      const compactDeltas = mode === "live-compact-deltas";
+      const isLiveWake = mode === "live" || compactDeltas;
+      const store = yield* OrchestrationEventStore.OrchestrationEventStore;
+      const sql = yield* SqlClient.SqlClient;
+      const now = "2026-12-05T00:00:00.000Z";
+      const versions = new Map<string, number>();
+      const insert = (threadId: ThreadId, transcript = false) => {
+        const version = versions.get(threadId) ?? 0;
+        versions.set(threadId, version + 1);
+        return sql<{ sequence: number }>`
+          INSERT INTO orchestration_events (
+            event_id, aggregate_kind, stream_id, stream_version, event_type,
+            occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+          ) VALUES (
+            ${`wake:${threadId}:${version}`}, 'thread', ${threadId}, ${version},
+            ${transcript ? "message.updated" : "provider-session.detached"}, ${now}, 'server',
+            ${JSON.stringify(
+              transcript
+                ? {
+                    createdBy: "agent",
+                    creationSource: "web",
+                    id: `message:wake:${version}`,
+                    threadId,
+                    runId: null,
+                    nodeId: null,
+                    role: "assistant",
+                    text: "Working",
+                    attachments: [],
+                    streaming: true,
+                    createdAt: now,
+                    updatedAt: now,
+                  }
+                : { providerSessionId: "session:wake", detachedAt: now },
+            )}, '{}', 2
+          ) RETURNING sequence
+        `.pipe(Effect.map(([row]) => row!.sequence));
+      };
+      const publish = (afterSequence: number) =>
+        Effect.gen(function* () {
+          yield* store.publishCommitted(
+            yield* store
+              .readApplicationEvents({
+                afterSequence,
+                throughSequence: yield* store.latestApplicationSequence,
+              })
+              .pipe(Stream.runCollect),
+          );
+        });
+      const shell = (id: string, parent: string | null, title: string | null = null) =>
+        ({
+          id: ThreadId.make(id),
+          projectId: ProjectId.make("project:wake"),
+          title: title ?? id,
+          archivedAt: null,
+          settledOverride: null,
+          settledAt: null,
+          pinnedAt: null,
+          snoozedUntil: null,
+          lineage: {
+            parentThreadId: parent === null ? null : ThreadId.make(parent),
+            relationshipToParent: parent === null ? null : "subagent",
+            rootThreadId: ThreadId.make("thread:root"),
+          },
+          status: "completed",
+          activityRunStatus: title === null ? null : "running",
+          pendingRuntimeRequest: null,
+          pendingBackgroundTasks: [],
+        }) as unknown as OrchestrationV2ThreadShell;
+      const root = shell("thread:root", null);
+      const middle = shell("thread:middle", "thread:root");
+      let child = shell("thread:child", "thread:middle");
+      const rows = () => [root, middle, child];
+      const work = (title: string) =>
+        Effect.suspend(() => {
+          child = shell("thread:child", "thread:middle", title);
+          return insert(child.id);
+        });
+
+      // The client holds a trimmed snapshot: the dormant middle and child are left out.
+      const cursor = yield* insert(root.id);
+      const filtered = mode === "changes" ? 1_100 : 10;
+      for (let index = 0; index < filtered; index++) yield* insert(child.id, true);
+      let wake = isLiveWake ? 0 : yield* work("Working");
+      const highWater = yield* store.latestApplicationSequence;
+      yield* publish(0);
+
+      let again = 0;
+      const items = yield* subscribeOrchestrationV2Shell({
+        afterSequence: cursor,
+        requestCompletionMarker: true,
+        omitIdleSubagents: true,
+        omitOlderSettled: true,
+        ...(compactDeltas ? { compactShell: true, compactIds: true, acceptShellDeltas: true } : {}),
+      }).pipe(
+        Effect.flatMap((stream) =>
+          stream.pipe(
+            Stream.tap((item) =>
+              Effect.gen(function* () {
+                if (isLiveWake && item.kind === "synchronized") {
+                  wake = yield* work("Working");
+                  yield* publish(highWater);
+                } else if (
+                  again === 0 &&
+                  wake > 0 &&
+                  (item.kind === "snapshot" || ("sequence" in item && item.sequence >= wake))
+                ) {
+                  // The child works on, so the chain the client now holds is enough.
+                  const before = yield* store.latestApplicationSequence;
+                  again = yield* work("Still working");
+                  yield* publish(before);
+                }
+              }),
+            ),
+            Stream.takeUntil((item) => "sequence" in item && item.sequence === again),
+            Stream.runCollect,
+          ),
+        ),
+        Effect.provideService(ThreadManagement.ThreadManagementService, {
+          listActiveSubagentThreadIds: () => Effect.succeed([middle.id, child.id]),
+          getThreadShell: (threadId: string) =>
+            Effect.sync(() => rows().find((row) => row.id === threadId) ?? null),
+          getShellSnapshot: (options?: { readonly threadIds?: ReadonlyArray<string> }) =>
+            Effect.sync(() => ({
+              schemaVersion: 1,
+              snapshotSequence: 0,
+              threads: rows().filter((row) => options?.threadIds?.includes(row.id) ?? true),
+              archivedThreads: [],
+            })),
+          listActiveShellIndex: () =>
+            Effect.sync(() =>
+              rows().map((row) => ({
+                ...row,
+                mayBeLive: row.activityRunStatus !== null,
+                hasRemoteTasks: false,
+              })),
+            ),
+          readShellSnapshot: (options: { readonly threadIds?: ReadonlyArray<string> }) =>
+            Effect.succeed(
+              Effect.sync(() => ({
+                schemaVersion: 1,
+                snapshotSequence: 0,
+                threads: rows().filter((row) => options.threadIds?.includes(row.id) ?? true),
+                archivedThreads: [],
+              })),
+            ),
+        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+        Effect.provideService(ProjectStore.ProjectStoreV2, {
+          listShells: () => Effect.succeed([]),
+        } as unknown as ProjectStore.ProjectStoreV2["Service"]),
+        Effect.provideService(
+          ProjectService.ProjectService,
+          {} as unknown as ProjectService.ProjectService["Service"],
+        ),
+        Effect.provideServiceEffect(
+          ProjectEnrichment.ProjectEnrichmentService,
+          PubSub.unbounded().pipe(
+            Effect.map(
+              (changes) =>
+                ({
+                  subscribeChanges: PubSub.subscribe(changes),
+                }) as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"],
+            ),
+          ),
+        ),
+      );
+
+      // The client's reducer commits a cursor after each item, and the completion marker moves it
+      // past the filtered events it certifies.
+      let held: OrchestrationV2ShellSnapshot = {
+        schemaVersion: 1,
+        snapshotSequence: cursor,
+        projects: [],
+        threads: [root],
+        archivedThreads: [],
+      };
+      for (const item of items) {
+        if (item.kind === "snapshot") {
+          held = mergeShellSnapshotProjects(held, item.snapshot);
+        } else if (item.kind === "synchronized" && item.throughSequence !== undefined) {
+          held = {
+            ...held,
+            snapshotSequence: Math.max(held.snapshotSequence, item.throughSequence),
+          };
+        } else if ("sequence" in item) {
+          held = applyShellStreamEvents(held, [item]);
+        }
+      }
+      const byId = new Map(held.threads.map((thread) => [thread.id, thread] as const));
+      let listed = byId.get(child.id);
+      while (listed?.lineage.parentThreadId != null && !isListedThreadLineage(listed.lineage)) {
+        listed = byId.get(listed.lineage.parentThreadId);
+      }
+      assert.equal(listed?.id, root.id);
+      assert.equal(byId.get(child.id)?.title, "Still working");
+      // One snapshot carries the chain; the child's next update goes out alone.
+      const kinds = items.map((item) =>
+        item.kind === "thread.updated"
+          ? `${item.thread.id}@${item.sequence}`
+          : item.kind === "thread.patched"
+            ? `patch:${item.threadId}@${item.sequence}`
+            : item.kind,
+      );
+      assert.deepEqual(
+        kinds,
+        compactDeltas
+          ? ["synchronized", "snapshot", `patch:${child.id}@${again}`]
+          : isLiveWake
+            ? ["synchronized", "snapshot", `${child.id}@${again}`]
+            : ["snapshot", "synchronized", `${child.id}@${again}`],
+      );
+      if (compactDeltas) {
+        const syncItem = items[0];
+        const snapItem = items[1];
+        const patchItem = items[2];
+        assert.deepEqual(syncItem, { kind: "synchronized", throughSequence: highWater });
+        assert.isTrue(
+          snapItem?.kind === "snapshot" &&
+            snapItem.compactShell === true &&
+            snapItem.idTable === true,
+        );
+        assert.deepEqual(patchItem, {
+          kind: "thread.patched",
+          sequence: again,
+          location: "active",
+          threadId: child.id,
+          patch: { title: "Still working" },
+        });
+      }
+    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
 it.effect("shares each live event item across subscribers and dedupes bodies per subscriber", () =>
@@ -541,6 +1343,7 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
       parent: string | null,
       activityRunStatus: "running" | null,
       settledDaysAgo: number | null = null,
+      root = parent ?? id,
     ) =>
       ({
         id: ThreadId.make(id),
@@ -556,7 +1359,7 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
         lineage: {
           parentThreadId: parent === null ? null : ThreadId.make(parent),
           relationshipToParent: parent === null ? null : "subagent",
-          rootThreadId: ThreadId.make(parent ?? id),
+          rootThreadId: ThreadId.make(root),
         },
       }) as unknown as OrchestrationV2ThreadShell;
     const threads = [
@@ -565,6 +1368,13 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
       shell("live", "parent", "running"),
       ...Array.from({ length: 25 }, (_, index) => shell(`recent-${index}`, null, null, 1)),
       shell("old", null, null, 30),
+      // A live grandchild keeps the idle subagent between it and its root.
+      shell("chain-middle", "parent", null),
+      shell("chain-leaf", "chain-middle", "running", null, "parent"),
+      // A dormant chain is left out, but its older settled root stays listed.
+      shell("nested-root", null, null, 50),
+      shell("nested-middle", "nested-root", null),
+      shell("nested-leaf", "nested-middle", null, null, "nested-root"),
     ];
     const firstSnapshot = (input: {
       readonly omitIdleSubagents?: boolean;
@@ -624,15 +1434,15 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
     const withoutChildren = yield* firstSnapshot({ omitIdleSubagents: true });
     assert.deepEqual(
       withoutChildren?.threads.map((thread) => thread.id),
-      ["parent", "live", ...recent, "old"],
+      ["parent", "live", ...recent, "old", "chain-middle", "chain-leaf", "nested-root"],
     );
     const withoutOld = yield* firstSnapshot({ omitIdleSubagents: true, omitOlderSettled: true });
     assert.deepEqual(
       withoutOld?.threads.map((thread) => thread.id),
-      ["parent", "live", ...recent],
+      ["parent", "live", ...recent, "chain-middle", "chain-leaf", "nested-root"],
     );
     assert.deepEqual(withoutOld?.olderSettled?.counts, [
-      { projectId: ProjectId.make("project"), count: 1 },
+      { projectId: ProjectId.make("project"), count: 2 },
     ]);
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
@@ -764,6 +1574,634 @@ it.effect("thread resume replays a deleted thread's deletion and nothing recorde
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
+it.effect("subscribeOrchestrationV2Thread emits text-deltas only when opted in", () =>
+  Effect.gen(function* () {
+    const now = DateTime.makeUnsafe("2026-10-13T00:00:00.000Z");
+    const later = DateTime.makeUnsafe("2026-10-13T00:00:01.000Z");
+    const threadId = ThreadId.make("thread:text-deltas-opt-in");
+    const messageId = MessageId.make("message:text-deltas");
+    const itemId = TurnItemId.make("item:text-deltas");
+    const stored = (
+      sequence: number,
+      event: Omit<OrchestrationV2DomainEvent, "id" | "threadId">,
+    ): OrchestrationV2StoredEvent => ({
+      sequence,
+      commandId: null,
+      event: {
+        id: EventId.make(`delta:${sequence}`),
+        threadId,
+        ...event,
+      } as OrchestrationV2DomainEvent,
+    });
+    const makeMessage = (text: string, streaming: boolean, updatedAt: DateTime.Utc) => ({
+      id: messageId,
+      threadId,
+      runId: null,
+      nodeId: null,
+      role: "assistant" as const,
+      text,
+      attachments: [],
+      streaming,
+      createdBy: "agent" as const,
+      creationSource: "provider" as const,
+      createdAt: now,
+      updatedAt,
+    });
+    const makeReplyItem = (text: string, streaming: boolean, updatedAt: DateTime.Utc) => ({
+      id: itemId,
+      type: "assistant_message" as const,
+      threadId,
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: streaming ? ("running" as const) : ("completed" as const),
+      title: null,
+      startedAt: now,
+      completedAt: streaming ? null : updatedAt,
+      updatedAt,
+      messageId,
+      text,
+      streaming,
+    });
+    const makeToolItem = (id: string, ordinal: number) => ({
+      id: TurnItemId.make(id),
+      type: "command_execution" as const,
+      threadId,
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal,
+      status: "completed" as const,
+      title: "Check",
+      input: "pwd",
+      exitCode: 0,
+      startedAt: now,
+      completedAt: now,
+      updatedAt: now,
+    });
+    const liveEvents: ReadonlyArray<OrchestrationV2StoredEvent> = [
+      stored(1, {
+        type: "message.updated",
+        occurredAt: now,
+        payload: makeMessage("Hel", true, now),
+      }),
+      stored(2, {
+        type: "turn-item.updated",
+        occurredAt: now,
+        payload: makeReplyItem("Hel", true, now),
+      }),
+      // Non-coalescible completed tool flushes each streaming pair immediately without timers.
+      stored(3, {
+        type: "turn-item.updated",
+        occurredAt: now,
+        payload: makeToolItem("item:tool-1", 2),
+      }),
+      stored(4, {
+        type: "message.updated",
+        occurredAt: later,
+        payload: makeMessage("Hello", true, later),
+      }),
+      stored(5, {
+        type: "turn-item.updated",
+        occurredAt: later,
+        payload: makeReplyItem("Hello", true, later),
+      }),
+      stored(6, {
+        type: "turn-item.updated",
+        occurredAt: later,
+        payload: makeToolItem("item:tool-2", 3),
+      }),
+      stored(7, {
+        type: "message.updated",
+        occurredAt: later,
+        payload: makeMessage("Hello!", false, later),
+      }),
+      stored(8, {
+        type: "turn-item.updated",
+        occurredAt: later,
+        payload: makeReplyItem("Hello!", false, later),
+      }),
+    ];
+    const collect = (acceptTextDeltas: boolean) =>
+      subscribeOrchestrationV2Thread({
+        threadId,
+        afterSequence: 0,
+        acceptDedupedBodies: true,
+        ...(acceptTextDeltas ? { acceptTextDeltas: true } : {}),
+      }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.map((items) => Array.from(items)),
+        Effect.provideService(ThreadManagement.ThreadManagementService, {
+          ensureLegacyTranscript: () => Effect.void,
+          streamStoredEventsFrom: () => Stream.fromIterable(liveEvents),
+        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+      );
+
+    const legacyItems = yield* collect(false);
+    const deltaItems = yield* collect(true);
+
+    assert.deepEqual(
+      legacyItems.map((item) => [item.kind, "sequence" in item ? item.sequence : null]),
+      liveEvents.map((event) => ["event" as const, event.sequence]),
+    );
+    assert.deepEqual(
+      deltaItems.map((item) => [item.kind, "sequence" in item ? item.sequence : null]),
+      [
+        ["event", 1],
+        ["event", 2],
+        ["event", 3],
+        ["text-delta", 5],
+        ["event", 6],
+        ["text-delta", 8],
+      ],
+    );
+    assert.deepEqual(deltaItems[3], {
+      kind: "text-delta",
+      sequence: 5,
+      target: "message",
+      id: messageId,
+      mirrorItemId: itemId,
+      offset: 3,
+      chunk: "lo",
+      occurredAt: later,
+    });
+    assert.deepEqual(deltaItems[5], {
+      kind: "text-delta",
+      sequence: 8,
+      target: "message",
+      id: messageId,
+      mirrorItemId: itemId,
+      offset: 5,
+      chunk: "!",
+      occurredAt: later,
+      done: true,
+    });
+  }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
+
+it.effect(
+  "settled reasoning keeps its final chunk as a delta before compaction, live and on replay",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const now = DateTime.makeUnsafe("2026-10-13T00:00:00.000Z");
+      const later = DateTime.makeUnsafe("2026-10-13T00:00:01.000Z");
+      const threadId = ThreadId.make("thread:reasoning-compact-delta");
+      const itemId = TurnItemId.make("item:reasoning-compact-delta");
+      // Longer than the compaction threshold, so the settled body would become a preview.
+      const streamedText = "Reasoning step that keeps going. ".repeat(10);
+      const reasoning = (text: string, streaming: boolean, updatedAt: DateTime.Utc) => ({
+        id: itemId,
+        type: "reasoning" as const,
+        threadId,
+        runId: null,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: streaming ? ("running" as const) : ("completed" as const),
+        title: null,
+        startedAt: now,
+        completedAt: streaming ? null : updatedAt,
+        updatedAt,
+        text,
+        streaming,
+      });
+      const events = [
+        { occurredAt: now, payload: reasoning(streamedText, true, now) },
+        { occurredAt: later, payload: reasoning(`${streamedText}Final tail.`, false, later) },
+      ];
+      const subscribe = (live: ReadonlyArray<OrchestrationV2StoredEvent>) =>
+        subscribeOrchestrationV2Thread({
+          threadId,
+          afterSequence: 0,
+          acceptDedupedBodies: true,
+          acceptTextDeltas: true,
+          acceptCompactItemBodies: true,
+        }).pipe(
+          Effect.flatMap(Stream.runCollect),
+          Effect.map((items) => Array.from(items)),
+          Effect.provideService(ThreadManagement.ThreadManagementService, {
+            ensureLegacyTranscript: () => Effect.void,
+            streamStoredEventsFrom: () => Stream.fromIterable(live),
+          } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+        );
+      const finalDelta = (sequence: number) => ({
+        kind: "text-delta" as const,
+        sequence,
+        target: "turn-item" as const,
+        id: itemId,
+        offset: streamedText.length,
+        chunk: "Final tail.",
+        occurredAt: later,
+        done: true as const,
+      });
+
+      const liveItems = yield* subscribe(
+        events.map((event, index) => ({
+          sequence: index + 1,
+          commandId: null,
+          event: {
+            id: EventId.make(`reasoning-delta:${index}`),
+            threadId,
+            type: "turn-item.updated" as const,
+            ...event,
+          },
+        })),
+      );
+      assert.deepEqual(liveItems.at(-1), finalDelta(2));
+
+      let lastSequence = 0;
+      for (const [version, event] of events.entries()) {
+        const [row] = yield* sql<{ sequence: number }>`
+        INSERT INTO orchestration_events (
+          event_id, aggregate_kind, stream_id, stream_version, event_type,
+          occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+        ) VALUES (
+          ${`reasoning-replay:${version}`}, 'thread', ${threadId}, ${version}, 'turn-item.updated',
+          ${DateTime.formatIso(event.occurredAt)}, 'server',
+          ${JSON.stringify(event.payload)}, '{}', 2
+        ) RETURNING sequence
+      `;
+        lastSequence = row!.sequence;
+      }
+      const replayItems = yield* subscribe([]);
+      assert.deepEqual(replayItems.at(-1), finalDelta(lastSequence));
+    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
+
+it.effect(
+  "mid-turn socket drop and afterSequence resume with text-deltas matches legacy projection",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const t0 = DateTime.makeUnsafe("2026-10-13T00:00:00.000Z");
+      const t1 = DateTime.makeUnsafe("2026-10-13T00:00:01.000Z");
+      const t2 = DateTime.makeUnsafe("2026-10-13T00:00:02.000Z");
+      const t3 = DateTime.makeUnsafe("2026-10-13T00:00:03.000Z");
+      const t4 = DateTime.makeUnsafe("2026-10-13T00:00:04.000Z");
+      const threadId = ThreadId.make("thread:text-deltas-resume");
+      const projectId = ProjectId.make("project:text-deltas-resume");
+      const messageId = MessageId.make("message:text-deltas-resume");
+      const itemId = TurnItemId.make("item:text-deltas-resume");
+      const makeMessage = (text: string, streaming: boolean, updatedAt: DateTime.Utc) => ({
+        id: messageId,
+        threadId,
+        runId: null,
+        nodeId: null,
+        role: "assistant" as const,
+        text,
+        attachments: [],
+        streaming,
+        createdBy: "agent" as const,
+        creationSource: "provider" as const,
+        createdAt: t0,
+        updatedAt,
+      });
+      const makeReplyItem = (text: string, streaming: boolean, updatedAt: DateTime.Utc) => ({
+        id: itemId,
+        type: "assistant_message" as const,
+        threadId,
+        runId: null,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: streaming ? ("running" as const) : ("completed" as const),
+        title: null,
+        startedAt: t0,
+        completedAt: streaming ? null : updatedAt,
+        updatedAt,
+        messageId,
+        text,
+        streaming,
+      });
+      const makeToolItem = (id: string, ordinal: number, updatedAt: DateTime.Utc) => ({
+        id: TurnItemId.make(id),
+        type: "command_execution" as const,
+        threadId,
+        runId: null,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal,
+        status: "completed" as const,
+        title: `Check ${ordinal}`,
+        input: "pwd",
+        exitCode: 0,
+        startedAt: updatedAt,
+        completedAt: updatedAt,
+        updatedAt,
+      });
+
+      let streamVersion = 0;
+      const persistEvent = (
+        event:
+          | {
+              readonly type: "message.updated";
+              readonly occurredAt: DateTime.Utc;
+              readonly payload: ReturnType<typeof makeMessage>;
+            }
+          | {
+              readonly type: "turn-item.updated";
+              readonly occurredAt: DateTime.Utc;
+              readonly payload: ReturnType<typeof makeReplyItem> | ReturnType<typeof makeToolItem>;
+            },
+      ) =>
+        Effect.gen(function* () {
+          const version = streamVersion++;
+          const eventId = EventId.make(`resume-delta:${version}`);
+          const [row] = yield* sql<{ sequence: number }>`
+            INSERT INTO orchestration_events (
+              event_id, aggregate_kind, stream_id, stream_version, event_type,
+              occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+            ) VALUES (
+              ${eventId}, 'thread', ${threadId}, ${version}, ${event.type},
+              ${DateTime.formatIso(event.occurredAt)}, 'server',
+              ${JSON.stringify(event.payload)}, '{}', 2
+            ) RETURNING sequence
+          `;
+          return row!.sequence;
+        });
+
+      // Pre-drop turn: seq 1-3 already persisted, seq 4-5 arrive live as a fused text-delta before drop.
+      yield* persistEvent({
+        type: "message.updated",
+        occurredAt: t0,
+        payload: makeMessage("Hel", true, t0),
+      });
+      yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t0,
+        payload: makeReplyItem("Hel", true, t0),
+      });
+      const initialHighWater = yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t0,
+        payload: makeToolItem("item:resume-tool-1", 2, t0),
+      });
+      const preDropLive: ReadonlyArray<OrchestrationV2StoredEvent> = [
+        {
+          sequence: initialHighWater + 1,
+          commandId: null,
+          event: {
+            id: EventId.make("resume-delta:3"),
+            threadId,
+            type: "message.updated",
+            occurredAt: t1,
+            payload: makeMessage("Hello", true, t1),
+          },
+        },
+        {
+          sequence: initialHighWater + 2,
+          commandId: null,
+          event: {
+            id: EventId.make("resume-delta:4"),
+            threadId,
+            type: "turn-item.updated",
+            occurredAt: t1,
+            payload: makeReplyItem("Hello", true, t1),
+          },
+        },
+      ];
+
+      const makeLiveTailService = (
+        events: ReadonlyArray<OrchestrationV2StoredEvent>,
+        onAfterSequence?: (afterSequence: number | undefined) => void,
+      ) =>
+        ({
+          ensureLegacyTranscript: () => Effect.void,
+          streamStoredEventsFrom: (
+            input: Parameters<
+              ThreadManagement.ThreadManagementService["Service"]["streamStoredEventsFrom"]
+            >[0],
+          ) => {
+            onAfterSequence?.(input?.afterSequence);
+            const afterSequence = input?.afterSequence ?? 0;
+            return Stream.fromIterable(events.filter((event) => event.sequence > afterSequence));
+          },
+        }) as unknown as ThreadManagement.ThreadManagementService["Service"];
+
+      let preDropTailAfterSequence: number | undefined;
+      const preDropItems = yield* subscribeOrchestrationV2Thread({
+        threadId,
+        afterSequence: 0,
+        requestCompletionMarker: true,
+        acceptDedupedBodies: true,
+        acceptTextDeltas: true,
+      }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.map((items) => Array.from(items)),
+        Effect.provideService(
+          ThreadManagement.ThreadManagementService,
+          makeLiveTailService(preDropLive, (afterSequence) => {
+            preDropTailAfterSequence = afterSequence;
+          }),
+        ),
+      );
+      assert.equal(preDropTailAfterSequence, initialHighWater);
+
+      // Persist the two pre-drop live events plus missed mid-turn events recorded while disconnected.
+      yield* persistEvent({
+        type: "message.updated",
+        occurredAt: t1,
+        payload: makeMessage("Hello", true, t1),
+      });
+      const dropSequence = yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t1,
+        payload: makeReplyItem("Hello", true, t1),
+      });
+      assert.equal(dropSequence, initialHighWater + 2);
+      yield* persistEvent({
+        type: "message.updated",
+        occurredAt: t2,
+        payload: makeMessage("Hello, ", true, t2),
+      });
+      yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t2,
+        payload: makeReplyItem("Hello, ", true, t2),
+      });
+      yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t2,
+        payload: makeToolItem("item:resume-tool-2", 3, t2),
+      });
+      yield* persistEvent({
+        type: "message.updated",
+        occurredAt: t3,
+        payload: makeMessage("Hello, world", true, t3),
+      });
+      yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t3,
+        payload: makeReplyItem("Hello, world", true, t3),
+      });
+      const replayEndSequence = yield* persistEvent({
+        type: "turn-item.updated",
+        occurredAt: t3,
+        payload: makeToolItem("item:resume-tool-3", 4, t3),
+      });
+
+      // Live tail events arriving after resume completes the turn.
+      const liveTail: ReadonlyArray<OrchestrationV2StoredEvent> = [
+        {
+          sequence: replayEndSequence + 1,
+          commandId: null,
+          event: {
+            id: EventId.make("resume-delta:live-msg"),
+            threadId,
+            type: "message.updated",
+            occurredAt: t4,
+            payload: makeMessage("Hello, world!", false, t4),
+          },
+        },
+        {
+          sequence: replayEndSequence + 2,
+          commandId: null,
+          event: {
+            id: EventId.make("resume-delta:live-item"),
+            threadId,
+            type: "turn-item.updated",
+            occurredAt: t4,
+            payload: makeReplyItem("Hello, world!", false, t4),
+          },
+        },
+      ];
+
+      let resumedTailAfterSequence: number | undefined;
+      const resumedItems = yield* subscribeOrchestrationV2Thread({
+        threadId,
+        afterSequence: dropSequence,
+        requestCompletionMarker: true,
+        acceptDedupedBodies: true,
+        acceptTextDeltas: true,
+      }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.map((items) => Array.from(items)),
+        Effect.provideService(
+          ThreadManagement.ThreadManagementService,
+          makeLiveTailService(liveTail, (afterSequence) => {
+            resumedTailAfterSequence = afterSequence;
+          }),
+        ),
+      );
+      assert.equal(resumedTailAfterSequence, replayEndSequence);
+
+      // Unbroken legacy non-delta stream over the exact same sequence of events.
+      let legacyTailAfterSequence: number | undefined;
+      const legacyItems = yield* subscribeOrchestrationV2Thread({
+        threadId,
+        afterSequence: 0,
+        requestCompletionMarker: true,
+        acceptDedupedBodies: true,
+      }).pipe(
+        Effect.flatMap(Stream.runCollect),
+        Effect.map((items) => Array.from(items)),
+        Effect.provideService(
+          ThreadManagement.ThreadManagementService,
+          makeLiveTailService(liveTail, (afterSequence) => {
+            legacyTailAfterSequence = afterSequence;
+          }),
+        ),
+      );
+      assert.equal(legacyTailAfterSequence, replayEndSequence);
+
+      const codec = Schema.toCodecJson(OrchestrationV2ThreadStreamItem);
+      const wireRoundTrip = (items: ReadonlyArray<OrchestrationV2ThreadStreamItem>) =>
+        items.map((item) =>
+          Schema.decodeSync(codec)(JSON.parse(JSON.stringify(Schema.encodeSync(codec)(item)))),
+        );
+
+      const initialProjection: OrchestrationV2ThreadProjection = {
+        thread: {
+          id: threadId,
+          projectId,
+          title: "Resume delta test",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "default" },
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          activeProviderThreadId: null,
+          lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+          forkedFrom: null,
+          createdBy: "user",
+          creationSource: "web",
+          createdAt: t0,
+          updatedAt: t0,
+          archivedAt: null,
+          deletedAt: null,
+          settledOverride: null,
+          settledAt: null,
+          lastVisitedAt: null,
+        },
+        runs: [],
+        attempts: [],
+        nodes: [],
+        messages: [],
+        turnItems: [],
+        visibleTurnItems: [],
+        checkpointScopes: [],
+        checkpoints: [],
+        plans: [],
+        subagents: [],
+        runtimeRequests: [],
+        contextHandoffs: [],
+        contextTransfers: [],
+        providerSessions: [],
+        providerThreads: [],
+        providerTurns: [],
+        updatedAt: t0,
+      };
+      const seed = applyThreadStreamItem(initialThreadStreamState, {
+        kind: "snapshot",
+        snapshotSequence: 0,
+        projection: initialProjection,
+      });
+
+      const afterDrop = wireRoundTrip(preDropItems).reduce(applyThreadStreamItem, seed);
+      const preDropSyncIndex = preDropItems.findIndex((item) => item.kind === "synchronized");
+      assert.isAbove(preDropSyncIndex, 0);
+      assert.equal(afterDrop.sequence, dropSequence);
+      assert.isTrue(
+        preDropItems
+          .slice(preDropSyncIndex + 1)
+          .some((item) => item.kind === "text-delta" && item.sequence === dropSequence),
+      );
+
+      const afterResume = wireRoundTrip(resumedItems).reduce(applyThreadStreamItem, afterDrop);
+      const legacyFinal = wireRoundTrip(legacyItems).reduce(applyThreadStreamItem, seed);
+
+      assert.isTrue(legacyItems.every((item) => item.kind !== "text-delta"));
+      const syncIndex = resumedItems.findIndex((item) => item.kind === "synchronized");
+      assert.isAbove(syncIndex, 0);
+      assert.isTrue(resumedItems.slice(0, syncIndex).some((item) => item.kind === "text-delta"));
+      assert.isTrue(
+        resumedItems
+          .slice(syncIndex + 1)
+          .some((item) => item.kind === "text-delta" && item.target === "message" && item.done),
+      );
+      assert.equal(afterResume.sequence, replayEndSequence + 2);
+      assert.deepEqual(afterResume.projection, legacyFinal.projection);
+    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+);
+
 // A prune pass can delete replayed rows after the boundary check; the read must not be trusted.
 it.effect.each(["thread", "shell"] as const)(
   "%s resume loads a snapshot when pruning advances during the replay read",
@@ -805,7 +2243,10 @@ it.effect.each(["thread", "shell"] as const)(
         const stream =
           scope === "thread"
             ? yield* subscribeOrchestrationV2Thread({ threadId, afterSequence: first!.sequence })
-            : yield* subscribeOrchestrationV2Shell({ afterSequence: first!.sequence });
+            : yield* subscribeOrchestrationV2Shell({
+                afterSequence: first!.sequence,
+                requestCompletionMarker: true,
+              });
         return stream;
       }).pipe(
         Effect.provideService(Statement.CurrentTransformer, gateReplayRead),

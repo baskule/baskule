@@ -40,6 +40,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import { PdfPreview } from "../../components/PdfPreview";
 import { m } from "../../i18n/messages";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
+import { removeDocumentPickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { useManagedAssetUri } from "../../state/assets";
 import { usePreviewStreamAccess } from "../../state/preview";
@@ -107,6 +108,7 @@ async function sendFilesToPage(
   signal: AbortSignal,
 ) {
   const body = new FormData();
+  const stagedUris: string[] = [];
   if (pick) {
     const { getDocumentAsync } = await import("expo-document-picker");
     const endHandoff = beginForegroundHandoff();
@@ -118,6 +120,7 @@ async function sendFilesToPage(
     }
     const { File } = await import("expo-file-system");
     for (const asset of result.canceled ? [] : result.assets) {
+      stagedUris.push(asset.uri);
       if (signal.aborted || !isTransferOriginCurrent(transfer.origin)) return;
       appendPreviewFile(body, {
         file: new File(asset.uri),

@@ -10,11 +10,13 @@ import {
   ProjectId,
   ProviderInstanceId,
   ProviderDriverKind,
+  ProviderSessionId,
   RunId,
   ThreadId,
   TurnItemId,
   WS_METHODS,
   type OrchestrationV2Command,
+  type OrchestrationV2GetThreadProjectionInput,
   type OrchestrationV2ThreadLaunchInput,
   type OrchestrationV2ThreadProjection,
   type ProjectMutation,
@@ -51,6 +53,7 @@ import {
   revertThreadCheckpoint,
   resumeThreadQueue,
   startThreadTurn,
+  stopThreadSession,
 } from "./commands.ts";
 
 const layerTestRandom = Layer.succeed(
@@ -79,6 +82,7 @@ const makeSupervisor = Effect.fn("TestEnvironmentCommands.makeSupervisor")(funct
   readonly launches?: OrchestrationV2ThreadLaunchInput[];
   readonly projection?: OrchestrationV2ThreadProjection;
   readonly projectionRequests?: ThreadId[];
+  readonly projectionInputs?: OrchestrationV2GetThreadProjectionInput[];
   readonly advertiseThreadStop?: boolean;
 }) {
   const client = {
@@ -87,11 +91,12 @@ const makeSupervisor = Effect.fn("TestEnvironmentCommands.makeSupervisor")(funct
         input.commands.push(command);
         return { sequence: input.commands.length };
       }),
-    [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (requestInput: {
-      readonly threadId: ThreadId;
-    }) =>
+    [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (
+      requestInput: OrchestrationV2GetThreadProjectionInput,
+    ) =>
       Effect.sync(() => {
         input.projectionRequests?.push(requestInput.threadId);
+        input.projectionInputs?.push(requestInput);
         return input.projection ?? v2Projection;
       }),
     [ORCHESTRATION_V2_WS_METHODS.launchThread]: (launchInput: OrchestrationV2ThreadLaunchInput) =>

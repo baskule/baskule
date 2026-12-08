@@ -5277,7 +5277,6 @@
   "9e0bfb0117e752dd": "L'URL dell'ambiente non è valido.",
   "78b74c9039fcde9a": "Puoi modificare solo gli ambienti salvati con token bearer.",
   "3aebd53b885b54da": "La credenziale bearer salvata non è disponibile.",
-  "91944040850cf263": "L'etichetta dell'ambiente non può essere vuota.",
   "b621c5f18bf15dbe": [
     "Aggiorna T3 Code su ",
     [
@@ -5321,7 +5320,6 @@
     ", che è già salvato. Aggiungilo come percorso dalle impostazioni di quell'ambiente."
   ],
   "dbd54874f8c4c135": "L'ordine dei percorsi deve includere ogni percorso salvato una sola volta.",
-  "29c315e16c5b92cc": "Gli ambienti T3 Connect non possono essere rinominati qui.",
   "35ae3cbd471897be": [
     "Il profilo di connessione ",
     [
@@ -6325,6 +6323,12 @@
       "last"
     ]
   ],
+  "9cbfb8fc9be6b579": [
+    "Monitoraggio delle pull request ",
+    [
+      "references"
+    ]
+  ],
   "6c9cb181dee397d3": [
     "In attesa · ",
     [
@@ -6736,7 +6740,6 @@
   "89e943b7b71b1bef": "Questa connessione non ha accesso alla diagnostica né ai dati di utilizzo.",
   "9f57a1daf0a75a15": "Storia della sessione e firma",
   "a8c1a1e41c6653b5": "Database di utilizzo e chiave di Go",
-  "a3bf51268bc1a6eb": "Storia della conversazione",
   "38d3b175ee996092": "Utilizzo dell'account da Cursor",
   "991b6ef93df44316": "Storia della sessione",
   "ffe2543835965fb9": [
@@ -11407,6 +11410,7 @@
   "105f99a4e5b6c362": "File",
   "72c74536ea4cbbb4": "Fatto",
   "b0d6a54da63aa886": "Modifica",
+  "9bbecec926c3b695": "Riprova",
   "f780864e3218484a": "nessuno",
   "df6dad594cd78417": "Escluso",
   "983426d3b3735ae3": "Messaggio di commit (facoltativo)",
@@ -11889,6 +11893,7 @@
     ]
   ],
   "21eea487049664c8": "Apri nella vista principale",
+  "5ecf4ad2b003c0c6": "Tieni aperto",
   "59ae8adc37d6edc8": "Duplicare",
   "0d1065ad89bd06ba": "Chiudere le schede selezionate",
   "7e29158b49610cfd": "Chiudi gli altri",
@@ -12343,6 +12348,7 @@
   "3cfff9baf0809826": "Richiesta dell'ospite",
   "fdfb7966ab932a7c": "Richiede un intervento",
   "c14ef1651db95d7f": "Apri la discussione",
+  "f3de0e2fedbaace6": "Impossibile caricare questa chat",
   "70bdebaa3d291d3b": "Chat non disponibile",
   "a351ebbdcf1a3f7a": "Questa chat si trova in un ambiente a cui l’app non è connessa.",
   "54fccb6e1ebbd42a": [
@@ -13030,6 +13036,12 @@
       "cause"
     ]
   ],
+  "90dc1a10c5f91071": [
+    "Impossibile elencare gli ambienti fissati: ",
+    [
+      "cause"
+    ]
+  ],
   "85597037a07d509b": [
     "Impossibile registrare la connessione: ",
     [
@@ -13050,6 +13062,12 @@
   ],
   "0aec0587f838a979": [
     "Impossibile cambiare lo stato di attivazione della connessione: ",
+    [
+      "cause"
+    ]
+  ],
+  "a76c815f75905b7c": [
+    "Impossibile cambiare lo stato di fissaggio della connessione: ",
     [
       "cause"
     ]
@@ -13377,6 +13395,10 @@
   "609cb65aa4b24ee9": "Impossibile copiare il testo negli appunti.",
   "a2e88c6000ce259f": "L'API degli appunti non è disponibile durante la lettura del testo.",
   "29e03bbf849d87e3": "Impossibile leggere il testo dagli appunti.",
+  "2738331b829934c0": "Impossibile fissare l’ambiente",
+  "97f8c83ea826b655": "Impossibile sbloccare l’ambiente",
+  "fd9d8d170c75cbb5": "Non è stato possibile fissare l’ambiente.",
+  "4836930a469c8a9c": "Non è stato possibile sbloccare l’ambiente.",
   "0d6e856d1fabda98": "Impossibile creare il progetto",
   "e1670cb909e66935": [
     "Creato ",
@@ -14596,10 +14618,12 @@
   "9589508432b3f913": "Fai clic sulla citazione per riprovare.",
   "6d81f52fa8882a54": "Il testo citato è cambiato",
   "e6314752a98ebf43": "Visualizzazione della risposta originale. La citazione salvata non è stata modificata.",
+  "f6b33f6c6ccc404d": "Azioni sulla selezione",
   "ffabe82493bb2edc": "La selezione è troppo lunga per citarla",
   "9e1e62e0dcb6c4a6": "Cita la selección en el editor",
   "3f14c9a413fb5094": "Riduci selezione",
   "66181bbbc33b88fc": "Cita",
+  "b6b373dd217d8ca9": "Chiedi in una chat laterale",
   "b4e94c16db1d9373": "sottoagente",
   "a296bc3c238859b9": "comando",
   "b6ef047cb7b6c0dd": "monitor",
@@ -15251,6 +15275,12 @@
   "2b36dc7c5be8ad4e": "Elemento multimediale successivo",
   "49e543f73bb88d18": "Riconnettiti a questo ambiente e apri di nuovo il contenuto multimediale.",
   "d6b607cda6d4b09c": "L'ambiente ha restituito un URL multimediale non valido.",
+  "f983c86e40757526": [
+    "Riga ",
+    [
+      "lineStart"
+    ]
+  ],
   "a2d36524ccd2b5fb": [
     "Righe ",
     [
@@ -15526,7 +15556,6 @@
       "v": "V"
     }
   ],
-  "9bbecec926c3b695": "Riprova",
   "de5331276861cb54": "Copia messaggio",
   "4e61e6a74e395adc": [
     [
@@ -16160,12 +16189,6 @@
       "label"
     ]
   ],
-  "f983c86e40757526": [
-    "Riga ",
-    [
-      "lineStart"
-    ]
-  ],
   "5ab46cb99970414f": "Output del terminale acquisito",
   "557a3ede45db441c": [
     "Estratto del terminale, ",
@@ -16347,6 +16370,85 @@
   ],
   "42f634397f3960aa": "Mostra nei dettagli della discussione",
   "e3738ef0423ddfe7": "Ripristina le impostazioni predefinite",
+  "378baf0052fef265": [
+    [
+      "free"
+    ],
+    " liberi su ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " disco"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " dischi"
+        ]
+      }
+    ]
+  ],
+  "0ac46648469c172c": [
+    [
+      "used"
+    ],
+    " / ",
+    [
+      "total"
+    ],
+    " in uso (",
+    [
+      "percent"
+    ],
+    "%)"
+  ],
+  "dad537d19fd2b20d": [
+    [
+      "free"
+    ],
+    " disponibili su ",
+    [
+      "total"
+    ]
+  ],
+  "db135655b9ec1f23": [
+    [
+      "percent"
+    ],
+    "% in uso · 1 disco · ",
+    [
+      "name"
+    ]
+  ],
+  "5e392fe6184a9cfd": [
+    [
+      "percent"
+    ],
+    "% in uso"
+  ],
+  "6e3c8364346c2462": [
+    "Spazio su disco quasi esaurito · ",
+    [
+      "free"
+    ],
+    " disponibili"
+  ],
+  "73c1c19ec2b2398d": "Quasi fuori dallo spazio del disco",
+  "dc7dde9e5aa8c55e": "Gli agenti smettono di funzionare quando il disco è pieno. Libera spazio o rimuovi i worktree inutilizzati.",
+  "58a95270c996a4c9": [
+    "Poco spazio su disco · ",
+    [
+      "free"
+    ],
+    " disponibili"
+  ],
+  "8c4d63afc3ec27fc": "Poco spazio su disco",
   "6db1a671fe0d556c": "Carico della macchina",
   "a249c54a2e2de3b4": "CPU",
   "15166c1be00d83be": "Non disponibile",
@@ -16380,13 +16482,20 @@
   ],
   "2a38ecc77815d9a8": "Gli agenti continuano ad aspettare mentre il sistema libera la memoria.",
   "b4d3e3d43fd03323": "Disk",
-  "76e2fbdd0af19a6b": [
+  "41301931ddd142c7": [
+    [
+      "used"
+    ],
+    " di ",
+    [
+      "total"
+    ],
+    " in uso, ",
     [
       "free"
     ],
-    " gratis"
+    " disponibili"
   ],
-  "b1f5101e4ce5006d": "Dove? T3 Code mantiene i propri dati e worktrees",
   "8ab1235557b08956": "Scegli cosa mostrare",
   "9f6da3c4955bdd3a": "In attesa",
   "8e87a705b94895b2": "In esecuzione",
@@ -17470,19 +17579,26 @@
     ],
     "Non si poteva leggere come immagine."
   ],
-  "422734bb99eac85f": [
-    "Puoi allegare al massimo ",
-    [
-      "max"
-    ],
-    " file per messaggio."
-  ],
   "e6fe89c225496515": [
     "'",
     [
       "name"
     ],
     "Attacca GIF, HEIC, HEIF, JPEG, PNG o immagini WebP."
+  ],
+  "019717b4c58809c6": [
+    "'",
+    [
+      "name"
+    ],
+    "' è troppo grande per attaccare, anche dopo la compressione."
+  ],
+  "422734bb99eac85f": [
+    "Puoi allegare al massimo ",
+    [
+      "max"
+    ],
+    " file per messaggio."
   ],
   "d4e09351930b6f94": [
     "'",
@@ -17506,13 +17622,6 @@
       "shortcut"
     ],
     " per incollare un testo lungo direttamente nel messaggio."
-  ],
-  "019717b4c58809c6": [
-    "'",
-    [
-      "name"
-    ],
-    "' è troppo grande per attaccare, anche dopo la compressione."
   ],
   "0fcedfe017ea763a": [
     "Impossibile ripristinare ",
@@ -18521,18 +18630,17 @@
   "5795a0816a769bb2": "Mostra il sorgente HTML",
   "e72b61666a3eb635": "Mostra la pagina renderizzata",
   "66251caf5c62b282": "Impossibile caricare questo file.",
+  "13d102953829974d": "Impossibile copiare il file",
   "17152036324b3d69": "Impossibile caricare il file. Riprova.",
   "844e7289a3f27db4": "Impossibile salvare il file",
   "6c987c36a20ce867": "Riprova.",
   "e274c08be3f8a92b": "Impossibile caricare l'audio.",
   "54e576947cb7f528": "Impossibile caricare il video.",
-  "cc9dd50b81f36873": "Impossibile caricare l'immagine.",
   "516b62bc2668a2d5": "Allegato",
   "2986641f41a54a69": "Disattiva l’a capo automatico del testo",
   "cd5b9b44450869c0": "Attiva il ritorno a capo automatico",
   "ee361b7450085f83": "Copia anteprima",
   "537ec701af9e7cd6": "Copia contenuto",
-  "13d102953829974d": "Impossibile copiare il file",
   "54367c72c33f08aa": "Attendi che il file termini il caricamento prima di copiarlo.",
   "194297f5a3784c22": "Preparazione del file…",
   "875b2caa1031dd9a": "Salva file",
@@ -18763,6 +18871,7 @@
   "6e121d73fc197357": "Ridimensiona Esplora file",
   "d4f11bddd5433567": "Password di file",
   "51cbb1c3dc221ce0": "Sbloccaggio",
+  "d3712f31ab236465": "Il file non è disponibile.",
   "7cf00bd57f039338": "File",
   "d78cfeb7477ba03b": "Questa connessione non può leggere i file dell'host.",
   "9fff0b93f46f5dc7": "Apri file nel browser di anteprima",
@@ -18793,7 +18902,6 @@
   "ae286e68c57057fb": "Impossibile leggere il file",
   "ef170ae189520528": "Impossibile caricare l'anteprima del file.",
   "bc03e11dd5872fd5": "Impossibile caricare l'immagine dello spazio di lavoro.",
-  "078f2b8cc66de67c": "Impossibile caricare l'anteprima del file.",
   "fa1583b41113bf2e": "Verifica dell'accesso ai file in corso...",
   "94e68b57b9d38925": "Connessione in sola lettura. Le modifiche non salvate vengono conservate finché non viene ripristinato l'accesso in scrittura.",
   "4e6e18388a5ac6da": [
@@ -18926,7 +19034,6 @@
   ],
   "d999fe8cc29e31e4": "Solo output salvati. Il codice non viene mai eseguito.",
   "c0dcfa827c8c6fc1": "Questo notebook è vuoto.",
-  "f1437ead1647b865": "Impossibile caricare il file. Chiudilo e riprova.",
   "a58519defb2dad1b": "L'anteprima del documento ha impiegato troppo tempo. Aprilo in un'altra app.",
   "5ae735fc2dd948da": "Impossibile caricare il visualizzatore di Office. Chiudi il file e riprova.",
   "59328be299fd24dc": [
@@ -19081,6 +19188,7 @@
       "name"
     ]
   ],
+  "cc9dd50b81f36873": "Impossibile caricare l'immagine.",
   "7d1e0ed3a3316d2c": "Ricerca dei file dello spazio di lavoro in corso…",
   "a0badd802045c16c": "Indicizzazione dei file dello spazio di lavoro…",
   "496930dfc50ced50": "Nessun file corrispondente.",
@@ -19089,6 +19197,7 @@
   "21737fd15a710fa9": "Ouvrir le fichier",
   "25a3381da355603a": "Cerca file…",
   "12e0b17270235916": "Apri un progetto per cercare tra i suoi file.",
+  "00599d4c3d46849e": "Trova nel file",
   "6717e2e8af697d48": "Decodifica dell'immagine annullata.",
   "3923e90b159dc12f": "La decodifica dell'immagine ha impiegato troppo tempo.",
   "2f6d3ddf55da6c24": "Impossibile caricare il decoder delle immagini.",
@@ -19110,8 +19219,8 @@
   "18f26fa9b4f77e2a": "Impossibile accedere alla cartella dello spazio di lavoro.",
   "623482ca8f86ccef": "Impossibile accedere al file o leggerlo. Potrebbe non esistere o non essere accessibile.",
   "ae5369a4ed8ad286": "Caricamento del file",
-  "d3712f31ab236465": "Il file non è disponibile.",
-  "e08377f02017f8f7": "Il file non è disponibile o è troppo grande per l'anteprima.",
+  "e94ce5cca0d498b3": "Carica comunque",
+  "f1437ead1647b865": "Impossibile caricare il file. Chiudilo e riprova.",
   "ff043b6f11a3c75e": "Il file è troppo grande per l'anteprima.",
   "f4e1658ddcf4dca4": "Impossibile visualizzare l'anteprima di questo file.",
   "cdf83c4264ef2b11": "Impossibile analizzare il file.",
@@ -19133,7 +19242,6 @@
   "9f09c8b236bb151d": "Questo file viene memorizzato compresso e non può essere visualizzato in anteprima.",
   "64c08ade8fee2cbe": "Questa tabella non è disponibile.",
   "c721b2d1d3a71b6e": "Le anteprime dei database mostrano fino a 100 tabelle.",
-  "1dee3d6aebe912dd": "Le anteprime di testo supportano file fino a 256 MB.",
   "b32ba29fde7513d2": "Questo file contiene dati binari.",
   "1739c231b22644c5": "Questo file non è testo UTF-8. Aprilo in un'altra app per visualizzare il suo contenuto.",
   "6899ece6b5c96d88": "Una riga o un record supera il limite di 1 MB per l'anteprima.",
@@ -19154,10 +19262,8 @@
   "5834f1af0bd80ae1": "Questo EPUB non contiene capitoli o ne contiene troppi per l'anteprima.",
   "118c1c3478dc67f9": "Questa EPUB non ha capitoli leggibili o pagine di immagine.",
   "38ddc7b1336999bb": "Una cella del notebook è troppo grande per l'anteprima.",
-  "46872f05bed2a4fa": "L'anteprima dei notebook è disponibile per file sotto gli 8 MB.",
   "0215dca0f25dada7": "L'anteprima supporta notebook versione 4 con un massimo di 500 celle.",
   "aa896fe79afbd359": "Una cella del notebook contiene troppi output per l'anteprima.",
-  "2f306aeccaa55cf6": "L'anteprima del testo formattato è disponibile per file sotto gli 8 MB.",
   "e21a8418bb3ade45": "Il documento di testo formattato non è valido.",
   "d99058ae41ef9e3f": "L'anteprima del testo formattato è limitata a 500 pagine.",
   "1e1c10648a3a7ecb": "Il documento di testo formattato ha troppo contenuto per l'anteprima.",
@@ -20581,6 +20687,8 @@
   "4014c9f0505a6337": "Le informazioni sull'esposizione di rete non sono disponibili.",
   "49811d498a77ce28": "Ambiente principale",
   "7174ec78d27b54d4": "Altre azioni per questo computer",
+  "70cf445fcddd0a13": "Rimuovi dai preferiti",
+  "a0264063c718257f": "Fissa",
   "32f50e2de26da758": "Versione",
   "7bc4713b617218c1": "server",
   "a6fb12d3c1a0859c": "Riprova aggiornamento",
@@ -20631,6 +20739,7 @@
   ],
   "2b382086196fdd96": "Distribuzione predefinita",
   "dd2ebe5b11195240": "Le modifiche all'esposizione di rete riavviano il backend e devono essere gestite dove viene avviato il processo del server.",
+  "a7f525695195f5b3": "Rinomina...",
   "5efa21c55ba2ac54": "Questa connessione può creare link di accesso, ma non può visualizzare i client autorizzati.",
   "40335d08877bc746": "Applicazione…",
   "84fc63fcbcce915e": "Disattivare HTTPS di Tailscale?",
@@ -21325,6 +21434,7 @@
   "4a8e8711b4bc9801": "Compositore: azione opposta di accodamento o guida",
   "e576e5296c0e150a": "Compositore: avvia in background",
   "306462f7543ee037": "Compositore: invia e avvia una nuova discussione",
+  "bc2de252931791fe": "Composizione: invia e passa alla chat successiva",
   "b5bff551bd7a6858": "Compositore: avvia o termina dettatura",
   "2f33fd4ba878579a": "File d’attente : envoyer le premier message en attente",
   "f86dc7ceaa1160a9": "Coda: modifica l'ultimo messaggio accodato",
@@ -21982,6 +22092,7 @@
   ],
   "16eb9cfd35dd38cd": "Il terminale di accesso al provider non è più disponibile.",
   "918e0fc512a9f13b": "Impossibile inviare l'input al terminale di accesso del provider.",
+  "d2a1bf41151c3ed6": "Incolla il codice",
   "3dc5298b137a9434": [
     "Accesso eseguito come",
     " ",
@@ -22010,8 +22121,8 @@
     "nel tuo browser."
   ],
   "a11d2816a2b3106c": "Caricamento del terminale di accesso…",
-  "90f46dbf8782cfde": "Connetti",
   "b2f7638eb3def111": "Se la pagina localhost finale non si carica, incolla qui il suo URL completo.",
+  "90f46dbf8782cfde": "Connetti",
   "c47139011d99f0e2": "Aggiornamento in corso",
   "3cc17a9a8be985ae": [
     "Installa ",
@@ -22380,8 +22491,9 @@
   "1a0c999db1e9896a": "Aggiungi provider",
   "5f4280344b1853ea": "Aggiorna stato del provider",
   "47707c446d5d4f6b": "Salta per ora",
-  "e5998552f8cae195": "Non poteva rinominare l'ambiente",
-  "f0e9c50b8128116f": "L'etichetta non è stata salvata.",
+  "add9fe899cdbb545": "Connettiti a questo ambiente per rinominarlo.",
+  "b628f596e7e9e45d": "Aggiorna T3 Code in questo ambiente per rinominarlo.",
+  "d9b307729a2ddeaf": "Nome del computer",
   "7a5b4572ef7aeae7": "Rinominare l'ambiente",
   "5316e9d9a5da0eb9": [
     [
@@ -22757,6 +22869,18 @@
     ]
   ],
   "7c16da895b8f6c2a": "Aggiorna",
+  "36fe056f9e13d36f": [
+    "Sblocca ",
+    [
+      "label"
+    ]
+  ],
+  "b71568956ab7ff02": [
+    "Fissa ",
+    [
+      "label"
+    ]
+  ],
   "b0c86b3130480d20": [
     "Disattiva ",
     [
@@ -22849,7 +22973,6 @@
   "74e07ef595e2da40": "Per modificare queste impostazioni, associa questa connessione alle autorizzazioni Visualizza relay e Gestisci relay.",
   "381a8aa201ad37bb": "Fai clic su «Aggiungi ambiente» per associare un altro ambiente oppure connettine uno da T3 Connect.",
   "65bd4de1da736b95": "Fai clic su «Aggiungi ambiente» per associare un altro ambiente.",
-  "a7f525695195f5b3": "Rinomina...",
   "579a261154e2db62": "Copia URL MCP",
   "4a1e6124e121d54f": "Copia ID della traccia",
   "ffd3cdd328e21c9d": "Copia",
@@ -22887,29 +23010,6 @@
     [
       "environments"
     ]
-  ],
-  "ee29435a561b86a5": "Non pianificato",
-  "91c0fe1419e4a850": "tra meno di un minuto",
-  "7137f6f0bd5b92f5": [
-    "tra ",
-    [
-      "minutes"
-    ],
-    " min"
-  ],
-  "6a7f69bef2f46ade": [
-    "tra ",
-    [
-      "hours"
-    ],
-    " h"
-  ],
-  "1f2255cd761b5a11": [
-    "tra ",
-    [
-      "days"
-    ],
-    " g"
   ],
   "c234d189cb320d47": "Mai eseguita",
   "fc52382a95ac165d": "In esecuzione",
@@ -22970,6 +23070,7 @@
   "b0526919863fa87e": "Impossibile aggiornare l'attività pianificata",
   "93efe2d31392f93f": "In pausa",
   "1c4e8f979f5fe1f0": "In ascolto",
+  "ee29435a561b86a5": "Non pianificato",
   "9eef6c4b1c023fee": [
     "Attiva ",
     [
@@ -23172,6 +23273,8 @@
   "26fa470bd81ee396": "Queste autorizzazioni si applicano alla connessione attuale di questo client.",
   "1782dacf498be3dc": "Convenzioni del repository",
   "06365705636b0fb8": "Conventional Commits",
+  "30744965b7824336": "Disattivato",
+  "67b629d0f2dcabdb": "Quando lo chiedo",
   "6654edf7c3238f59": "Ultima selezione",
   "f9f3f5a213e56730": "Mai",
   "747a2a601e144c99": "Modello di generazione del testo",
@@ -24198,7 +24301,6 @@
   "a086e2c3cf2cb8b4": "Mantieni i worktree di questo progetto finché non li elimini manualmente.",
   "aefb897336d83a00": "Usa queste regole per questo progetto.",
   "4b79ca149209a529": "Usa le impostazioni di pulizia delle worktree di ogni macchina.",
-  "30744965b7824336": "Disattivato",
   "7d8ffe2859155d11": "Personalizzato",
   "152b32038c047f5d": "Elimina gli alberi di lavoro con discussioni eliminate",
   "b56e53355a6f79d5": "Rimuovi i worktree inutilizzati quando vengono eliminate discussioni attive o archiviate. I worktree con modifiche locali vengono conservati.",
@@ -24485,7 +24587,7 @@
   "9c1fceb7e582ad71": "Tema salvato, ma non è stato possibile attivarlo. Riprovi.",
   "693e114c9f789723": "Impossibile creare il tema.",
   "c167a54bfb678882": "Nome del tema",
-  "0be9c94f32dd62cd": "ad es. Aurora",
+  "84eb7b3d58c53952": "es. Rosewood",
   "8f4856b31829e80b": "Aspetto del tema",
   "879a50cb8891852d": "Filtra colori",
   "bf893040e7e8c981": "Usa i colori avanzati del tema",
@@ -25236,6 +25338,28 @@
   "422484200eafc3e7": "Troppo datato",
   "f7dd19c838cedc00": "Finestra aperta",
   "501f7cad16bb6365": "Eseguito",
+  "91c0fe1419e4a850": "tra meno di un minuto",
+  "7137f6f0bd5b92f5": [
+    "tra ",
+    [
+      "minutes"
+    ],
+    " min"
+  ],
+  "6a7f69bef2f46ade": [
+    "tra ",
+    [
+      "hours"
+    ],
+    " h"
+  ],
+  "1f2255cd761b5a11": [
+    "tra ",
+    [
+      "days"
+    ],
+    " g"
+  ],
   "78f1a93496fc08c7": "Questa impostazione si applica a tutto l'ambiente e non può essere modificata a livello di progetto.",
   "2cd5344147152fed": "Connetti i checkout selezionati o aggiorna i loro ambienti per salvare un'impostazione specifica del progetto.",
   "7adfab5b775b2fbe": [
@@ -25576,7 +25700,6 @@
     ],
     " è basso sulla memoria"
   ],
-  "73c1c19ec2b2398d": "Quasi fuori dallo spazio del disco",
   "ac73cf5a2fe2e009": [
     [
       "name"
@@ -26538,7 +26661,7 @@
   "c23c1f8ee3808edb": "Consenti",
   "bdce0ad68690fdc1": "Legge la sua cronologia delle sessioni, e il suo accesso per corrispondere limiti al tuo account e chiedere Anthropic per i tuoi crediti di reset.",
   "693a46777fff9c2c": "Legge il suo database di utilizzo, e il suo tasto Go per chiedere i limiti di OpenCode per il tuo Go.",
-  "53e3445f40979e50": "Legge la sua storia di conversazione.",
+  "642b2fc0473884a4": "Legge la cronologia delle conversazioni e usa l’accesso per chiedere a Google i tuoi limiti.",
   "c28218a21b0c1bc4": "Chiede Grok Build per l'utilizzo del tuo account, utilizzando la chiave API che hai dato T3 Code.",
   "dd05e52097323d6a": "Legge la sua cronologia delle sessioni.",
   "7c9ec5cf59c9dbda": "In anticipo rispetto al ritmo previsto: la spesa è più rapida del tempo che resta nella finestra",

@@ -215,10 +215,10 @@ describe("downloadAndShareAttachment", () => {
     ["C:\\folder\\clip.mp4", "clip.mp4"],
     ["a?query#part%2F.txt", "a?query#part%2F.txt"],
     ["Report #5 - 100%.pdf", "Report #5 - 100%.pdf"],
-    ["..", "attachment"],
-    ["  ", "attachment"],
+    ["..", "attachment.pdf"],
+    ["  ", "attachment.pdf"],
     ["\ud800file\u0000.txt", "_file_.txt"],
-    [".env", ".env"],
+    [".env", ".env.pdf"],
   ])("uses a safe basename for %j", async (name, expected) => {
     await downloadAndShareAttachment({
       transfer: null,

@@ -105,6 +105,7 @@ describe("mobile model mentions", () => {
     const [instanceId = "", model = ""] = key.split(":");
     return {
       key,
+      slug: model,
       label: "GPT-6.1",
       subtitle: "",
       providerKey: instanceId,

@@ -5281,7 +5281,6 @@
   "9e0bfb0117e752dd": "De URL van de omgeving is ongeldig.",
   "78b74c9039fcde9a": "U kunt alleen opgeslagen omgevingen met bearerauthenticatie bewerken.",
   "3aebd53b885b54da": "Het opgeslagen bearertoken is niet beschikbaar.",
-  "91944040850cf263": "De omgevingsnaam mag niet leeg zijn.",
   "b621c5f18bf15dbe": [
     "Werk T3 Code op ",
     [
@@ -5325,7 +5324,6 @@
     ", dat al is opgeslagen. Voeg het als route toe via de instellingen van die omgeving."
   ],
   "dbd54874f8c4c135": "De routevolgorde moet elke opgeslagen route precies één keer bevatten.",
-  "29c315e16c5b92cc": "T3 Connect▁omgevingen▁kunnen▁hier▁niet hernoemd▁worden.",
   "35ae3cbd471897be": [
     "Verbindingsprofiel ",
     [
@@ -6335,6 +6333,13 @@
       "last"
     ]
   ],
+  "9cbfb8fc9be6b579": [
+    "Pull requests ",
+    [
+      "references"
+    ],
+    " volgen"
+  ],
   "6c9cb181dee397d3": [
     "Wacht · ",
     [
@@ -6746,7 +6751,6 @@
   "89e943b7b71b1bef": "Deze verbinding heeft geen toegang tot diagnose- en gebruiksgegevens.",
   "9f57a1daf0a75a15": "Sessiegeschiedenis en▁aanmelding",
   "a8c1a1e41c6653b5": "▁Gebruik database en Go-toets",
-  "a3bf51268bc1a6eb": "Gespreksgeschiedenis",
   "38d3b175ee996092": "▁Gebruik van cursor account",
   "991b6ef93df44316": "Sessiegeschiedenis",
   "ffe2543835965fb9": [
@@ -11415,6 +11419,7 @@
   "105f99a4e5b6c362": "Bestanden",
   "72c74536ea4cbbb4": "Gereed",
   "b0d6a54da63aa886": "Bewerken",
+  "9bbecec926c3b695": "Opnieuw proberen",
   "f780864e3218484a": "geen",
   "df6dad594cd78417": "Uitgesloten",
   "983426d3b3735ae3": "Commitbericht (optioneel)",
@@ -11895,6 +11900,7 @@
     ]
   ],
   "21eea487049664c8": "Openen in hoofdweergave",
+  "5ecf4ad2b003c0c6": "Openhouden",
   "59ae8adc37d6edc8": "▁Dubbel",
   "0d1065ad89bd06ba": "Geselecteerde tabbladen▁sluiten",
   "7e29158b49610cfd": "Andere sluiten",
@@ -12350,6 +12356,7 @@
   "3cfff9baf0809826": "Gastverzoek",
   "fdfb7966ab932a7c": "Invoer vereist",
   "c14ef1651db95d7f": "Discussie openen",
+  "f3de0e2fedbaace6": "Kon dit gesprek niet laden",
   "70bdebaa3d291d3b": "Discussie niet beschikbaar",
   "a351ebbdcf1a3f7a": "Deze discussie staat in een omgeving waarmee deze app niet is verbonden.",
   "54fccb6e1ebbd42a": [
@@ -13036,6 +13043,12 @@
       "cause"
     ]
   ],
+  "90dc1a10c5f91071": [
+    "Kon vastgezette omgevingen niet ophalen: ",
+    [
+      "cause"
+    ]
+  ],
   "85597037a07d509b": [
     "De verbinding kon niet worden geregistreerd: ",
     [
@@ -13056,6 +13069,12 @@
   ],
   "0aec0587f838a979": [
     "De verbinding kon niet worden in- of uitgeschakeld: ",
+    [
+      "cause"
+    ]
+  ],
+  "a76c815f75905b7c": [
+    "Kon de pinstatus van de verbinding niet wijzigen: ",
     [
       "cause"
     ]
@@ -13383,6 +13402,10 @@
   "609cb65aa4b24ee9": "De tekst kon niet naar het klembord worden gekopieerd.",
   "a2e88c6000ce259f": "De klembord-API is niet beschikbaar bij het lezen van tekst.",
   "29e03bbf849d87e3": "De tekst kon niet van het klembord worden gelezen.",
+  "2738331b829934c0": "Kon de omgeving niet vastzetten",
+  "97f8c83ea826b655": "Kon de omgeving niet losmaken",
+  "fd9d8d170c75cbb5": "Het vastzetten van de omgeving is mislukt.",
+  "4836930a469c8a9c": "Het losmaken van de omgeving is mislukt.",
   "0d6e856d1fabda98": "Het project kon niet worden aangemaakt",
   "e1670cb909e66935": [
     [
@@ -14603,10 +14626,12 @@
   "9589508432b3f913": "Klik op de bronvermelding om het opnieuw te proberen.",
   "6d81f52fa8882a54": "De geciteerde tekst is gewijzigd",
   "e6314752a98ebf43": "Het oorspronkelijke antwoord wordt weergegeven. Het opgeslagen citaat is niet gewijzigd.",
+  "f6b33f6c6ccc404d": "Acties voor selectie",
   "ffabe82493bb2edc": "De selectie is te lang om te citeren",
   "9e1e62e0dcb6c4a6": "Selectie citeren in het invoerveld",
   "3f14c9a413fb5094": "Selectie inkorten",
   "66181bbbc33b88fc": "Citeren",
+  "b6b373dd217d8ca9": "Vraag het in een zijgesprek",
   "b4e94c16db1d9373": "subagent",
   "a296bc3c238859b9": "opdracht",
   "b6ef047cb7b6c0dd": "monitor",
@@ -15257,6 +15282,12 @@
   "2b36dc7c5be8ad4e": "Volgende media",
   "49e543f73bb88d18": "Maak opnieuw verbinding met deze omgeving en open de media opnieuw.",
   "d6b607cda6d4b09c": "De omgeving gaf een ongeldige media-URL terug.",
+  "f983c86e40757526": [
+    "Regel ",
+    [
+      "lineStart"
+    ]
+  ],
   "a2d36524ccd2b5fb": [
     "Regels ",
     [
@@ -15533,7 +15564,6 @@
       "v": "v"
     }
   ],
-  "9bbecec926c3b695": "Opnieuw proberen",
   "de5331276861cb54": "Bericht kopiëren",
   "4e61e6a74e395adc": [
     [
@@ -16169,12 +16199,6 @@
       "label"
     ]
   ],
-  "f983c86e40757526": [
-    "Regel ",
-    [
-      "lineStart"
-    ]
-  ],
   "5ab46cb99970414f": "Vastgelegde terminaluitvoer",
   "557a3ede45db441c": [
     "Terminalfragment, ",
@@ -16355,6 +16379,85 @@
   ],
   "42f634397f3960aa": "Weergeven in de gespreksdetails",
   "e3738ef0423ddfe7": "Terugzetten op standaard",
+  "378baf0052fef265": [
+    [
+      "free"
+    ],
+    " vrij op ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " schijf"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " schijven"
+        ]
+      }
+    ]
+  ],
+  "0ac46648469c172c": [
+    [
+      "used"
+    ],
+    " / ",
+    [
+      "total"
+    ],
+    " gebruikt (",
+    [
+      "percent"
+    ],
+    "%)"
+  ],
+  "dad537d19fd2b20d": [
+    [
+      "free"
+    ],
+    " vrij van ",
+    [
+      "total"
+    ]
+  ],
+  "db135655b9ec1f23": [
+    [
+      "percent"
+    ],
+    "% gebruikt · 1 schijf · ",
+    [
+      "name"
+    ]
+  ],
+  "5e392fe6184a9cfd": [
+    [
+      "percent"
+    ],
+    "% gebruikt"
+  ],
+  "6e3c8364346c2462": [
+    "Bijna geen schijfruimte meer · ",
+    [
+      "free"
+    ],
+    " vrij"
+  ],
+  "73c1c19ec2b2398d": "▁Bijna▁geen▁schijfruimte▁meer",
+  "dc7dde9e5aa8c55e": "Agenten werken niet meer als de schijf vol is. Maak ruimte vrij of verwijder ongebruikte worktrees.",
+  "58a95270c996a4c9": [
+    "Weinig schijfruimte · ",
+    [
+      "free"
+    ],
+    " vrij"
+  ],
+  "8c4d63afc3ec27fc": "Weinig schijfruimte",
   "6db1a671fe0d556c": "Machinebelasting",
   "a249c54a2e2de3b4": "CPU",
   "15166c1be00d83be": "Niet beschikbaar",
@@ -16388,13 +16491,20 @@
   ],
   "2a38ecc77815d9a8": "Agenten▁blijven▁wachten▁terwijl▁het▁systeem▁geheugen▁vrijmaakt.",
   "b4d3e3d43fd03323": "Schijf",
-  "76e2fbdd0af19a6b": [
+  "41301931ddd142c7": [
+    [
+      "used"
+    ],
+    " van ",
+    [
+      "total"
+    ],
+    " gebruikt, ",
     [
       "free"
     ],
-    " ▁vrij"
+    " vrij"
   ],
-  "b1f5101e4ce5006d": "▁Wanneer T3 Code ▁bewaart▁zijn▁gegevens en▁werkbomen",
   "8ab1235557b08956": "Kies wat je wilt weergeven",
   "9f6da3c4955bdd3a": "In afwachting",
   "8e87a705b94895b2": "Wordt uitgevoerd",
@@ -17481,19 +17591,26 @@
     ],
     "'▁kon▁niet▁worden▁gelezen▁als▁een▁afbeelding."
   ],
-  "422734bb99eac85f": [
-    "U kunt maximaal ",
-    [
-      "max"
-    ],
-    " bestanden per bericht bijvoegen."
-  ],
   "e6fe89c225496515": [
     "'",
     [
       "name"
     ],
     "' is▁geen▁ondersteund▁beeldtype.▁Voeg GIF, HEIC, HEIF, JPEG, PNG of WebP▁afbeeldingen▁toe."
+  ],
+  "019717b4c58809c6": [
+    "'",
+    [
+      "name"
+    ],
+    "' is te▁groot om▁aan te▁bevestigen,▁zelfs na▁compressie."
+  ],
+  "422734bb99eac85f": [
+    "U kunt maximaal ",
+    [
+      "max"
+    ],
+    " bestanden per bericht bijvoegen."
   ],
   "d4e09351930b6f94": [
     "'",
@@ -17517,13 +17634,6 @@
       "shortcut"
     ],
     " om een grote plaktekst in het bericht te houden."
-  ],
-  "019717b4c58809c6": [
-    "'",
-    [
-      "name"
-    ],
-    "' is te▁groot om▁aan te▁bevestigen,▁zelfs na▁compressie."
   ],
   "0fcedfe017ea763a": [
     [
@@ -18532,18 +18642,17 @@
   "5795a0816a769bb2": "HTML-bron weergeven",
   "e72b61666a3eb635": "Opgemaakte pagina weergeven",
   "66251caf5c62b282": "Dit bestand kon niet worden geladen.",
+  "13d102953829974d": "Bestand kopiëren is mislukt",
   "17152036324b3d69": "Het bestand kon niet worden geladen. Probeer het opnieuw.",
   "844e7289a3f27db4": "Het bestand kon niet worden opgeslagen",
   "6c987c36a20ce867": "Probeer het opnieuw.",
   "e274c08be3f8a92b": "Kan audio niet laden.",
   "54e576947cb7f528": "Kan video niet laden.",
-  "cc9dd50b81f36873": "Kan afbeelding niet laden.",
   "516b62bc2668a2d5": "Bijlage",
   "2986641f41a54a69": "Woordterugloop uitschakelen",
   "cd5b9b44450869c0": "Regelterugloop inschakelen",
   "ee361b7450085f83": "Voorbeeld kopiëren",
   "537ec701af9e7cd6": "Inhoud kopiëren",
-  "13d102953829974d": "Bestand kopiëren is mislukt",
   "54367c72c33f08aa": "Wacht tot het bestand volledig is geladen voordat u het kopieert.",
   "194297f5a3784c22": "Bestand voorbereiden…",
   "875b2caa1031dd9a": "Bestand opslaan",
@@ -18776,6 +18885,7 @@
   "6e121d73fc197357": "Grootte van bestandsverkenner aanpassen",
   "d4f11bddd5433567": "▁Bestandswachtwoord",
   "51cbb1c3dc221ce0": "▁Ontgrendelen",
+  "d3712f31ab236465": "Dit bestand is niet beschikbaar.",
   "7cf00bd57f039338": "Bestand",
   "d78cfeb7477ba03b": "Deze verbinding kan geen bestanden op de host lezen.",
   "9fff0b93f46f5dc7": "Bestand openen in voorbeeldbrowser",
@@ -18806,7 +18916,6 @@
   "ae286e68c57057fb": "Bestand lezen is mislukt",
   "ef170ae189520528": "Kan bestandsvoorbeeld niet laden.",
   "bc03e11dd5872fd5": "Kan werkruimteafbeelding niet laden.",
-  "078f2b8cc66de67c": "Kan bestandsvoorbeeld niet laden.",
   "fa1583b41113bf2e": "Bestandstoegang controleren...",
   "94e68b57b9d38925": "Alleen-lezenverbinding. Niet-opgeslagen wijzigingen blijven bewaard totdat schrijftoegang is hersteld.",
   "4e6e18388a5ac6da": [
@@ -18939,7 +19048,6 @@
   ],
   "d999fe8cc29e31e4": "Alleen opgeslagen uitvoer. Code wordt nooit uitgevoerd.",
   "c0dcfa827c8c6fc1": "Dit notitieblok is leeg.",
-  "f1437ead1647b865": "Het bestand kon niet worden geladen. Sluit het en probeer het opnieuw.",
   "a58519defb2dad1b": "Het maken van een voorbeeld van dit document duurde te lang. Open het in een andere app.",
   "5ae735fc2dd948da": "De Office-viewer kon niet worden geladen. Sluit het bestand en probeer het opnieuw.",
   "59328be299fd24dc": [
@@ -19094,6 +19202,7 @@
       "name"
     ]
   ],
+  "cc9dd50b81f36873": "Kan afbeelding niet laden.",
   "7d1e0ed3a3316d2c": "Ruimtebestanden doorzoeken…",
   "a0badd802045c16c": "Werkruimtebestanden indexeren…",
   "496930dfc50ced50": "Geen overeenkomende bestanden.",
@@ -19102,6 +19211,7 @@
   "21737fd15a710fa9": "Bestand openen",
   "25a3381da355603a": "Bestanden zoeken…",
   "12e0b17270235916": "Open een project om de bestanden te doorzoeken.",
+  "00599d4c3d46849e": "Zoeken in bestand",
   "6717e2e8af697d48": "Afbeelding decoderen geannuleerd.",
   "3923e90b159dc12f": "Het duurde te lang om deze afbeelding te decoderen.",
   "2f6d3ddf55da6c24": "De afbeeldingsdecoder kon niet worden geladen.",
@@ -19123,8 +19233,8 @@
   "18f26fa9b4f77e2a": "De map van de werkruimte kon niet worden geopend.",
   "623482ca8f86ccef": "Het bestand kon niet worden geopend of gelezen. Mogelijk ontbreekt het of is het niet toegankelijk.",
   "ae5369a4ed8ad286": "Bestand laden",
-  "d3712f31ab236465": "Dit bestand is niet beschikbaar.",
-  "e08377f02017f8f7": "Dit bestand is niet beschikbaar of te groot voor een voorbeeld.",
+  "e94ce5cca0d498b3": "Toch laden",
+  "f1437ead1647b865": "Het bestand kon niet worden geladen. Sluit het en probeer het opnieuw.",
   "ff043b6f11a3c75e": "Dit bestand is te groot voor een voorbeeld.",
   "f4e1658ddcf4dca4": "Dit bestand bekijken is mislukt.",
   "cdf83c4264ef2b11": "Dit bestand kon niet worden verwerkt.",
@@ -19146,7 +19256,6 @@
   "9f09c8b236bb151d": "▁Dit▁bestand is▁gecomprimeerd▁opgeslagen en▁kan▁niet▁worden▁bekeken.",
   "64c08ade8fee2cbe": "Deze tabel is niet beschikbaar.",
   "c721b2d1d3a71b6e": "Databasevoorbeelden zijn beperkt tot 100 tabellen.",
-  "1dee3d6aebe912dd": "Tekstvoorbeelden ondersteunen bestanden tot 256 MB.",
   "b32ba29fde7513d2": "Dit bestand bevat binaire gegevens.",
   "1739c231b22644c5": "▁Dit▁bestand is▁geen UTF-8▁tekst. Open▁het in▁een▁andere app om de▁inhoud te▁bekijken.",
   "6899ece6b5c96d88": "Een regel of record overschrijdt de voorbeeldlimiet van 1 MB.",
@@ -19167,10 +19276,8 @@
   "5834f1af0bd80ae1": "Deze EPUB heeft geen hoofdstukken of te veel hoofdstukken voor een voorbeeld.",
   "118c1c3478dc67f9": "▁Deze EPUB▁heeft▁geen▁leesbare▁hoofdstukken of▁afbeeldingen.",
   "38ddc7b1336999bb": "Een notebookcel is te groot voor een voorbeeld.",
-  "46872f05bed2a4fa": "Notebookvoorbeelden zijn beperkt tot bestanden kleiner dan 8 MB.",
   "0215dca0f25dada7": "Voorbeelden ondersteunen notebooks van versie 4 met maximaal 500 cellen.",
   "aa896fe79afbd359": "Een notebookcel heeft te veel uitvoeritems voor een voorbeeld.",
-  "2f306aeccaa55cf6": "Voorbeelden van opgemaakte tekst zijn beperkt tot bestanden kleiner dan 8 MB.",
   "e21a8418bb3ade45": "Dit is geen geldig document met opgemaakte tekst.",
   "d99058ae41ef9e3f": "Voorbeelden van opgemaakte tekst zijn beperkt tot 500 pagina’s.",
   "1e1c10648a3a7ecb": "Dit document bevat te veel opgemaakte tekst voor een voorbeeld.",
@@ -20596,6 +20703,8 @@
   "4014c9f0505a6337": "Informatie over netwerkblootstelling is niet beschikbaar.",
   "49811d498a77ce28": "Primaire omgeving",
   "7174ec78d27b54d4": "Meer acties voor deze computer",
+  "70cf445fcddd0a13": "Losmaken",
+  "a0264063c718257f": "Vastzetten",
   "32f50e2de26da758": "Versie",
   "7bc4713b617218c1": "server",
   "a6fb12d3c1a0859c": "Update opnieuw proberen",
@@ -20646,6 +20755,7 @@
   ],
   "2b382086196fdd96": "Standaarddistributie",
   "dd2ebe5b11195240": "Wijzigingen in de netwerkblootstelling starten de backend opnieuw. Beheer deze instellingen daarom op de plek waar het serverproces wordt gestart.",
+  "a7f525695195f5b3": "Hernoem...",
   "5efa21c55ba2ac54": "Deze verbinding kan toegangslinks aanmaken, maar kan geen gemachtigde clients bekijken.",
   "40335d08877bc746": "Toepassen…",
   "84fc63fcbcce915e": "Tailscale HTTPS uitschakelen?",
@@ -21342,6 +21452,7 @@
   "4a8e8711b4bc9801": "Invoerveld: tegenovergestelde wachtrij- of stuuractie",
   "e576e5296c0e150a": "Invoerveld: op de achtergrond starten",
   "306462f7543ee037": "Invoerveld: verzenden en nieuwe discussie starten",
+  "bc2de252931791fe": "Invoerveld: verzenden en naar het volgende gesprek",
   "b5bff551bd7a6858": "Invoerveld: dicteren starten of stoppen",
   "2f33fd4ba878579a": "Wachtrij: eerste bericht uit de wachtrij verzenden",
   "f86dc7ceaa1160a9": "Wachtrij: laatste bericht in wachtrij bewerken",
@@ -22004,6 +22115,7 @@
   ],
   "16eb9cfd35dd38cd": "De terminal voor aanmelding bij de provider is niet meer beschikbaar.",
   "918e0fc512a9f13b": "Er kon geen invoer naar de aanmeldterminal van de provider worden verzonden.",
+  "d2a1bf41151c3ed6": "Plak de code",
   "3dc5298b137a9434": [
     "Ingelogd als",
     " ",
@@ -22032,8 +22144,8 @@
     "in▁uw browser."
   ],
   "a11d2816a2b3106c": "Aanmeldterminal laden…",
-  "90f46dbf8782cfde": "Verbinden",
   "b2f7638eb3def111": "Als de laatste localhost-pagina niet wordt geladen, plakt u hier de volledige URL.",
+  "90f46dbf8782cfde": "Verbinden",
   "c47139011d99f0e2": "Bezig met bijwerken",
   "3cc17a9a8be985ae": [
     [
@@ -22404,8 +22516,9 @@
   "1a0c999db1e9896a": "Provider toevoegen",
   "5f4280344b1853ea": "Providerstatus vernieuwen",
   "47707c446d5d4f6b": "Voorlopig overslaan",
-  "e5998552f8cae195": "Kon▁omgeving▁niet hernoemen",
-  "f0e9c50b8128116f": "▁Het label is▁niet▁opgeslagen.",
+  "add9fe899cdbb545": "Maak verbinding met deze omgeving om de naam te wijzigen.",
+  "b628f596e7e9e45d": "Werk T3 Code in deze omgeving bij om de naam te wijzigen.",
+  "d9b307729a2ddeaf": "Machinenaam",
   "7a5b4572ef7aeae7": "Hernoem▁omgeving",
   "5316e9d9a5da0eb9": [
     [
@@ -22781,6 +22894,18 @@
     ]
   ],
   "7c16da895b8f6c2a": "Bijwerken",
+  "36fe056f9e13d36f": [
+    [
+      "label"
+    ],
+    " losmaken"
+  ],
+  "b71568956ab7ff02": [
+    [
+      "label"
+    ],
+    " vastzetten"
+  ],
   "b0c86b3130480d20": [
     [
       "label"
@@ -22873,7 +22998,6 @@
   "74e07ef595e2da40": "Als u deze instellingen wilt bewerken, koppelt u deze verbinding aan zowel de machtiging Relay bekijken als Relay beheren.",
   "381a8aa201ad37bb": "Klik op ‘Omgeving toevoegen’ om nog een omgeving te koppelen, of verbind er een via T3 Connect.",
   "65bd4de1da736b95": "Klik op ‘Omgeving toevoegen’ om nog een omgeving te koppelen.",
-  "a7f525695195f5b3": "Hernoem...",
   "579a261154e2db62": "MCP-URL kopiëren",
   "4a1e6124e121d54f": "Trace-ID kopiëren",
   "ffd3cdd328e21c9d": "Kopiëren",
@@ -22911,29 +23035,6 @@
     [
       "environments"
     ]
-  ],
-  "ee29435a561b86a5": "Niet gepland",
-  "91c0fe1419e4a850": "binnen een minuut",
-  "7137f6f0bd5b92f5": [
-    "over ",
-    [
-      "minutes"
-    ],
-    " min."
-  ],
-  "6a7f69bef2f46ade": [
-    "over ",
-    [
-      "hours"
-    ],
-    " uur"
-  ],
-  "1f2255cd761b5a11": [
-    "over ",
-    [
-      "days"
-    ],
-    "d"
   ],
   "c234d189cb320d47": "Nog nooit uitgevoerd",
   "fc52382a95ac165d": "Wordt uitgevoerd",
@@ -22995,6 +23096,7 @@
   "b0526919863fa87e": "Kon de geplande taak niet bijwerken",
   "93efe2d31392f93f": "Gepauzeerd",
   "1c4e8f979f5fe1f0": "Luistert",
+  "ee29435a561b86a5": "Niet gepland",
   "9eef6c4b1c023fee": [
     [
       "title"
@@ -23197,6 +23299,8 @@
   "26fa470bd81ee396": "Deze machtigingen gelden voor de huidige verbinding van deze client.",
   "1782dacf498be3dc": "Repositoryconventies",
   "06365705636b0fb8": "Conventional Commits",
+  "30744965b7824336": "Uit",
+  "67b629d0f2dcabdb": "Als ik erom vraag",
   "6654edf7c3238f59": "Laatst geselecteerd",
   "f9f3f5a213e56730": "Nooit",
   "747a2a601e144c99": "Tekstgeneratiemodel",
@@ -24226,7 +24330,6 @@
   "a086e2c3cf2cb8b4": "Bewaar de worktrees van dit project totdat u ze handmatig verwijdert.",
   "aefb897336d83a00": "Deze regels voor dit project gebruiken.",
   "4b79ca149209a529": "De instellingen voor het opruimen van worktrees van elke machine gebruiken.",
-  "30744965b7824336": "Uit",
   "7d8ffe2859155d11": "Aangepast",
   "152b32038c047f5d": "Worktrees verwijderen waarvan de discussies zijn verwijderd",
   "b56e53355a6f79d5": "Verwijder ongebruikte worktrees wanneer actieve of gearchiveerde discussies worden verwijderd. Worktrees met lokale wijzigingen blijven behouden.",
@@ -24517,7 +24620,7 @@
   "9c1fceb7e582ad71": "Het thema is opgeslagen, maar kon niet worden geactiveerd. Probeer het opnieuw.",
   "693e114c9f789723": "Het thema kon niet worden aangemaakt.",
   "c167a54bfb678882": "Themanaam",
-  "0be9c94f32dd62cd": "bijv. Aurora",
+  "84eb7b3d58c53952": "bijv. Rosewood",
   "8f4856b31829e80b": "Thema-uiterlijk",
   "879a50cb8891852d": "Kleuren filteren",
   "bf893040e7e8c981": "Geavanceerde themakleuren gebruiken",
@@ -25264,6 +25367,28 @@
   "422484200eafc3e7": "Te oud",
   "f7dd19c838cedc00": "Venster geopend",
   "501f7cad16bb6365": "Uitgevoerd",
+  "91c0fe1419e4a850": "binnen een minuut",
+  "7137f6f0bd5b92f5": [
+    "over ",
+    [
+      "minutes"
+    ],
+    " min."
+  ],
+  "6a7f69bef2f46ade": [
+    "over ",
+    [
+      "hours"
+    ],
+    " uur"
+  ],
+  "1f2255cd761b5a11": [
+    "over ",
+    [
+      "days"
+    ],
+    "d"
+  ],
   "78f1a93496fc08c7": "Deze instelling geldt voor de hele omgeving en kan niet door een project worden overschreven.",
   "2cd5344147152fed": "Verbind de geselecteerde checkouts of werk de bijbehorende omgevingen bij om een projectafwijking op te slaan.",
   "7adfab5b775b2fbe": [
@@ -25604,7 +25729,6 @@
     ],
     " is▁weinig▁geheugen"
   ],
-  "73c1c19ec2b2398d": "▁Bijna▁geen▁schijfruimte▁meer",
   "ac73cf5a2fe2e009": [
     [
       "name"
@@ -26565,7 +26689,7 @@
   "c23c1f8ee3808edb": "Toestaan",
   "bdce0ad68690fdc1": "▁Leest▁zijn sessiegeschiedenis, en▁zijn inloggen om de▁limieten van▁uw account te matchen en▁vraagt Antropic om▁uw reset credits.",
   "693a46777fff9c2c": "▁Leest de▁gebruiksdatabase, en de Go-toets om OpenCode te▁vragen om▁uw Go-limieten.",
-  "53e3445f40979e50": "▁Leest▁zijn▁gespreksgeschiedenis.",
+  "642b2fc0473884a4": "Leest de gespreksgeschiedenis en gebruikt de aanmelding om je limieten bij Google op te vragen.",
   "c28218a21b0c1bc4": "▁Vraagt Grok▁Build voor▁het▁gebruik van▁uw account, met▁behulp van de API-sleutel die u▁gaf T3 Code.",
   "dd05e52097323d6a": "▁Leest▁zijn sessiegeschiedenis.",
   "7c9ec5cf59c9dbda": "Voor op schema: het verbruik gaat sneller dan de periode verstrijkt",

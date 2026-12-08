@@ -5183,7 +5183,6 @@
   "9e0bfb0117e752dd": "L’URL de l’environnement n’est pas valide.",
   "78b74c9039fcde9a": "Seuls les environnements bearer enregistrés peuvent être modifiés.",
   "3aebd53b885b54da": "Les identifiants bearer enregistrés ne sont pas disponibles.",
-  "91944040850cf263": "Le libellé de l’environnement ne peut pas être vide.",
   "b621c5f18bf15dbe": [
     "Mettez à jour T3 Code sur ",
     [
@@ -5227,7 +5226,6 @@
     ", déjà enregistré. Ajoutez-la plutôt comme route depuis les paramètres de cet environnement."
   ],
   "dbd54874f8c4c135": "L’ordre des routes doit lister chaque route enregistrée une seule fois.",
-  "29c315e16c5b92cc": "Les environnements T3 Connect ne peuvent pas être renommés ici.",
   "35ae3cbd471897be": [
     "Le profil de connexion ",
     [
@@ -6227,6 +6225,12 @@
       "last"
     ]
   ],
+  "9cbfb8fc9be6b579": [
+    "Suivi des demandes de fusion ",
+    [
+      "references"
+    ]
+  ],
   "6c9cb181dee397d3": [
     "En attente · ",
     [
@@ -6638,7 +6642,6 @@
   "89e943b7b71b1bef": "Cette connexion n’a pas accès aux diagnostics et à l’utilisation.",
   "9f57a1daf0a75a15": "Historique de sessions et connexion",
   "a8c1a1e41c6653b5": "Base de données d’utilisation et clé Go",
-  "a3bf51268bc1a6eb": "Historique de conversations",
   "38d3b175ee996092": "Utilisation du compte depuis Cursor",
   "991b6ef93df44316": "Historique de sessions",
   "ffe2543835965fb9": [
@@ -9660,7 +9663,6 @@
   "cf063d4a1ffd5c6e": "Avec ce commentaire, le message est trop long pour être envoyé. Raccourcissez-le pour enregistrer et fermer.",
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Preview",
-  "11d80d67a8861a8c": "Bêta",
   "72204cfcf2944f48": "Surface de contrôle mobile pour vos environnements de développement actifs",
   "1c95bcd3ade009e0": "Baskule, conversations",
   "fef8fba3d31d6e90": [
@@ -9784,6 +9786,10 @@
   "f24e1d71b62d1ed7": "Actions sur le média",
   "646ebaacca16926c": "Réessayer la vidéo",
   "9fb98cdaf4b1fde3": "Chargement de la vidéo",
+  "206e7ded56e57bd0": "Enregistré dans Photos",
+  "c8e72948aaef7156": "Enregistré",
+  "3d7f0127e2fee356": "Enregistrement…",
+  "d7607321ec3bd1a8": "Enregistrer",
   "ea076b9ec2c7dd1b": [
     "Vidéo indisponible. ",
     [
@@ -9978,6 +9984,8 @@
     ],
     " pièces jointes par message."
   ],
+  "b3e9819921187846": "Impossible d’ouvrir l’appareil photo.",
+  "9d66c6d090b00f0d": "L’accès à l’appareil photo a été refusé pour cette app. Ouvrez les Réglages pour l’activer.",
   "669bcd01847bdf30": "Impossible d’ouvrir la photothèque.",
   "ae8491fba28c9fc7": "Les pièces jointes vidéo ne sont pas disponibles ici.",
   "7e6a42242727cb0a": [
@@ -10288,6 +10296,7 @@
     ]
   ],
   "9ca21d8f7622f31a": "Les pièces jointes ne sont pas prêtes",
+  "42e35a6d1296e101": "Trop de pièces jointes",
   "e8e508394f9ae7ab": "Attendez la fin des envois, ou relancez les envois échoués.",
   "477da4673de3dc5d": "Trop d’éléments de contexte",
   "b8e9427dcf37abec": "Retirez du contexte du brouillon et réessayez.",
@@ -10323,7 +10332,6 @@
   "023ea5007bca3f66": "Attendez la fin des modifications du brouillon avant d’enregistrer.",
   "452f59906fb9d03b": "Ajoutez un message",
   "bbc3826324ee9807": "Un message en file d’attente ne peut pas rester vide.",
-  "42e35a6d1296e101": "Trop de pièces jointes",
   "f080d6e3b4b5fd44": [
     "Retirez des pièces jointes pour n’en garder que ",
     [
@@ -10926,6 +10934,18 @@
     " de cet appareil"
   ],
   "6e83fbbb615c4c51": "Appuyez longuement pour retirer de cet appareil",
+  "5ad6230195833b32": [
+    "Désépingler ",
+    [
+      "environment"
+    ]
+  ],
+  "d386d27d93fd803a": [
+    "Épingler ",
+    [
+      "environment"
+    ]
+  ],
   "607d719bf7cd6933": [
     "Activer ",
     [
@@ -10984,8 +11004,6 @@
     ],
     ". Les détails du tunnel se mettent à jour automatiquement."
   ],
-  "4511b9ef8154582f": "Libellé",
-  "85ef3a0deeaf2ece": "Mon MacBook",
   "ab72d114d0d156a9": "Enregistrer",
   "e5d7d7bfda837f88": "Reconnecter l’environnement",
   "c799e4f42463451c": "Supprimer l’environnement",
@@ -10999,7 +11017,6 @@
     ]
   ],
   "8250168b4848d840": "Accès à l’appareil photo requis",
-  "9d66c6d090b00f0d": "L’accès à l’appareil photo a été refusé pour cette app. Ouvrez les Réglages pour l’activer.",
   "82d9625338708d43": "Ouvrir les Réglages",
   "01b45ad6a6f25940": "Code QR non valide",
   "67fd501fd7aa6a46": "Le code QR scanné n’a pas été reconnu.",
@@ -11041,6 +11058,8 @@
   "5aecefdf7630f733": "Touchez pour scanner",
   "230a7de3117292db": "Ou utilisez le relais géré",
   "5883004554464d02": "Fermer les environnements",
+  "3f48a92617b7e6ce": "Épinglés",
+  "f505b62311ba6476": "Autres environnements",
   "8d43a9845a4ebde2": [
     "En attente de l’approbation de cet appareil par ",
     [
@@ -11286,7 +11305,7 @@
   "0db4c2630cd8e7d9": "Préparation de l’aperçu...",
   "4999654db9f660b2": "Retour au document",
   "5957c075ecbc3906": "Échec de l’aperçu",
-  "c93f1b3dfbe58a92": "Trop volumineux pour être parcouru ici",
+  "ff043b6f11a3c75e": "Ce fichier est trop volumineux pour être prévisualisé.",
   "ea130b171ebcb8cd": "Téléchargement annulé",
   "bde787813659d239": "Le ZIP n’a pas été téléchargé. Réessayez pour lister ses fichiers.",
   "b401dc3c2f7e61bb": "Impossible de télécharger ce ZIP",
@@ -11338,13 +11357,7 @@
     " avec cette connexion."
   ],
   "38c6c6f018794713": "Téléchargement du ZIP pour lister ses fichiers.",
-  "c1d2d725cc63205d": [
-    "Le parcours fonctionne jusqu’à ",
-    [
-      "size"
-    ],
-    ". Enregistrez le ZIP pour l’ouvrir dans une autre app."
-  ],
+  "20bcb51b72f81d18": "Charger quand même",
   "d54c1e5dcbd19298": "Filtrer les fichiers du ZIP",
   "1b3dad9b33723237": [
     [
@@ -11653,6 +11666,69 @@
   "b80b9f86f2172c46": "Tous les projets",
   "52df2c66071357de": "Filtrer les fils par projet",
   "e0b74d6b4e32d3af": "Réinitialiser les filtres de fils",
+  "48be2e3b88eaa9d1": "Sélectionner",
+  "80573729671bc914": "Annuler la sélection",
+  "eef86042b35e9374": "Sélectionner des fils",
+  "2e7823c3a1ea0564": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " fil clos"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " fils clos"
+        ]
+      }
+    ]
+  ],
+  "665b0fefb5dad10b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " fil reporté"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " fils reportés"
+        ]
+      }
+    ]
+  ],
+  "30592e2c1fb19357": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " fil désépinglé"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " fils désépinglés"
+        ]
+      }
+    ]
+  ],
   "b4ccae094c938f64": "Fil clos",
   "a8fc51f0b2663813": "Fil reporté",
   "01d4c303ea0528cd": "Fil désépinglé",
@@ -11712,9 +11788,9 @@
     " » sera définitivement supprimé, y compris l’historique de son terminal."
   ],
   "b380e2b9067dce82": "Supprimer",
+  "d1d4186f433d5161": "Impossible de rétablir le report",
   "62665fcc9d0035d5": "Impossible d’annuler le désépinglage",
   "462b43405ff77a6b": "Impossible d’annuler la clôture",
-  "d1d4186f433d5161": "Impossible de rétablir le report",
   "94a3b12ed12fc440": "Le fil n’a pas pu être reporté.",
   "094a9abda77d1989": "Impossible d’annuler l’action sur le fil",
   "1afc6188772d29dd": "Impossible de reporter le fil",
@@ -11743,6 +11819,272 @@
   "97be0bc26acbaf9b": "Impossible de déplacer le fil",
   "81e765a9d8205e0d": "Le serveur de cet environnement ne permet pas de réordonner ces fils. Mettez à jour le serveur pour les organiser.",
   "a43197fc01c3931b": "Le fil n’a pas pu être déplacé.",
+  "f47d10ffa0b3695e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossible de clore ",
+          [
+            "count"
+          ],
+          " fil"
+        ],
+        "other": [
+          "Impossible de clore ",
+          [
+            "count"
+          ],
+          " fils"
+        ]
+      }
+    ]
+  ],
+  "039627a71a320b43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossible de rouvrir ",
+          [
+            "count"
+          ],
+          " fil"
+        ],
+        "other": [
+          "Impossible de rouvrir ",
+          [
+            "count"
+          ],
+          " fils"
+        ]
+      }
+    ]
+  ],
+  "0d201fedf15c35be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossible de reporter ",
+          [
+            "count"
+          ],
+          " fil"
+        ],
+        "other": [
+          "Impossible de reporter ",
+          [
+            "count"
+          ],
+          " fils"
+        ]
+      }
+    ]
+  ],
+  "767a48d6d8f93ee5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossible de réveiller ",
+          [
+            "count"
+          ],
+          " fil"
+        ],
+        "other": [
+          "Impossible de réveiller ",
+          [
+            "count"
+          ],
+          " fils"
+        ]
+      }
+    ]
+  ],
+  "589c51f650ba0b4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossible d’épingler ",
+          [
+            "count"
+          ],
+          " fil"
+        ],
+        "other": [
+          "Impossible d’épingler ",
+          [
+            "count"
+          ],
+          " fils"
+        ]
+      }
+    ]
+  ],
+  "0ed2ab439be022b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossible de désépingler ",
+          [
+            "count"
+          ],
+          " fil"
+        ],
+        "other": [
+          "Impossible de désépingler ",
+          [
+            "count"
+          ],
+          " fils"
+        ]
+      }
+    ]
+  ],
+  "a7d31a790bc73175": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossible de régénérer ",
+          [
+            "count"
+          ],
+          " titre"
+        ],
+        "other": [
+          "Impossible de régénérer ",
+          [
+            "count"
+          ],
+          " titres"
+        ]
+      }
+    ]
+  ],
+  "892bb98d33e1ccf2": "Le fil n’a pas pu être marqué comme non lu.",
+  "4c0c891c91aca1dd": "Impossible de marquer le fil comme non lu",
+  "a34a4a636f193311": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossible de marquer ",
+          [
+            "count"
+          ],
+          " fil comme non lu"
+        ],
+        "other": [
+          "Impossible de marquer ",
+          [
+            "count"
+          ],
+          " fils comme non lus"
+        ]
+      }
+    ]
+  ],
+  "34967004640915a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossible d’archiver ",
+          [
+            "count"
+          ],
+          " fil"
+        ],
+        "other": [
+          "Impossible d’archiver ",
+          [
+            "count"
+          ],
+          " fils"
+        ]
+      }
+    ]
+  ],
+  "67b15904fced4288": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Supprimer ",
+          [
+            "count"
+          ],
+          " fil ?"
+        ],
+        "other": [
+          "Supprimer ",
+          [
+            "count"
+          ],
+          " fils ?"
+        ]
+      }
+    ]
+  ],
+  "46d17a7af9b7dd41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Ce ",
+          [
+            "count"
+          ],
+          " fil sera définitivement supprimé, y compris son historique de terminal."
+        ],
+        "other": [
+          "Ces ",
+          [
+            "count"
+          ],
+          " fils seront définitivement supprimés, y compris leur historique de terminal."
+        ]
+      }
+    ]
+  ],
+  "5fb8231d1d42c797": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossible de supprimer ",
+          [
+            "count"
+          ],
+          " fil"
+        ],
+        "other": [
+          "Impossible de supprimer ",
+          [
+            "count"
+          ],
+          " fils"
+        ]
+      }
+    ]
+  ],
   "ec7b0cdfbad3781b": "Recherches récentes",
   "864ca44018ff0359": "Effacer l'historique de recherche",
   "255cee0e782b345c": "Nouveau fil dans…",
@@ -12476,6 +12818,8 @@
     "."
   ],
   "4b600395ccdec9fc": "Connexion",
+  "58781dc210c29b9b": "Épingler",
+  "7e5ae6b7615b70f6": "Les environnements épinglés apparaissent en premier dans les sélecteurs d’environnement.",
   "3506f333d9e42368": "Cette connexion n’est pas autorisée à gérer l’environnement.",
   "a15257510a1a91f5": "Vous êtes à jour.",
   "cc6d88f9820517a8": "Mettez à jour l’app de bureau sur cette machine.",
@@ -12537,6 +12881,9 @@
   "e36ec1053d6d6d48": "Réorienter",
   "4f45df35356752d3": "Votre message parvient immédiatement à l’agent et modifie ce sur quoi il travaille.",
   "c6b68b5251170cac": "Pendant que l’agent travaille",
+  "5963543c7c6a2c47": "Retour haptique",
+  "b5db608b982cf547": "Haptique pendant la diffusion",
+  "83b0225b2d79b155": "Vibrer pendant la réception des réponses.",
   "009cca2f3dd7fb4d": "Discussion",
   "c44d11fba59128ae": [
     "Appuyez longuement sur le bouton d’envoi pour utiliser l’autre option pour un seul message. Avec un clavier physique, maintenez ",
@@ -12984,7 +13331,6 @@
   "c5e83111413c49b7": "Minutes entre les exécutions",
   "c1f15438a2629bc7": "Activée",
   "6fd2a4b4beb6fdc4": "Tâche activée",
-  "3d7f0127e2fee356": "Enregistrement…",
   "bfea440b9c1f4c9d": "Enregistrer les modifications",
   "732147fca729ea83": "Créer la tâche",
   "97bbd19475dc182c": [
@@ -13271,6 +13617,9 @@
       "item"
     ]
   ],
+  "6274c9c302ffafc6": "Barre latérale",
+  "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
+  "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
   "eaa192350a5a77de": "Checkout rapide des worktrees",
   "852caba091be79ab": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier T3 home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "053874d81eaeaa89": "Limites d’utilisation",
@@ -13282,7 +13631,6 @@
   "2cbe9321e5d8acd4": "Clore automatiquement les fils inactifs",
   "330452831840724c": "Entre environnements",
   "5c596848e31e0797": "Appliquer les valeurs par défaut de clôture automatique",
-  "6274c9c302ffafc6": "Barre latérale",
   "557a6e22489fb58d": "Section En cours",
   "bd96d1be6b0a3e4e": "Nouveaux fils",
   "9b342b6e545956b2": "Utiliser le dernier projet",
@@ -13675,6 +14023,10 @@
   "b20b211e83d282ce": "file d’attente",
   "70e10e8240b25752": "réorienter",
   "29af836a9813fd87": "pendant que l’agent travaille",
+  "d10ff70f121a7296": "haptique",
+  "b81bb062c27f461b": "haptique pendant la diffusion",
+  "a1c25237e923958d": "vibration",
+  "0a118e17be80ac33": "vibrer",
   "56dd442cf27bf0b9": "archiver",
   "298e2b4f7b736140": "archivés",
   "7ad97e99a67c320a": "restaurer",
@@ -13692,6 +14044,9 @@
   "e1bf0806ee9ffbe2": "sous-modules",
   "8256c42ae74786f2": "partir du distant",
   "6200e29a6517a89e": "bêta",
+  "d8869422c5aa73ba": "barre latérale classique",
+  "389e6062b31e2e28": "regrouper par projet",
+  "d9de4536f5f3e2f0": "dossiers de projet",
   "ff10e831e3611536": "checkout rapide des worktrees",
   "1760c55a7a195c2c": "cache de clonage",
   "fcac476519a8afec": "retours des agents",
@@ -13868,6 +14223,10 @@
   "a931b140eb11a189": "Terminé",
   "3dd825618f648e2b": "Erreur",
   "d541200967925ba0": "Non démarré",
+  "9ce481a7fc9fd402": "Démarrer un autre shell pour ce fil",
+  "36e611becc48c0fc": "Aucun script de projet",
+  "e4cc0c9d2dab4b7a": "Ce projet n’a pas encore de script enregistré",
+  "e656320ba55dca04": "Terminal",
   "a78c8455ab1af621": "Échec de l’envoi de la décision d’approbation.",
   "9230d94c079eb365": [
     "Approbation de ",
@@ -13878,6 +14237,7 @@
   ],
   "43c5fbd02c6f330a": "Afficher moins",
   "918cd5477d0c0e9b": "Afficher le message complet",
+  "56ef974c72b05473": "Prendre une photo",
   "9291d0f6e8eeb956": "Photothèque",
   "bff221736dc3a885": "Choisir des fichiers",
   "cfa7bb72203c70a8": "Ajouter une pièce jointe",
@@ -14060,6 +14420,18 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "3b4b7b3a42fdd919": [
+    "Désépingler ",
+    [
+      "title"
+    ]
+  ],
+  "d026e4c5624bd14c": [
+    "Épingler ",
+    [
+      "title"
+    ]
   ],
   "49c9b8a07b7e7cf2": [
     "Masquer les détails de connexion de ",
@@ -14776,10 +15148,6 @@
       }
     ]
   ],
-  "e656320ba55dca04": "Terminal",
-  "36e611becc48c0fc": "Aucun script de projet",
-  "e4cc0c9d2dab4b7a": "Ce projet n’a pas encore de script enregistré",
-  "9ce481a7fc9fd402": "Démarrer un autre shell pour ce fil",
   "8731715f1dd2fde8": "HEAD détachée",
   "a788b88c997a29aa": "Git indisponible",
   "776aa8e1314f266d": "Cet espace de travail n’est pas un dépôt git.",
@@ -14796,6 +15164,8 @@
   "40676cb9dd979252": "Plus",
   "2a91e070e09c10f2": "Commit, branches, dépôts",
   "0bd50ddaa62021e1": "Commit, fichiers, branches",
+  "2a2fa55f8a6965af": "Objectif",
+  "a49ef781dc54ea85": "Copier l’objectif",
   "c5385a5c132bc69a": "Arrêter le partage ?",
   "cbd275d81dc7eb35": "L’invité perd l’accès et le lien cesse de fonctionner.",
   "cf022fee5e77cd2f": "Arrêter le partage",
@@ -14872,6 +15242,105 @@
   "8f9d7e25b9257659": "Relancer l’audio",
   "7304ce075cc49112": "Lire l’audio",
   "470e06009bb38fb8": "Indisponible · touchez Lecture pour réessayer",
+  "9b51a3499fc09585": "Personnalisé…",
+  "feb74aaaa671c005": "Cette heure de report est passée. Choisissez-en une autre.",
+  "4155b76a259950e4": [
+    "Clore (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "6b3182e820b112bf": [
+    "Rouvrir (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "9880288bddc83b5a": [
+    "Archiver (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "d49a2e7210b8429e": "Archiver",
+  "09c559484f1464e3": [
+    "Reporter (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "ac0e7f48d9a9bd7e": "Reporter",
+  "28fac855eaafbc19": [
+    "Réveiller (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "9a51a5f0242574c1": "Réveiller",
+  "cf2eb95127c7b368": [
+    "Épingler (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "b94750dcbef2bb4d": [
+    "Désépingler (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "d5c00487eb087c4c": [
+    "Régénérer les titres (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "d16419640330f989": "Régénérer les titres",
+  "0dd9c50df357f591": [
+    "Marquer comme non lu (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "9d28d58651b90271": "Marquer comme non lu",
+  "fc5b2a4b55f5fcc0": [
+    "Supprimer (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "52bae2226f9ab016": "Supprimer",
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " sélectionné"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " sélectionnés"
+        ]
+      }
+    ]
+  ],
+  "6f083128b9828423": "Tout désélectionner",
   "b3aaece85b792759": "Image Markdown",
   "9fe86c1eda93d28b": [
     "Image indisponible. ",
@@ -15225,6 +15694,7 @@
     ]
   ],
   "17b875b68b15c9d7": "Faire défiler jusqu’à la fin",
+  "8a4854e7c82b6069": "Affiche l’objectif et l’utilisation",
   "0670e7f30dbecd48": "En attente d’approbation de l’appareil",
   "54749e4dbf685fcb": "Reconnexion…",
   "20973d6691a119af": "Nouvelle tentative de connexion…",
@@ -15327,9 +15797,7 @@
   "9a8534c8e2ca9b28": "Limité",
   "52faf41995975ee3": "Terminé",
   "ceaaa8a697aee9fd": "Objectif",
-  "52bae2226f9ab016": "Supprimer",
   "b4ed06cfd051c3f4": "Réveiller le fil",
-  "d49a2e7210b8429e": "Archiver",
   "d5b0e09ba936e07b": "En cours",
   "d6b473a058bd2034": [
     [
@@ -15400,6 +15868,30 @@
   "e7de49df44a55333": "Abandonner",
   "4eee0e126aaba815": "Ignorer la notification Réveillé",
   "3b5b5a99c61ce092": "Réveillé",
+  "84efc629c189806a": [
+    [
+      "project"
+    ],
+    ", a besoin de vous"
+  ],
+  "0b27c2ea7684e0ce": [
+    [
+      "project"
+    ],
+    ", en échec"
+  ],
+  "14f5d6a341385b4b": [
+    [
+      "project"
+    ],
+    ", terminé"
+  ],
+  "330909a8f9f827e3": [
+    [
+      "project"
+    ],
+    ", en cours"
+  ],
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -15422,6 +15914,7 @@
       }
     ]
   ],
+  "a23adc330fb9a3a3": "Afficher moins",
   "2901319785f41e37": [
     "Supprimer ",
     [
@@ -15432,19 +15925,15 @@
   "6ca37631ec036fbf": "Ouvre le brouillon dans la zone de saisie de nouvelle tâche. Balayez vers la gauche pour le supprimer.",
   "2e185af8a72e4ed3": "Envoyée dès que l’environnement se reconnecte. Ouvre la tâche pour la modifier. Balayez vers la gauche pour la supprimer.",
   "acc03b4574ee55a1": "En attente",
-  "9b51a3499fc09585": "Personnalisé…",
   "44cce1ae2a0c6181": "Organiser les fils…",
   "662e3aee2fab6995": "Comportement de la clôture automatique",
   "b342eb56e62beedd": "Suivre les paramètres",
   "14d96e3d6fdce978": "Jamais",
   "675a7f43fe2f3eea": "Renommer",
-  "9d28d58651b90271": "Marquer comme non lu",
   "be9c6f9e4e9bd781": "Transformer en projet",
   "646a8bc95b317f8c": "Copier le fil",
   "90b4f7b247511d54": "Copier l’ID du fil",
-  "ac0e7f48d9a9bd7e": "Reporter",
   "76381aba1fa60acd": "Essayez de copier à nouveau ce fil.",
-  "feb74aaaa671c005": "Cette heure de report est passée. Choisissez-en une autre.",
   "b824dc7196e552ef": [
     "Archiver ",
     [
@@ -15460,7 +15949,6 @@
     ],
     " maintenant"
   ],
-  "9a51a5f0242574c1": "Réveiller",
   "5d62b7e79f946033": "Ouvre le fil. Balayez vers la gauche pour le réveiller.",
   "3f8eed427c97803b": "Ouvre le fil. Balayez vers la gauche pour les actions de réveil et de report.",
   "a7795d3f8e482c38": [
@@ -15486,6 +15974,8 @@
     ]
   ],
   "898d04352debc06e": "Ouvre le fil",
+  "aee6ee218f9a6d73": "Désélectionne ce fil.",
+  "7e2ae05570ad9a39": "Sélectionne ce fil.",
   "a94f4f487f873c7c": "Brouillon",
   "79e1c2414afe8ab5": "Envoi à la reconnexion",
   "b0ee53f27b5d15c8": [
@@ -15517,6 +16007,7 @@
   "ae34c537dfc5679e": "Agent géré par le fournisseur",
   "3c857a9759c68dc6": "Régénération…",
   "a63790d180d14271": "Régénérer le titre",
+  "cebc83d08a9ca1ac": "La sortie n’est plus disponible.",
   "dcdf040dcbb09692": "Relancer la préparation de l’espace de travail",
   "ef739f0494c3851b": [
     "Ouvrir le fil ",
@@ -15543,7 +16034,6 @@
   ],
   "7d74a624fd65f8a2": "Appuyez longuement pour copier.",
   "8657b4fbc05cc08e": "Vérifier le compte Google",
-  "cebc83d08a9ca1ac": "La sortie n’est plus disponible.",
   "5bc8a1e94c73fec7": [
     [
       "preview"
@@ -16373,7 +16863,6 @@
   "cc6d02876c26af67": "Annuler le commit",
   "ee97d9388a5da031": "Message de commit",
   "dd905a924a0fe461": "Décrivez vos modifications…",
-  "6f083128b9828423": "Tout désélectionner",
   "cfcc3d020c77e1bb": "Tout sélectionner",
   "17ba2250d62892e7": "Commiter sur une nouvelle branche",
   "7842a9e016fbdf50": "Vous êtes sur la branche par défaut. Vous pouvez créer une nouvelle branche lors du commit.",

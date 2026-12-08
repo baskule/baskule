@@ -103,8 +103,8 @@ export const hostedComposition = {
       let contents = NodeFS.readFileSync(path, "utf8");
       contents = replaceOnce(
         contents,
-        "const machine = yield* detectServerEnvironmentMachineKind();",
-        "const machine = null;",
+        "machine: detectServerEnvironmentMachineKind(),",
+        "machine: Effect.succeed(null),",
       );
       rewritten.add("ServerEnvironment.ts");
       return { contents, loader: "ts", resolveDir: NodePath.dirname(path) };
