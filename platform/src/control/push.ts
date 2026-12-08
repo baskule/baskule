@@ -200,7 +200,10 @@ export class Push {
           method: "POST",
           body: JSON.stringify({ eventId: n.eventId, threadId: n.threadId }),
         });
-        if (!current.ok) throw new HttpError(503, "push_retry");
+        if (!current.ok) {
+          await current.body?.cancel();
+          throw new HttpError(503, "push_retry");
+        }
         const status: unknown = await current.json();
         if (
           status === null ||

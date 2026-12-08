@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # One command that builds the whole stack from source and deploys it on the running (or started) stack:
 #   1. the hosted web bundle        T3 fork worktree, apps/web, VITE_BASKULE_HOSTED=1   (skipped if the fork is unchanged)
-#   2. the T3 space-cell bundle     platform/src/space/sync-bundle.sh --minify, T3_APP_DIR  (skipped if the fork is unchanged)
-#   3. the platform bundle          platform/: scripts/build.mjs, minified (worker + web) + dist/web/version.json
-#   4. the images                   images.sh: computer, celld, computerd when their sources changed
-#   5. up.sh (start what is not running) + deploy.sh (celld deploy of platform/, nodes reload)
+#   2. the T3 space-cell bundle     platform/src/space/sync-bundle.sh --minify  (skipped if the fork is unchanged)
+#   3. the platform bundle          platform/: minified backend, Caddy config and static web files
+#   4. the images                   images.sh: computer, workerd, computerd when their sources changed
+#   5. up.sh starts or updates the source stack
 #
 # Usage: deploy/build.sh [--no-deploy] [--force]
-#   T3_APP_DIR   fork checkout to build (default: <root>/app)
 #   --force      rebuild the web and space bundles even if the fork did not change
 #   --no-deploy  build only
 #   MINIFY=0     unminified space and platform bundles (debugging; default 1: minified)
@@ -17,13 +16,12 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 DEPLOY=1; FORCE=0
 for a in "$@"; do case $a in --no-deploy) DEPLOY=0 ;; --force) FORCE=1 ;; *) echo "unknown option $a" >&2; exit 2 ;; esac; done
-APP=${T3_APP_DIR:-$ROOT/app}
+APP=$ROOT/app
 PLATFORM=$ROOT/platform
 STAMPS=$ROOT/.run/build
 mkdir -p "$STAMPS"
 source "$ROOT/scripts/env.sh"
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-[ -f "$APP/apps/web/package.json" ] || { log "no T3 fork checkout at $APP (set T3_APP_DIR)"; exit 1; }
 t_all=$(date +%s)
 step() { log "[$(($(date +%s) - t_all))s] $*"; }
 
@@ -31,7 +29,6 @@ step() { log "[$(($(date +%s) - t_all))s] $*"; }
 tree_key() { python3 "$ROOT/scripts/source-hash.py" "$1"; }
 desc() { local s; s=$(git -C "$1" rev-parse --short=10 HEAD); [ -n "$(git -C "$1" status --porcelain -uno 2>/dev/null)" ] && s="$s-dirty"; echo "$s"; }
 fork_key=$(tree_key "$APP")
-export BASKULE_T3_FORK="$APP"
 
 # ---------------------------------------------------------------------------------------------- 1. web bundle
 if [ ! -f "$APP/node_modules/.modules.yaml" ]; then
@@ -50,7 +47,7 @@ MINIFY=${MINIFY:-1}
 space_key="$fork_key minify=$MINIFY"
 if [ $FORCE = 1 ] || [ "$(cat "$STAMPS/space.key" 2>/dev/null)" != "$space_key" ] || [ ! -f "$PLATFORM/src/space/t3/space-cell.js" ]; then
   step "T3 space-cell bundle"
-  T3_APP_DIR=$APP "$PLATFORM/src/space/sync-bundle.sh" $([ "$MINIFY" = 1 ] && echo --minify) >"$STAMPS/space-build.log" 2>&1 ||
+  "$PLATFORM/src/space/sync-bundle.sh" $([ "$MINIFY" = 1 ] && echo --minify) >"$STAMPS/space-build.log" 2>&1 ||
     { tail -30 "$STAMPS/space-build.log" >&2; log "space bundle failed: $STAMPS/space-build.log"; exit 1; }
   echo "$space_key" >"$STAMPS/space.key"
 else step "space-cell bundle unchanged"; fi
@@ -58,14 +55,14 @@ else step "space-cell bundle unchanged"; fi
 # ---------------------------------------------------------------------------------------------- 3. platform bundle
 [ -d "$PLATFORM/node_modules" ] || (cd "$ROOT" && nice -n 10 pnpm install --frozen-lockfile --prefer-offline >/dev/null)
 step "platform bundle"
-(cd "$PLATFORM" && BASKULE_MINIFY=$MINIFY BASKULE_WEB_DIR="$APP/apps/web/dist" nice -n 10 node scripts/build.mjs 2>&1 | tail -3 >&2)
+(cd "$PLATFORM" && BASKULE_INSTALLATION=1 BASKULE_MINIFY=$MINIFY BASKULE_WEB_DIR="$APP/apps/web/dist" nice -n 10 node scripts/build.mjs 2>&1 | tail -3 >&2)
 
 # ---------------------------------------------------------------------------------------------- 4. images
-step "images"
-rebuilt=$("$DEPLOY_DIR/images.sh")
-[ -n "$rebuilt" ] && step "rebuilt: $(echo $rebuilt)"
+step "computer images"
+rebuilt=$("$DEPLOY_DIR/images.sh" --computers)
+[ -z "$rebuilt" ] || step "rebuilt: $rebuilt"
 
-# Version stamp, served as a static file by the Worker.
+# Version stamp, served by Caddy.
 img_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null | cut -c8-19; }
 jq -n --arg version "${BASKULE_VERSION:-$(<"$ROOT/VERSION")}" --arg umbrella "$(desc "$ROOT")" --arg fork "$fork_key" --arg forkBranch "$(git -C "$APP" rev-parse --abbrev-ref HEAD)" \
   --arg spaceBundle "$(cat "$PLATFORM/src/space/t3/BUILT_FROM" 2>/dev/null | cut -d' ' -f1)" \
@@ -75,23 +72,15 @@ jq -n --arg version "${BASKULE_VERSION:-$(<"$ROOT/VERSION")}" --arg umbrella "$(
     images:{computer:$computer, computerd:$computerd}}' >"$PLATFORM/dist/web/version.json"
 step "version: $(jq -c '{umbrella, fork}' "$PLATFORM/dist/web/version.json")"
 
+step "workerd image"
+"$DEPLOY_DIR/images.sh" --workerd
+
 [ $DEPLOY = 1 ] || { step "built (no deploy)"; exit 0; }
 
 # ---------------------------------------------------------------------------------------------- 5. up + deploy
 stack_lock_check
-was_up=0
-[ "$(docker inspect -f '{{.State.Running}}' baskule-celld-a 2>/dev/null)" = true ] && was_up=1
-if [ $was_up = 1 ]; then
-  # Running stack: recreate only services whose image changed (compose compares image ids), then deploy once.
-  step "refresh running services"
-  dc up -d --no-build --remove-orphans baskule-traces baskule-edge baskule-computerd baskule-celld-a baskule-celld-b >&2
-  step "deploy.sh"
-  "$DEPLOY_DIR/deploy.sh" 2>&1 | tail -2 >&2
-else
-  step "up.sh"
-  "$DEPLOY_DIR/up.sh"
-fi
-b=$(env_get BASKULE_BIND); p=$(env_get BASKULE_PORT); url=http://${b:-127.0.0.1}:${p:-47090}
+"$DEPLOY_DIR/up.sh"
+b=${BASKULE_BIND:-$(env_get BASKULE_BIND)}; p=${BASKULE_PORT:-$(env_get BASKULE_PORT)}; url=http://${b:-127.0.0.1}:${p:-47090}
 for _ in $(seq 60); do
   v=$(curl -s -m 5 "$url/version.json" | jq -r .builtAt 2>/dev/null || true)
   [ "$v" = "$(jq -r .builtAt "$PLATFORM/dist/web/version.json")" ] && break

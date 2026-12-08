@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
@@ -321,6 +322,27 @@ describe("PiProvider", () => {
       assert.equal(snapshot.auth.status, "authenticated");
       if (row.message === undefined) assert.isUndefined(snapshot.message);
       else assert.include(snapshot.message ?? "", row.message);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("uses the hosted model inventory for both chat and text generation", () =>
+    Effect.gen(function* () {
+      const spawner = yield* piDiscoverySpawner(
+        { models: [{ provider: "custom", id: "managed" }] },
+        { models: [] },
+      );
+      const snapshot = yield* checkPiProviderStatus(settings).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.provide(
+          ConfigProvider.layer(ConfigProvider.fromEnvRecord({ BASKULE_AUTH_MODE: "front" })),
+        ),
+      );
+      assert.equal(snapshot.auth.status, "authenticated");
+      assert.isUndefined(snapshot.supportsTextGeneration);
+      assert.deepEqual(
+        snapshot.models.map((model) => model.slug),
+        ["default", "custom/managed"],
+      );
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 

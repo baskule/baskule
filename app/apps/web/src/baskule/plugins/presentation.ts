@@ -135,7 +135,7 @@ function words(text: string): string[] {
 }
 
 /** Every query word starts a word of the text, or the text with its separators removed. */
-export function matchesWordPrefixes(text: string, query: string): boolean {
+function matchesWordPrefixes(text: string, query: string): boolean {
   const wanted = words(query);
   const found = words(text);
   const compact = found.join("");

@@ -25,7 +25,7 @@ Before starting the local app or checks that import SpaceCell, run `scripts/work
 | `scripts/check worker` | Worker and ControlCell authentication, sessions, routing, and revocation |
 | `scripts/check space` | SpaceCell and embedded Pi with fake computer and model services |
 | `scripts/check agent` | Embedded agent through SpaceCell, computerd, and Docker |
-| `scripts/check kubernetes` | Disposable kind install with RustFS, fake chat, computers, PVC persistence and celld takeover |
+| `scripts/check kubernetes` | Disposable kind install with RustFS, fake chat, computers, PVC persistence and workerd takeover |
 | `scripts/check computerd` | Computer execution, files, browser access, and lifecycle through the configured backend |
 | `scripts/check features` | Platform feature contracts against a worktree stack and computers |
 | `scripts/check web` | Hosted client checks against a mock front and local T3 servers |
@@ -71,6 +71,6 @@ from the phone-sized web journeys.
 
 Run deployed-stack checks only with authorization from the installation's operator. `scripts/check e2e:<tags>`, `infra`, and `acceptance --live` exercise the deployed build, not the working tree. They can change provider routing, restart services, or create and remove data.
 
-Use the fake LLM for ordinary checks. Real-provider checks tagged `@real` and measurements tagged `@perf` require explicit opt-in. Lifecycle checks belong to changes in lifecycle, storage, routing, or alarms and to release verification.
+Use the fake LLM for ordinary checks. Real-provider checks tagged `@real` and [runtime benchmarks](../e2e/perf/runtime-bench/README.md) require explicit opt-in. Lifecycle checks belong to changes in lifecycle, storage, routing, or alarms and to release verification.
 
 For packaged desktop changes, follow [the desktop build instructions](../desktop/README.md). Native packages need their own verification; a web journey does not prove the packaged client.

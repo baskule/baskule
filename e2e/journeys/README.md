@@ -9,12 +9,12 @@ Each test uses fresh users, its own personal/team spaces and the real app. The `
 `scripts/stack up --profile <tag>` when needed and reads `.run/stack/stack.json`; it also runs Doctor.
 API-only `chat-contracts` run in the desktop project once; UI journeys run in both projects.
 Every test must have `@feature:<map-entry>`. `@profile:<name>` selects its stack profile (default `full`);
-`JOURNEY_PROFILE` supplies the feature-map default. All local dev profiles share the stock celld lease default of 60000 ms; explicit overrides remain possible. An existing stack must have the selected profile: explicitly
+`JOURNEY_PROFILE` supplies the feature-map default. An existing stack must have the selected profile: explicitly
 stop it before changing profiles. Keep lifecycle/restart journeys serial; the config has one worker per worktree.
 Use `@computer` for computer-dependent work and `@slow` for costly lifecycle work.
 
 Fixtures: `stack`, `api`, `people` (Alice, Bob, fresh team), `fakeLlm` (request bodies/reset), `stackCtl`
-(restart celld/computerd). `api` signs in, creates users/invitations/spaces, sends RPC chat, observes runs and
+(restart workerd/computerd). `api` signs in, creates users/invitations/spaces, sends RPC chat, observes runs and
 reads files. Close raw RPC clients in `finally` with `client.close(); await client.closed`.
 Cookies and admin credentials are local to stack.json; do not include them in evidence.
 

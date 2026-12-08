@@ -46,13 +46,13 @@ case "$phase" in
     mkdir -p .run/release/web
     tar -xzf .run/release/hosted-web/hosted-web.tar.gz -C .run/release/web
     platform/src/space/sync-bundle.sh --minify
-    (cd platform && BASKULE_MINIFY=1 BASKULE_WEB_DIR="$ROOT/.run/release/web" node scripts/build.mjs)
+    (cd platform && BASKULE_INSTALLATION=1 BASKULE_MINIFY=1 BASKULE_WEB_DIR="$ROOT/.run/release/web" node scripts/build.mjs)
     jq -n --arg version "$BASKULE_VERSION" --arg umbrella "$(git rev-parse HEAD)" \
       --arg builtAt "$(date -u +%FT%TZ)" '{version:$version,umbrella:$umbrella,builtAt:$builtAt}' > platform/dist/web/version.json
-    scripts/docker-build.sh celld -t baskule-celld:local -f deploy/celld/Dockerfile .
+    scripts/docker-build.sh workerd -t baskule-workerd:local -f deploy/workerd/Dockerfile .
     cp .run/release/runtime/*.tar.gz .run/release/runtime/images.txt .run/release/backend/
-    save_image baskule-celld .run/release/backend
-    tar -czf .run/release/backend/platform-worker.tar.gz -C platform/dist runtime web-worker
+    save_image baskule-workerd .run/release/backend
+    tar -czf .run/release/backend/platform-worker.tar.gz -C platform/dist config.capnp runtime
     tar -czf .run/release/backend/space-cell.tar.gz -C platform/src/space/t3 space-cell.js BUILT_FROM
     scripts/release-install-assets.sh .run/release/backend
     scripts/helm-package.sh .run/release/backend

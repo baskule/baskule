@@ -44,7 +44,7 @@ export function MyUsagePage() {
 }
 
 /** Tokens and money side by side, money first: it is the figure people compare. */
-export function AmountTile({ label, amount }: { label: string; amount: UsageAmount }) {
+function AmountTile({ label, amount }: { label: string; amount: UsageAmount }) {
   const t = useMessages();
   return (
     <div className="flex min-w-0 flex-col gap-0.5 px-3 py-3 sm:px-4">

@@ -32,10 +32,15 @@ async function forward(resource, remotePort, localPort = 0) {
 }
 async function rpc(person, space) {
   let result;
-  await expect.poll(async () => {
-    try { result = await person.rpc(space); return true; }
-    catch { return false; }
-  }, { timeout: 120_000, message: "space RPC becomes available after startup or lease recovery" }).toBe(true);
+  let lastError;
+  try {
+    await expect.poll(async () => {
+      try { result = await person.rpc(space, { signal: AbortSignal.timeout(15_000) }); return true; }
+      catch (error) { lastError = error; return false; }
+    }, { timeout: 120_000, message: "space RPC becomes available after startup or lease recovery" }).toBe(true);
+  } catch (error) {
+    throw new AggregateError([error, lastError], "Space RPC recovery failed");
+  }
   return result;
 }
 const select = component => `app.kubernetes.io/instance=${release},app.kubernetes.io/component=${component}`;
@@ -47,23 +52,26 @@ const admin = existsSync(accountFile) ? JSON.parse(readFileSync(accountFile, "ut
 writeFileSync(accountFile, JSON.stringify(admin), { mode: 0o600 });
 let client;
 try {
-  const diagnoseStarted = Date.now();
-  const diagnose = kube("exec", `${release}-celld-0`, "--", "sh", "-ec", 'celld diagnose --json --bucket "$CELLD_BUCKET" --endpoint "$S3_ENDPOINT"');
-  writeFileSync(resolve(evidence, "s3-diagnose.jsonl"), diagnose);
-  const diagnoseMs = Date.now() - diagnoseStarted;
-  const diagnosis = diagnose.split("\n").filter(line => line.startsWith("{")).map(line => JSON.parse(line));
-  assert.ok(diagnosis.length > 0, "diagnose must return checks");
-  assert.ok(diagnosis.every(check => check.verdict !== "fail"));
-  assert.equal(diagnosis.find(check => check.check === "bucket conditional write")?.verdict, "ok");
-  const fleet = diagnosis.find(check => check.check === "fleet");
-  const replicas = objects("get", "statefulset", `${release}-celld`).spec.replicas;
-  assert.equal(fleet?.verdict, "ok");
-  assert.equal(fleet.detail, `${replicas} node lease(s) enumerated`);
-  pass("celld diagnose verifies S3 conditional writes and the two-node fleet");
+  const replicas = objects("get", "statefulset", `${release}-workerd`).spec.replicas;
+  assert.ok(replicas >= 2, "cluster requires at least two ready workerd processes");
+  for (let i = 0; i < replicas; i++) {
+    const pod = `${release}-workerd-${i}`;
+    const ip = objects("get", "pod", pod).status.podIP;
+    kube("exec", pod, "--", "curl", "-fsS", "-o", "/dev/null", `http://${ip}:47092/ready`);
+    assert.equal(kube("exec", pod, "--", "id", "-u"), "1000");
+    kube("exec", pod, "--", "test", "-w", "/var/lib/workerd");
+  }
+  pass("each workerd node is ready and runs as UID 1000 with a writable data directory");
   const publicUrl = process.env.BASKULE_K8S_PUBLIC_URL ?? "http://127.0.0.1:47090";
-  // Route initial cell activations to the ordinal used by the later crash drill.
-  const base = await forward(`pod/${release}-celld-1`, 47091, Number(new URL(publicUrl).port));
-  const localPort = Number(new URL(base).port);
+  assert.notEqual(objects("get", "pod", `${release}-workerd-0`).spec.nodeName,
+    objects("get", "pod", `${release}-workerd-1`).spec.nodeName, "workerd peers run on different nodes");
+  const base = await forward(`service/${release}`, 80, Number(new URL(publicUrl).port));
+  const html = await fetch(`${base}/a/deep/link`);
+  assert.equal(html.headers.get("cache-control"), "no-store");
+  const shell = await (await fetch(base)).text();
+  assert.ok(shell.includes("/assets/") && shell.includes("</html>"), "the root serves the hosted web build");
+  assert.ok(await html.text() === shell, "a deep link serves the same SPA shell as the root");
+  pass("the public Service serves Caddy SPA fallback and workerd nodes are on separate machines");
   const secretName = process.env.BASKULE_K8S_SECRET ?? `${release}-secrets`;
   const secret = objects("get", "secret", secretName).data;
   const token = Buffer.from(secret.SETUP_TOKEN, "base64").toString();
@@ -115,10 +123,10 @@ try {
     writeFileSync(resolve(evidence, "computer-startup.json"), JSON.stringify({ coldNode: cold, firstEnsureCreated: ready.created, readyMs: ready.ms, timeoutMs: 180_000 }));
     assert.ok(ready.ms < 144_000, "cold start must leave at least 20% of the 180-second readiness budget");
     pass(`computer startup took ${ready.ms} ms (cold node: ${cold})`);
-    // Run through the actual HTTP API from the celld trust domain. No extra public service.
-    const celldPod = `${release}-celld-0`;
+    // Run through the actual HTTP API from the workerd trust domain. No extra public service.
+    const workerdPod = `${release}-workerd-1`;
     function computer(action) {
-      return execFileSync("kubectl", ["-n", namespace, "exec", "-i", celldPod, "--", "sh", "-ec", 'read -r token; curl -fsS --max-time 180 -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d "{}" "http://$1-computerd:47094/v1/spaces/$2/computer/$3"', "sh", release, space, action], {
+      return execFileSync("kubectl", ["-n", namespace, "exec", "-i", workerdPod, "--", "sh", "-ec", 'read -r token; curl -fsS --max-time 180 -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d "{}" "http://$1-computerd:47094/v1/spaces/$2/computer/$3"', "sh", release, space, action], {
         input: Buffer.from(secret.COMPUTERD_TOKEN, "base64").toString() + "\n", encoding: "utf8", timeout: 190_000,
       });
     }
@@ -162,7 +170,7 @@ try {
       const workload = computerPods()[0];
       const probe = 'const net=require("net");const s=net.connect({host:process.argv[1],port:Number(process.argv[2])});s.on("connect",()=>process.exit(1));s.on("error",()=>process.exit(0));s.setTimeout(3000,()=>{s.destroy();process.exit(0)});';
       for (const [host, port] of [
-        [objects("get", "pod", celldPod).status.podIP, "47092"],
+        [objects("get", "pod", workerdPod).status.podIP, "47092"],
         ...(process.env.BASKULE_K8S_S3_FIXTURE ? [[objects("get", "svc", process.env.BASKULE_K8S_S3_FIXTURE).spec.clusterIP, "3900"]] : []),
         ["169.254.169.254", "80"],
         [objects("get", "svc", release).spec.clusterIP, "80"],
@@ -196,47 +204,48 @@ try {
       assert.ok(targets.some(target => target.type === "page"));
       pass("computer Chromium responds through the real CDP WebSocket tunnel");
     }
-    // Keep the killed ordinal unavailable until another celld owns its cells.
-    const victim = `${release}-celld-1`;
-    const peer = async name => {
-      const url = await forward(`pod/${name}`, 47092);
-      return await (await fetch(`${url}/state`)).json();
-    };
-    const before = await peer(victim);
-    writeFileSync(resolve(evidence, "celld-before.json"), JSON.stringify(before));
-    assert.ok(before.owned_cells > 0, "the killed pod must own cells for this drill");
-    kube("patch", "statefulset", `${release}-celld`, "--type=merge", "-p", JSON.stringify({ spec: { template: { spec: { nodeSelector: { "baskule.test/unavailable": "true" } } } } }));
+    // Keep the killed ordinal unavailable until another workerd owns its cells.
+    const victim = `${release}-workerd-0`;
+    const hosted = pod => kube("logs", pod).split("\n").some(line =>
+      line.includes('"event":"space.booted"') && line.includes(`"spaceId":"${space}"`));
+    assert.ok(hosted(victim), "the victim hosted this chat before the crash");
+    // Keep the controller from starting a graceful rollout before the forced deletion.
+    kube("patch", "statefulset", `${release}-workerd`, "--type=merge", "-p", JSON.stringify({
+      spec: {
+        updateStrategy: { type: "OnDelete", rollingUpdate: null },
+        template: { spec: { nodeSelector: { "baskule.test/unavailable": "true" } } },
+      },
+    }));
     const failoverStarted = Date.now();
     kube("delete", "pod", victim, "--grace-period=0", "--force", "--wait=false");
     client.close(); await client.closed;
-    const initialForward = forwards[0];
-    if (initialForward.exitCode === null) {
-      const exited = new Promise(done => initialForward.once("exit", done));
-      initialForward.kill("SIGTERM");
-      await exited;
-    }
-    await forward(`pod/${celldPod}`, 47091, localPort);
     client = await rpc(chatting, space);
     const recovered = api.watchThread(client, thread);
     await api.waitFor("chat after owner loss", () => recovered.assistantText().includes("KUBERNETES_STREAM_OK"), 120_000);
     recovered.stop();
     assert.match(JSON.stringify(await files()), /KUBERNETES_DISK_OK/);
-    const after = await peer(celldPod);
-    writeFileSync(resolve(evidence, "celld-after.json"), JSON.stringify(after));
-    assert.ok(before.residents.some(cell => after.residents.includes(cell)), "a cell resident on the killed peer is now resident on the survivor");
-    writeFileSync(resolve(evidence, "storage-timings.json"), JSON.stringify({ diagnoseMs, chatMs, failoverMs: Date.now() - failoverStarted }));
-    pass("killed celld owner stays unavailable while another pod serves persisted chat and computer files");
-    kube("patch", "statefulset", `${release}-celld`, "--type=json", "-p", '[{"op":"remove","path":"/spec/template/spec/nodeSelector"}]');
-    kube("delete", "pod", victim, "--wait=true", "--ignore-not-found=true");
-    kube("rollout", "status", `statefulset/${release}-celld`, "--timeout=180s");
+    assert.ok(hosted(workerdPod), "the survivor booted the same space");
+    writeFileSync(resolve(evidence, "storage-timings.json"), JSON.stringify({ chatMs, failoverMs: Date.now() - failoverStarted }));
+    pass("killed workerd owner stays unavailable while another pod serves persisted chat and computer files");
     const sandboxName = namesFor(space, release).sandbox;
     const workspace = objects("get", "pvc", `${namesFor(space, release).volume}-${sandboxName}`);
     client.close(); await client.closed; client = undefined;
-    await person.json("DELETE", `/api/baskule/spaces/${space}`);
+    const deleted = await fetch(`${base}/api/baskule/spaces/${space}`, {
+      method: "DELETE", headers: person.headers(), signal: AbortSignal.timeout(45_000),
+    });
+    assert.ok(deleted.ok, `space delete on the survivor returned HTTP ${deleted.status}: ${await deleted.text()}`);
     await expect.poll(() => objects("get", "pvc").items.some(pvc => pvc.metadata.uid === workspace.metadata.uid), { timeout: 180_000 }).toBe(false);
     await expect.poll(() => objects("get", "sandboxes").items.some(sandbox => sandbox.metadata.name === sandboxName), { timeout: 180_000 }).toBe(false);
     pass("deleting a space removes its Sandbox and actual workspace PVC");
-    writeFileSync(resolve(evidence, "summary.json"), JSON.stringify({ at: new Date().toISOString(), selection, spacePvcDeleted: true, computerPodReplaced: selection === "full", crossNode: selection === "full" && process.env.BASKULE_K8S_CROSS_NODE === "1", celldTakeover: true, computerdPod }));
+    kube("patch", "statefulset", `${release}-workerd`, "--type=json", "-p", JSON.stringify([
+      { op: "remove", path: "/spec/template/spec/nodeSelector" },
+      { op: "replace", path: "/spec/updateStrategy", value: { type: "RollingUpdate" } },
+    ]));
+    kube("delete", "pod", victim, "--wait=true", "--ignore-not-found=true");
+    kube("rollout", "status", `statefulset/${release}-workerd`, "--timeout=180s");
+    assert.equal((await person.json("GET", "/api/baskule/me")).user.id, person.me.user.id);
+    pass("the public edge authenticates requests after the preferred ordinal returns");
+    writeFileSync(resolve(evidence, "summary.json"), JSON.stringify({ at: new Date().toISOString(), selection, spacePvcDeleted: true, computerPodReplaced: selection === "full", crossNode: selection === "full" && process.env.BASKULE_K8S_CROSS_NODE === "1", workerdTakeover: true, computerdPod }));
   }
 } finally {
   if (client) { client.close(); await client.closed; }

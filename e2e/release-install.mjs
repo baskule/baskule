@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Exercise the operator assets without checkout mounts. Only disposable, uniquely named projects are changed.
 import { execFileSync, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, copyFileSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
@@ -10,7 +10,7 @@ import { createApi } from "./journeys/api.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const target = process.argv[2] ?? "all";
-if (!["all", "single", "restore", "fresh", "proxy", "https", "external"].includes(target)) throw new Error("Choose all, single, proxy, https, external, restore, or fresh");
+if (!["all", "single", "restore", "fresh", "proxy", "https"].includes(target)) throw new Error("Choose all, single, proxy, https, restore, or fresh");
 const version = process.env.BASKULE_INSTALL_VERSION ?? "local";
 const registry = process.env.BASKULE_INSTALL_REGISTRY ?? "ghcr.io/baskule";
 const computerImage = `${registry}/baskule-computerd:${version}`;
@@ -25,7 +25,6 @@ if (!process.env.BASKULE_INSTALL_ASSETS) execFileSync(resolve(root, "scripts/rel
 });
 const projects = [];
 const containers = new Map();
-const fixtureVolumes = new Set();
 const fixtureImages = new Set();
 function command(args, { cwd = root, input, inputFile, output, allowFailure = false } = {}) {
   appendFileSync(resolve(evidence, "commands.log"), `docker ${args.map(a => a.startsWith("RUSTFS_SECRET_KEY=") ? "RUSTFS_SECRET_KEY=<redacted>" : a).join(" ")}\n`);
@@ -140,7 +139,6 @@ function stopWorld(w) {
 function scopedSecrets(w) {
   // computerd drops root before exec; root without CAP_SYS_PTRACE cannot read its environ.
   for (const [service, role, keys, user] of [
-    ["baskule-rustfs", "storage", ["RUSTFS_ACCESS_KEY", "RUSTFS_SECRET_KEY"]],
     ["baskule-computerd", "computerd", ["COMPUTERD_TOKEN"], "node"],
   ]) {
     const container = w.dc(["ps", "-q", service]);
@@ -150,13 +148,13 @@ function scopedSecrets(w) {
     const mounts = JSON.parse(command(["inspect", "-f", "{{json .Mounts}}", container]));
     expect(mounts.filter(mount => mount.Name?.endsWith("-secrets")).map(mount => mount.Name)).toEqual([`${w.project}_baskule-${role}-secrets`]);
   }
-  pass("RustFS and computerd expose only consumer secrets and no unrelated .env values");
+  pass("computerd exposes only its consumer secret and no unrelated .env values");
 }
 function directClient(w) {
   const name = `${w.project}-direct-client`;
   containers.set(name, "proxy");
   command(["run", "-d", "--name", name, "--network", `${w.project}_baskule-net`, "--entrypoint", "sh",
-    `${registry}/baskule-celld:${version}`, "-c", "exec tail -f /dev/null"]);
+    `${registry}/baskule-workerd:${version}`, "-c", "exec tail -f /dev/null"]);
   const post = (body, extra = {}) => {
     const headers = { Host: "direct.baskule.test", Origin: "http://direct.baskule.test", "Content-Type": "application/json", ...extra };
     const result = command(["exec", "-i", name, "curl", "-sS", "--max-time", "20", "-o", "/dev/null", "-w", "%{http_code}",
@@ -169,33 +167,6 @@ function directClient(w) {
   expect(post(admin, { "X-Forwarded-For": "203.0.114.200" })).toBe(429);
   command(["rm", "-f", name]); containers.delete(name);
   pass("with default proxy trust, a direct bridge client cannot spoof forwarded host, scheme or IP");
-}
-async function external() {
-  const p = await port();
-  const key = randomBytes(32).toString("hex");
-  const w = world("single-external", { BASKULE_PORT: p, S3_ENDPOINT: "http://external-storage:47093",
-    S3_ACCESS_KEY: "external-test", S3_SECRET_KEY: key });
-  const override = resolve(w.directory, "broken-local-storage.yml");
-  writeFileSync(override, 'services:\n  baskule-rustfs:\n    entrypoint: ["/bin/sh", "-c", "exit 1"]\n    restart: "no"\n');
-  w.files.push("-f", override);
-  w.dc(["create", "baskule-rustfs"]);
-  const storage = `${w.project}-external-storage`;
-  const volume = `${storage}-data`;
-  containers.set(storage, "storage"); fixtureVolumes.add(volume);
-  command(["run", "-d", "--name", storage, "--network", `${w.project}_baskule-net`, "--network-alias", "external-storage",
-    "-e", "RUSTFS_ADDRESS=0.0.0.0:47093", "-e", "RUSTFS_CONSOLE_ENABLE=false", "-e", "RUSTFS_ACCESS_KEY=external-test",
-    "-e", `RUSTFS_SECRET_KEY=${key}`, "-v", `${volume}:/data`,
-    "rustfs/rustfs@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b", "rustfs", "/data"]);
-  w.dc(["up", "-d", "baskule-rustfs", "setup", "baskule-edge"]);
-  const base = `http://127.0.0.1:${p}`;
-  await ready(`${base}/api/baskule/setup`);
-  await completeSetup(w, base);
-  await createApi({ urls: { loopback: base, front: base }, admin }).adminSession();
-  expect(command(["inspect", "-f", "{{.State.ExitCode}}", w.dc(["ps", "-aq", "baskule-rustfs"])])).toBe("1");
-  pass("external S3 deploys, completes setup and signs in while local RustFS has failed");
-  w.dc(["stop"]);
-  command(["rm", "-f", storage]); containers.delete(storage);
-  stopWorld(w);
 }
 const caddyImage = "caddy:2@sha256:25cdc846626b62d05f6b633b9b40c2c9f6ef89b515dc76133cefd920f7dbe562";
 async function outerProxy(w, upstream) {
@@ -252,7 +223,6 @@ async function proxy() {
     const p = await port();
     const w = world(`single-proxy-${trusted ? "trusted" : "default"}`, { BASKULE_PORT: p, SETUP_TOKEN: adminVars.SETUP_TOKEN,
       ...(trusted ? { BASKULE_TRUSTED_PROXIES: "private_ranges" } : {}), COMPUTERD_TOKEN: "computer-env-override",
-      RUSTFS_ACCESS_KEY: "rustfs-env-override", RUSTFS_SECRET_KEY: "rustfs-env-secret-override",
       E2E_LOGIN_EMAIL: "not-for-services@example.test", E2E_LOGIN_PASSWORD: "not-for-services" });
     w.dc(["up", "-d"]);
     const fixture = await outerProxy(w, `http://127.0.0.1:${p}`);
@@ -286,12 +256,10 @@ async function proxy() {
     }
     scopedSecrets(w);
     const countLinks = service => (w.dc(["logs", "--no-color", service]).match(/setup#token=/g) ?? []).length;
-    expect(countLinks("baskule-deploy")).toBe(0);
     const before = countLinks("setup");
     w.dc(["up", "-d"]);
     expect(countLinks("setup")).toBe(before);
-    expect(countLinks("baskule-deploy")).toBe(0);
-    pass("custom port setup link, silent single-host deploy and no new setup links after admin creation");
+    pass("custom port setup link and no new setup links after admin creation");
     command(["rm", "-f", fixture.name]); containers.delete(fixture.name);
     stopWorld(w);
   }
@@ -311,8 +279,16 @@ async function https() {
   pass("HTTPS without a domain fails setup with a clear configuration error");
   // Test-only CA and random port numbers; retain all-interface TCP/UDP publishing.
   const override = resolve(w.directory, "internal-ca.yml");
-  const caddy = config.configs.edge.content.replace("admin off", "admin off\n    local_certs");
-  writeFileSync(override, `services:\n  baskule-edge:\n    ports: !override ["${httpPort}:80", "${tlsPort}:443", "${tlsPort}:443/udp"]\nconfigs:\n  edge:\n    content: ${JSON.stringify(caddy)}\n`);
+  const caddy = [
+    "sh", "-ec",
+    "sed '/^    admin off$/a\\    local_certs' /srv/baskule/current/Caddyfile >/tmp/Caddyfile\n" +
+    "exec caddy run --config /tmp/Caddyfile --adapter caddyfile",
+  ];
+  writeFileSync(override, `services:
+  baskule-edge:
+    ports: !override ["${httpPort}:80", "${tlsPort}:443", "${tlsPort}:443/udp"]
+    command: ${JSON.stringify(caddy)}
+`);
   w.files.push("-f", override);
   w.dc(["up", "-d"]);
   const edge = w.dc(["ps", "-q", "baskule-edge"]);
@@ -359,7 +335,20 @@ async function https() {
 }
 async function exercise(w, base, endpoint) {
   await ready(`${base}/version.json`);
-  const stamp = await (await fetch(`${base}/version.json`)).json();
+  const versionResponse = await fetch(`${base}/version.json`);
+  expect(versionResponse.headers.get("cache-control")).toBe("no-store");
+  const stamp = await versionResponse.json();
+  const deepLink = await fetch(`${base}/settings/model`);
+  expect(deepLink.headers.get("cache-control")).toBe("no-store");
+  const html = await deepLink.text();
+  const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
+  expect(asset).toBeTruthy();
+  const encoded = await fetch(`${base}${asset}`, { headers: { "accept-encoding": "gzip" } });
+  expect(encoded.status).toBe(200);
+  expect(encoded.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  expect(encoded.headers.get("content-encoding")).toBe("gzip");
+  await encoded.body.cancel();
+  pass("Caddy serves a no-store SPA shell and compressed immutable hashed JavaScript");
   expect(stamp.umbrella).toBeTruthy();
   expect((await (await fetch(`${base}/.well-known/baskule`)).json()).authentication.password).toBe(true);
   const api = createApi({ urls: { loopback: base, front: base }, admin });
@@ -375,12 +364,21 @@ async function exercise(w, base, endpoint) {
   const space = api.personalSpace(chatting);
   const client = await rpc(chatting, space);
   let thread;
+  let attachment;
   try {
     const projectId = (await client.ok("projects.ensureScratch", {})).projectId;
     thread = await api.launch(client, projectId, "Release installation [[fake:text RELEASE_INSTALL_CHAT_OK]]");
     const state = api.watchThread(client, thread);
     await api.waitFor("fake chat answered", () => state.settled() && state.assistantText().includes("RELEASE_INSTALL_CHAT_OK"), 180_000);
     state.stop();
+    const bytes = Buffer.alloc(1024 * 1024, 37);
+    const file = { type: "file", name: "backup-proof.bin", mimeType: "application/octet-stream", sizeBytes: bytes.length };
+    const upload = await client.ok("attachments.createUploadUrl", file);
+    const uploaded = await fetch(`${base}/s/${space}${upload.relativeUrl}`, {
+      method: "POST", headers: chatting.headers({ origin: base, "content-type": file.mimeType }), body: bytes,
+    });
+    expect(uploaded.status).toBe(204);
+    attachment = { id: upload.attachmentId, digest: createHash("sha256").update(bytes).digest("hex") };
     // Drive a real computer through the platform's configured computerd endpoint.
     const toolThread = await api.launch(client, projectId, '[[fake:tool bash {"command":"printf RELEASE_INSTALL_DISK_OK > /sandbox/space/release-proof.txt; cat /sandbox/space/release-proof.txt"}]]');
     const tool = api.watchThread(client, toolThread);
@@ -388,7 +386,7 @@ async function exercise(w, base, endpoint) {
     tool.stop();
   } finally { client.close(); await client.closed; }
   pass(`${w.project}: version, default password auth, admin sign-in, fake chat, platform-to-computer command, computer execution`);
-  return { space, thread, admin, user: { email: chatting.email, password: chatting.password } };
+  return { space, thread, attachment, admin, user: { email: chatting.email, password: chatting.password } };
 }
 async function persisted(base, previous) {
   const api = createApi({ urls: { loopback: base, front: base }, admin: previous.admin ?? admin });
@@ -407,8 +405,16 @@ async function persisted(base, previous) {
       expect(JSON.stringify(projections)).toContain("RELEASE_INSTALL_CHAT_OK");
       shell.stop();
     }
-    const result = await client.ok("projects.readFile", { cwd: "/sandbox/space", relativePath: "release-proof.txt" });
-    expect(JSON.stringify(result)).toContain("RELEASE_INSTALL_DISK_OK");
+    if (previous.attachment) {
+      const asset = await client.ok("assets.createUrl", { resource: { _tag: "attachment", attachmentId: previous.attachment.id } });
+      const response = await fetch(`${base}/s/${previous.space}${asset.relativeUrl}`, { headers: person.headers() });
+      expect(response.status).toBe(200);
+      const digest = createHash("sha256").update(new Uint8Array(await response.arrayBuffer())).digest("hex");
+      expect(digest).toBe(previous.attachment.digest);
+    }
+    const result = await client.call("projects.readFile", { cwd: "/sandbox/space", relativePath: "release-proof.txt" }, 180_000);
+    expect(result?._tag).toBe("Success");
+    expect(JSON.stringify(result.value)).toContain("RELEASE_INSTALL_DISK_OK");
   } finally { client.close(); await client.closed; }
 }
 async function fresh() {
@@ -417,21 +423,22 @@ async function fresh() {
     const base = `http://127.0.0.1:${p}`;
     const w = world(`single-${attempt}`, { BASKULE_PORT: p });
     w.dc(["up", "-d"]);
-    await health(w, ["baskule-celld-a", "baskule-celld-b", "baskule-computerd"]);
+    await health(w, ["baskule-workerd-a", "baskule-workerd-b", "baskule-computerd"]);
     await ready(`${base}/version.json`);
     await completeSetup(w, base);
     await createApi({ urls: { loopback: base, front: base }, admin }).adminSession();
     expect(w.dc(["ps", "-a", "--format", "{{.ExitCode}}", "baskule-bootstrap"])).toBe("0");
     writeFileSync(resolve(evidence, `${w.project}.log`), w.dc(["logs", "--no-color"]));
-    pass(`fresh install ${attempt}/3: first up, bucket bootstrap, all services healthy, version and quoted-password admin sign-in`);
+    pass(`fresh install ${attempt}/3: first up, secret generation, all services healthy, version and quoted-password admin sign-in`);
     w.dc(["down", "-v"]);
   }
 }
 async function single() {
-  const base = "http://127.0.0.1:47090";
-  const w = world("single", {});
+  const p = await port();
+  const base = `http://127.0.0.1:${p}`;
+  const w = world("single", { BASKULE_PORT: p });
   w.dc(["up", "-d"]);
-  await health(w, ["baskule-celld-a", "baskule-celld-b", "baskule-computerd"]);
+  await health(w, ["baskule-workerd-a", "baskule-workerd-b", "baskule-computerd"]);
   const llm = await fake(w);
   const result = await exercise(w, base, llm.endpoint);
   const secrets = secretHash(w);
@@ -442,25 +449,28 @@ async function single() {
   await persisted(base, result);
   writeFileSync(resolve(run, "single-proof.json"), JSON.stringify({ ...result, directory: w.directory, instance: JSON.parse(w.dc(["config", "--format", "json"])).services["baskule-computerd"].environment.COMPUTERD_INSTANCE }), { mode: 0o600 });
   command(["rm", "-f", llm.name]); containers.delete(llm.name);
-  // Use exactly the documented stop/backup/start operations from the install directory.
+  expect(() => w.dc(["run", "--rm", "-T", "backup"])).toThrow("Stop workerd, the bundled bucket and this installation's computers before backup");
+  // Use the documented stop/backup/start operations from the install directory.
   w.dc(["down"]);
+  const runningComputers = command(["ps", "-q", "--filter", "label=baskule.managed=true", "--filter", `label=baskule.instance=${w.project}`]).split(/\s+/).filter(Boolean);
+  if (runningComputers.length) command(["stop", ...runningComputers]);
   const backup = resolve(evidence, "single-backup.tar.gz");
   w.dc(["run", "--rm", "-T", "backup"], { output: backup });
   w.dc(["up", "-d"]);
-  await health(w, ["baskule-celld-a", "baskule-celld-b", "baskule-computerd"]);
+  await health(w, ["baskule-workerd-a", "baskule-workerd-b", "baskule-computerd"]);
   await ready(`${base}/version.json`);
   await persisted(base, result);
-  pass("single-machine down/up preserves chat and computer disk");
+  pass("single-machine down/up preserves chat, attachment and computer disk");
   w.dc(["down", "-v"]);
   purgeComputers(w);
   w.dc(["run", "--rm", "-T", "restore"], { inputFile: backup });
   w.dc(["up", "-d"]);
-  await health(w, ["baskule-celld-a", "baskule-celld-b", "baskule-computerd"]);
+  await health(w, ["baskule-workerd-a", "baskule-workerd-b", "baskule-computerd"]);
   await ready(`${base}/version.json`);
   await persisted(base, result);
   expect(secretHash(w)).toBe(secrets);
   pass("restored secrets match the original volume");
-  pass("single-machine backup restores chat and computer disk into empty volumes");
+  pass("single-machine backup restores chat, attachment and computer disk into empty volumes");
   stopWorld(w);
 }
 function purgeComputers(w) {
@@ -475,9 +485,6 @@ function purgeComputers(w) {
   // `docker inspect` prints [] when the object is missing.
   const [value] = JSON.parse(command(["network", "inspect", network], { allowFailure: true }) || "[]");
   if (value?.Labels?.["baskule.instance"] === instance && Object.keys(value.Containers ?? {}).length === 0) command(["network", "rm", network]);
-  const legacy = service.environment.COMPUTER_LEGACY_VOLUME;
-  if (legacy && command(["volume", "ls", "-q", "--filter", `name=^${legacy}$`])) command(["volume", "rm", legacy]);
-  command(["run", "--rm", "--network", "host", "--user", "0:0", "--cap-drop", "ALL", "--cap-add", "NET_ADMIN", "--read-only", "--tmpfs", "/run", "--entrypoint", "node", service.image, "--input-type=module", "-e", 'import {guardGcScript} from "./src/guard.ts"; import {execFileSync} from "node:child_process"; execFileSync("sh", ["-ec", guardGcScript()], {stdio:"inherit"});']);
 }
 async function restoreOnly() {
   if (!process.argv[3]) throw new Error("Pass the private single-proof.json path");
@@ -496,7 +503,6 @@ async function restoreOnly() {
 try {
   if (target === "all" || target === "https") await https();
   if (target === "all" || target === "proxy") await proxy();
-  if (target === "all" || target === "external") await external();
   if (target === "fresh") await fresh();
   if (target === "restore") await restoreOnly();
   if (target === "all" || target === "single") await single();
@@ -509,7 +515,5 @@ try {
     // Best effort: a cleanup failure must not hide the test failure or skip the remaining cleanup.
     try { purgeComputers(w); } catch (error) { console.error(`computer cleanup failed for ${w.project}: ${error.message}`); }
   }
-  for (const [name, kind] of containers) if (kind === "storage") command(["rm", "-f", name], { allowFailure: true });
-  for (const volume of fixtureVolumes) command(["volume", "rm", volume], { allowFailure: true });
   for (const image of fixtureImages) command(["image", "rm", image], { allowFailure: true });
 }

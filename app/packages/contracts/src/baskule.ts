@@ -195,7 +195,7 @@ export interface BaskuleTranscriptionResult {
   text: string;
 }
 
-export const BASKULE_MANAGEMENT_DESTINATIONS = [
+const BASKULE_MANAGEMENT_DESTINATIONS = [
   "/settings/password",
   "/settings/spaces",
   "/settings/plugins",

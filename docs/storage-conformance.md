@@ -1,25 +1,7 @@
-# S3 conditional-write compatibility
+# Workerd bucket requirements
 
-Baskule requires an S3-compatible bucket that atomically enforces `If-Match` and
-`If-None-Match` writes. [celld](https://github.com/denoland/celld), the underlying runtime,
-uses these operations for cell leases. Accepting a conditional write without enforcing
-its condition can let two nodes hold the same cell. Upload/download tests are insufficient.
+A workerd cluster needs a dedicated bucket or prefix. Compose creates a RustFS bucket by default. An external S3-compatible bucket must provide atomic `If-Match` and `If-None-Match` writes with reliable ETags. Give workerd permission to list, read, write and delete objects under the installation prefix. Enable versioning where the provider supports it and keep independent backups of the entire prefix.
 
-Run `celld diagnose` with the installation's configured bucket and credentials.
+Workerd verifies the bucket's conditional-write behavior at startup and refuses to become ready when it fails. Check the runtime logs for the failing precondition and query the private peer listener's `/ready` endpoint before sending traffic. Treat an untested S3-compatible product as unverified until both startup validation and a live failover check pass.
 
-For Compose, run from the installation directory:
-
-```sh
-docker compose exec baskule-celld-a sh -ec 'celld diagnose --json --bucket "$CELLD_BUCKET" --endpoint "$S3_ENDPOINT" --region "$AWS_REGION"'
-```
-
-For Kubernetes, replace the namespace and pod name if needed:
-
-```sh
-kubectl -n baskule exec baskule-celld-0 -- sh -ec 'celld diagnose --json --bucket "$CELLD_BUCKET" --endpoint "$S3_ENDPOINT" --region "$AWS_REGION"'
-```
-
-The `bucket conditional write` check must report `ok` before using the bucket.
-
-GCS's S3 XML API and Garage do not enforce the conditional-write semantics celld needs.
-This does not evaluate celld's separate native GCS backend; Baskule uses S3.
+See the [workerd cluster announcement](https://developers.cloudflare.com/changelog/post/2026-12-03-workerd-self-hosted-durable-objects/) and [Baskule runtime operations](runtime.md).

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Platform integration checks against a running celld dev (see test/integration.sh). Node >= 22 (fetch, WebSocket).
+// Platform integration checks against a running workerd (see test/integration.sh). Node >= 22 (fetch, WebSocket).
 //   node test/integration/run.mjs http://127.0.0.1:47620 phase1|phase2
 //   node test/integration/run.mjs http://127.0.0.1:47620 phase1 --only transcriptions
 import { waitFor } from "../../src/space/test/rpc-client.mjs";
@@ -103,7 +103,7 @@ async function transcriptions(admin) {
       uploads.push({ path: request.url, method: request.method, authorization: request.headers.authorization,
         model: form.get("model"), format: form.get("response_format"), filename: file?.name, type: file?.type, audio: await file?.text() });
       response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ text: "  Recorded through celld.  " }));
+      response.end(JSON.stringify({ text: "  Recorded through workerd.  " }));
     } catch {
       response.writeHead(400);
       response.end("invalid multipart");
@@ -124,7 +124,7 @@ async function transcriptions(admin) {
       method: "POST", headers, body: new Uint8Array(BASKULE_TRANSCRIPTION_MAX_BYTES + 1),
     });
     const tooLarge = await oversized.json();
-    check("transcriptions: real celld multipart forwarding and upload cap", text === JSON.stringify({ text: "Recorded through celld." }) &&
+    check("transcriptions: real workerd multipart forwarding and upload cap", text === JSON.stringify({ text: "Recorded through workerd." }) &&
       JSON.stringify(uploads) === JSON.stringify([{ path: "/audio/transcriptions", method: "POST", authorization: `Bearer ${key}`,
         model: "fake-transcribe", format: "json", filename: "audio.webm", type: "audio/webm;codecs=opus", audio: "small fake recording" }]) &&
       oversized.status === 413 && tooLarge.error === "audio_too_large", JSON.stringify({ status: recording.status, text, uploads, oversized: oversized.status, tooLarge }));
@@ -238,8 +238,10 @@ async function phase1() {
   const alice2 = await signIn("alice@it.test", "it-user-password-1");
   const wsP = await openWs(`/s/${alicePersonal}/ws`, { cookie: alice2.cookie, origin: ORIGIN });
   const so = await req("POST", "/auth/sign-out", { cookie: alice2.cookie, body: {} });
+  const signedOutSession = await req("GET", "/api/baskule/me", { cookie: alice2.cookie });
+  const revoked = await req("GET", `/s/${alicePersonal}/_echo/last-revoke`, { cookie: alice.cookie });
   const cp = await within(wsP.closed, 5000);
-  check("sign-out closes that session's socket", so.status === 200 && cp?.code === 4401, JSON.stringify(cp));
+  check("sign-out closes that session's socket", so.status === 200 && cp?.code === 4401, JSON.stringify({ status: so.status, error: so.json?.error, close: cp, sessionStatus: signedOutSession.status, matchingRevocation: revoked.json?.sessionId === alice2.sessionId }));
   check("sign-out sends Clear-Site-Data", so.headers.get("clear-site-data")?.includes("storage"));
   check("signed-out cookie → 401", (await req("GET", `/s/${alicePersonal}/`, { cookie: alice2.cookie })).status === 401);
   check("other session of alice unaffected", wsA.ws.readyState === WebSocket.OPEN && (await req("GET", "/api/baskule/me", { cookie: alice.cookie })).status === 200);

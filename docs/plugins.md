@@ -105,7 +105,7 @@ token survives a vendor outage; only a refused grant ends the sign-in.
 
 ## Network and storage
 
-Plugin requests leave from celld, not from computers, so computer egress rules do not apply to them. Outbound
+Plugin requests leave from workerd, not from computers, so computer egress rules do not apply to them. Outbound
 plugin, sign-in and catalog requests use HTTPS to public addresses (an administrator's MCP server may use a
 private one), never follow redirects, and keep MCP traffic on the server's origin. These checks inspect URLs, not
 DNS answers: deployment egress rules must deny private destinations for public names. Values, client secrets,

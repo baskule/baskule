@@ -12,7 +12,7 @@ export interface PiSessionFiles {
 }
 
 export const makePiSessionFiles = (
-  storage: DoSqlStorage,
+  storage: DoSqlStorage & { transactionSync<T>(write: () => T): T },
   sql: SqlClient,
   baseDir: string,
 ): PiSessionFiles => {
@@ -51,6 +51,24 @@ export const makePiSessionFiles = (
           throw new Error(`Pi session already exists at ${path}`);
         await files.primitives.writeAll(path, bytes);
       }),
-    append: (path, bytes) => persist(path, async () => files.homeSync.append(path, bytes)),
+    async append(path, bytes) {
+      check(path);
+      const parent = path.slice(0, path.lastIndexOf("/"));
+      // The savepoint keeps the chunk and file size atomic and can join the implicit
+      // SQLite transaction. Workerd still holds its output gate until that commit.
+      const appended = await Effect.runPromise(
+        Effect.scoped(
+          sql.reserve.pipe(
+            Effect.map(() => {
+              if (files.homeSync.stat(parent)?.type !== "Directory") return false;
+              storage.transactionSync(() => files.homeSync.append(path, bytes));
+              return true;
+            }),
+          ),
+        ),
+        { scheduler: new Scheduler.MixedScheduler("sync") },
+      );
+      if (!appended) await persist(path, async () => files.homeSync.append(path, bytes));
+    },
   };
 };

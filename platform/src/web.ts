@@ -1,11 +1,12 @@
 import type { WebEnv } from "./env";
 import { withCacheControl } from "./shared/cache";
-import { WELL_KNOWN_PATH } from "./shared/contract";
+import backendPaths from "./shared/backend-paths.json";
 import { json } from "./shared/http";
 
 export function isBackendPath(path: string): boolean {
-  return path === "/auth" || path.startsWith("/auth/") || path === WELL_KNOWN_PATH ||
-    path === "/api" || path.startsWith("/api/") || path === "/s" || path.startsWith("/s/") || path.startsWith("/hooks/");
+  return backendPaths.some((pattern) => pattern.endsWith("*")
+    ? path.startsWith(pattern.slice(0, -1))
+    : path === pattern);
 }
 
 export default {

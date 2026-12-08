@@ -1,6 +1,6 @@
 import { fakeOAuth } from "../fixtures/oauth.mjs";
 
-/** Worker→ControlCell plugin wiring on celld: preview probing, install, member sign-in with PKCE and per-call credentials. */
+/** Worker→ControlCell plugin wiring on workerd: preview probing, install, member sign-in with PKCE and per-call credentials. */
 export async function checkPlugins(req, check, admin, alice) {
   const f = await fakeOAuth();
   f.state.shortLived = true;
@@ -10,7 +10,7 @@ export async function checkPlugins(req, check, admin, alice) {
   try {
     const ref = { kind: "custom", server: { displayName: "Fixture docs", url: f.resource, auth: "oauth" } };
     const preview = await req("POST", `${API}/admin/plugins/preview`, { ...A, body: { ref } });
-    check("preview probes the server's sign-in on celld", preview.status === 200 && preview.json.servers[0].auth.kind === "oauth" && preview.json.servers[0].auth.registration === "dynamic", preview.text);
+    check("preview probes the server's sign-in on workerd", preview.status === 200 && preview.json.servers[0].auth.kind === "oauth" && preview.json.servers[0].auth.registration === "dynamic", preview.text);
     check("members cannot preview plugins", (await req("POST", `${API}/admin/plugins/preview`, { ...U, body: { ref } })).status === 403);
     const installed = await req("POST", `${API}/admin/plugins`, { ...A, body: { ref, digest: preview.json.digest, access: { kind: "everyone" }, values: {} } });
     check("custom OAuth server installed for everyone and ready", installed.status === 201 && installed.json.status === "ready", installed.text);
@@ -26,7 +26,7 @@ export async function checkPlugins(req, check, admin, alice) {
     const stolen = await req("GET", callback.pathname + callback.search, A);
     check("sign-in state is bound to the member who started it", stolen.status === 302 && stolen.headers.get("location").includes("code=invalid_request"));
     const done = await req("GET", callback.pathname + callback.search, U);
-    check("real ControlCell exchanges the PKCE code on celld", done.status === 302 && done.headers.get("location").includes("connection=connected") && f.state.exchanges === 1, done.text);
+    check("real ControlCell exchanges the PKCE code on workerd", done.status === 302 && done.headers.get("location").includes("connection=connected") && f.state.exchanges === 1, done.text);
     check("callback state is single-use", (await req("GET", callback.pathname + callback.search, U)).headers.get("location").includes("code=invalid_request"));
     f.state.shortLived = false;
     const called = await invoke();

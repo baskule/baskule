@@ -11,19 +11,20 @@ interface SocketTag {
 }
 
 export class EchoSpaceCell extends DurableObject<{ CONTROL: ControlNamespace }> {
+  private readonly sockets = new Map<WebSocket, SocketTag>();
+
   /** Reference use of the 60 s recheck: an alarm while sockets are open. */
   private async recheck() {
     const spaceId = (await this.ctx.storage.get<string>("spaceId")) ?? "";
-    const sockets = this.ctx.getWebSockets().flatMap((ws) => {
-      const t = ws.deserializeAttachment() as SocketTag | null;
-      return t ? [{ ...t, close: (c: number, r: string) => ws.close(c, r) }] : [];
-    });
+    const sockets = [...this.sockets].map(([ws, tag]) => ({
+      ...tag, close: (code: number, reason: string) => ws.close(code, reason),
+    }));
     return recheckSockets(this.env.CONTROL, spaceId, sockets);
   }
 
   async alarm() {
     try { await this.recheck(); } catch (e) { console.warn(`recheck: ${e}`); }
-    if (this.ctx.getWebSockets().length) await this.ctx.storage.setAlarm(Date.now() + RECHECK_INTERVAL_MS);
+    if (this.sockets.size) await this.ctx.storage.setAlarm(Date.now() + RECHECK_INTERVAL_MS);
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -33,14 +34,12 @@ export class EchoSpaceCell extends DurableObject<{ CONTROL: ControlNamespace }> 
     if (url.pathname === "/_echo/recheck") return Response.json(await this.recheck());
     if (url.pathname === SPACE_CONTROL.status) {
       const stops = (await this.ctx.storage.get<number>("stops")) ?? 0;
-      return Response.json({ awake: true, sockets: this.ctx.getWebSockets().length, activeRuns: 0, computer: stops ? "stopped" : null, stops });
+      return Response.json({ awake: true, sockets: this.sockets.size, activeRuns: 0, computer: stops ? "stopped" : null, stops });
     }
     if (url.pathname === SPACE_CONTROL.revoke && req.method === "POST") {
       const r = (await req.json()) as RevokeRequest;
       let closed = 0;
-      for (const ws of this.ctx.getWebSockets()) {
-        const t = ws.deserializeAttachment() as SocketTag | null;
-        if (!t) continue;
+      for (const [ws, t] of this.sockets) {
         if ((r.userId && t.userId === r.userId) || (r.sessionId && t.sessionId === r.sessionId)) {
           try { ws.close(4401, "revoked"); } catch {}
           closed++;
@@ -55,7 +54,7 @@ export class EchoSpaceCell extends DurableObject<{ CONTROL: ControlNamespace }> 
       return Response.json({ stopped: true });
     }
     if (url.pathname === SPACE_CONTROL.delete && req.method === "POST") {
-      for (const ws of this.ctx.getWebSockets()) try { ws.close(4410, "space deleted"); } catch {}
+      for (const ws of this.sockets.keys()) try { ws.close(4410, "space deleted"); } catch {}
       await this.ctx.storage.deleteAll();
       return Response.json({ deleted: true });
     }
@@ -67,9 +66,16 @@ export class EchoSpaceCell extends DurableObject<{ CONTROL: ControlNamespace }> 
     if (req.headers.get("upgrade")?.toLowerCase() === "websocket") {
       const pair = new WebSocketPair();
       const [client, server] = [pair[0], pair[1]];
-      this.ctx.acceptWebSocket(server);
+      server.accept();
+      if (identity) this.sockets.set(server, { userId: identity.userId, sessionId: identity.sessionId });
+      server.addEventListener("message", event => {
+        const message = event.data;
+        server.send(JSON.stringify({ echo: typeof message === "string" ? message : `<${message.byteLength} bytes>` }));
+      });
+      const remove = () => this.sockets.delete(server);
+      server.addEventListener("close", remove);
+      server.addEventListener("error", remove);
       if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + RECHECK_INTERVAL_MS);
-      if (identity) server.serializeAttachment({ userId: identity.userId, sessionId: identity.sessionId } satisfies SocketTag);
       server.send(JSON.stringify({ hello: true, identity, base: req.headers.get(BASE_HEADER) }));
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -87,11 +93,4 @@ export class EchoSpaceCell extends DurableObject<{ CONTROL: ControlNamespace }> 
     });
   }
 
-  async webSocketMessage(ws: WebSocket, msg: string | ArrayBuffer) {
-    ws.send(JSON.stringify({ echo: typeof msg === "string" ? msg : `<${msg.byteLength} bytes>` }));
-  }
-
-  async webSocketClose(ws: WebSocket, code: number, reason: string) {
-    try { ws.close(code, reason); } catch {}
-  }
 }

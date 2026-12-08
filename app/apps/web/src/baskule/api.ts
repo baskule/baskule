@@ -1,5 +1,6 @@
 import { m as resolveMessage } from "../i18n/messages";
 import { msg } from "gt-react";
+import { takeStartupMe } from "./startup";
 
 // baskule: typed client for the Baskule front (Worker + ControlCell).
 // Same origin, cookie session (Better Auth at `/auth/*`); our API at `/api/baskule/*`.
@@ -278,7 +279,8 @@ export async function request<T>(
 ): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    const initial = method === "GET" ? takeStartupMe(path) : undefined;
+    response = (await initial) ?? await fetch(path, {
       method,
       ...(signal ? { signal } : {}),
       credentials: "same-origin",

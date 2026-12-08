@@ -42,7 +42,6 @@ import { type IgnoreDecision, type IgnoreFile, parseIgnoreFile } from "./IgnoreP
 
 // fff-node's native library stays external; single-executables require disk packages instead of importing them.
 const requireForFff = NodeModule.createRequire(import.meta.url);
-const { FileFinder } = requireForFff("@ff-labs/fff-node") as typeof import("@ff-labs/fff-node");
 
 // A glob intersects existing extension constraints; fff ORs bare `*.ext` constraints together.
 const IMAGE_SEARCH_CONSTRAINT = `**/*.{${PROJECT_FAVICON_EXTENSIONS.map((extension) =>
@@ -670,14 +669,18 @@ const createFinder = Effect.fn("WorkspaceSearchIndex.createFinder")(function* (
   variant: WorkspaceSearchIndexVariant,
 ) {
   const result = yield* Effect.try({
-    try: () =>
-      FileFinder.create({
+    try: () => {
+      const { FileFinder } = requireForFff(
+        "@ff-labs/fff-node",
+      ) as typeof import("@ff-labs/fff-node");
+      return FileFinder.create({
         basePath: cwd,
         disableMmapCache: true,
         // Content indexing costs CPU/memory; path-only consumers use the lightweight index.
         disableContentIndexing: variant !== "content",
         aiMode: false,
-      }),
+      });
+    },
     catch: (cause) =>
       new WorkspaceSearchIndexCreateFailed({
         cwd,

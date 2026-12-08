@@ -1,6 +1,6 @@
 // baskule: build one workerd ESM bundle; run from apps/server:
 // node src/baskule/workerd/build.mjs [--minify] [--out <file>]
-// Missing celld built-ins and proper-lockfile use shims; host-only modules use TRIM stubs below.
+// Host-only modules use the TRIM substitutions below.
 // Other node:* modules stay external for nodejs_compat. Effect spans retain their explicit operation names.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -21,15 +21,6 @@ const outfile =
     : NodePath.resolve(args[outIndex + 1]);
 const minify = args.includes("--minify");
 
-const SHIMS = {
-  module: "module.js",
-  os: "os.js",
-  process: "process.js",
-  net: "net.js",
-  perf_hooks: "perf_hooks.js",
-  sea: "sea.js",
-  url: "url.js",
-};
 // Host-bound modules replaced by a stub in ./trim (same exports and service keys, inert implementation): path of
 // the real module, relative to apps/server → stub file in ./trim. Each stub's header says why it is safe.
 const TRIM = {
@@ -37,6 +28,7 @@ const TRIM = {
   "src/policy/ManagedPolicy.ts": "ManagedPolicy.ts",
   "src/provider/DocumentText.ts": "DocumentText.ts",
   "src/terminal/Manager.ts": "TerminalManager.ts",
+  "src/terminal/NodePtyAdapter.ts": "NodePtyAdapter.ts",
   "src/preview/ServerBrowser.ts": "ServerBrowser.ts",
   "src/device/DeviceService.ts": "DeviceService.ts",
   "src/device/DeviceHubProxy.ts": "DeviceHubProxy.ts",
@@ -53,17 +45,13 @@ const trimmedNames = [
 const TRIM_FILTER = new RegExp(`/(${trimmedNames.join("|")})$`);
 const trimmedHits = new Set();
 const NODE_BUILTIN =
-  /^(node:[a-z0-9_/]+|(assert|async_hooks|buffer|child_process|cluster|constants|crypto|dgram|diagnostics_channel|dns|dns\/promises|events|fs|fs\/promises|http|http2|https|inspector|path|path\/posix|path\/win32|punycode|querystring|readline|stream|stream\/promises|stream\/web|string_decoder|timers|timers\/promises|tls|tty|util|util\/types|v8|vm|worker_threads|zlib))$/;
+  /^(node:[a-z0-9_/]+|(assert|async_hooks|buffer|child_process|cluster|constants|crypto|dgram|diagnostics_channel|dns|dns\/promises|events|fs|fs\/promises|http|http2|https|inspector|module|os|process|net|perf_hooks|sea|url|path|path\/posix|path\/win32|punycode|querystring|readline|stream|stream\/promises|stream\/web|string_decoder|timers|timers\/promises|tls|tty|util|util\/types|v8|vm|worker_threads|zlib))$/;
 
 const substitutions = {
   name: "baskule-workerd",
   setup(build) {
-    build.onResolve({ filter: /^(node:)?(module|os|process|net|perf_hooks|sea|url)$/ }, (a) => {
-      const name = a.path.replace(/^node:/, "");
-      return { path: NodePath.join(here, "shims", SHIMS[name]) };
-    });
-    build.onResolve({ filter: /^proper-lockfile$/ }, () => ({
-      path: NodePath.join(here, "shims/lockfile.js"),
+    build.onResolve({ filter: /^(node:)?(sea|perf_hooks)$/ }, (args) => ({
+      path: NodePath.join(here, "shims", args.path.replace(/^node:/, "") + ".js"),
     }));
     // Stubs are swapped at load time, so every import of the real module (relative or through a package
     // export) gets the stub, and the stub's own imports resolve from ./trim.
@@ -103,6 +91,8 @@ const result = await esbuild.build({
   logOverride: { "import-is-undefined": "error" },
   plugins: [substitutions, nativeEffectContinuations, hostedComposition, sharedHttpCodecs],
   define: {
+    BASKULE_WORKERD: "true",
+    "import.meta.url": '"file:///baskule/app/space-cell.js"',
     "import.meta.dirname": '"/baskule/app"',
     "import.meta.filename": '"/baskule/app/space-cell.js"',
   },

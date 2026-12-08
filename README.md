@@ -48,8 +48,8 @@ What Baskule connects to in your environment:
 | Model | OpenAI, Anthropic, Mistral, or any OpenAI-compatible endpoint, including your own private local model. |
 | Sign-in | Google, Microsoft, GitHub or any OIDC provider, or passwords. |
 | Tools | Plugins from the Cursor and xAI catalogs, GitHub, any MCP server, Composio or Pipedream, with each person's own sign-in or the organization's key. |
-| Storage | All data lives in one S3-compatible bucket, or on the machine's disk. |
-| Network | One HTTP port, behind your HTTPS reverse proxy. |
+| Storage | Platform data lives in a shared S3-compatible bucket. Compose includes RustFS by default. Computers keep separate disks. |
+| Network | Built-in HTTPS is recommended. An existing HTTPS reverse proxy can forward to the HTTP edge. |
 | Monitoring | OpenTelemetry traces. |
 
 ## Install

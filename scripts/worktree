@@ -37,7 +37,7 @@ step() {
 help() {
   cat <<'HELP'
 Usage: scripts/worktree <setup|runtime|host-init|--help>
-  host-init  Install checksum-verified Node, celld 0.6.3 and pnpm (pins in env.sh);
+  host-init  Install checksum-verified Node, workerd v1.20261202.1 and pnpm (pins in env.sh);
              create shared caches. Safe to repeat or run concurrently.
   setup      Ensure host tools, link .tools and attach shared dependencies.
   runtime    Also build SpaceCell for local app/Worker/SpaceCell/agent checks.
@@ -67,24 +67,7 @@ host_init() {
       TEMP=
     fi
     export PATH="$TOOLS/$NODE/bin:$PATH"
-    # Extract and validate the digest-pinned official celld image layer without Docker.
-    local image=ghcr.io/denoland/celld:0.6.3@sha256:22bca1b40a9e4c434cc149d8913d7eaafa9792961a8c05f9fecf921d416216dc
-    local layer=68df9b662f9fc236b0d3a77b66301b9f27fd1967642894dbff9ef284d1c0a564
-    if [[ ! -x $TOOLS/bin/celld || $(cat "$TOOLS/bin/celld.source" 2>/dev/null) != "$image" ]]; then
-      TEMP=$(mktemp -d "$TOOLS/.celld-install.XXXXXX")
-      trap 'rm -rf "$TEMP"' EXIT
-      local token
-      token=$(curl -fsS --retry 3 'https://ghcr.io/token?scope=repository:denoland/celld:pull' | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
-      curl -fsSL --retry 3 -H "Authorization: Bearer $token" -o "$TEMP/layer.tgz" "https://ghcr.io/v2/denoland/celld/blobs/sha256:$layer"
-      echo "$layer  $TEMP/layer.tgz" | sha256sum -c --quiet
-      tar -xzf "$TEMP/layer.tgz" -C "$TEMP" usr/local/bin/celld
-      chmod 755 "$TEMP/usr/local/bin/celld"
-      [[ $("$TEMP/usr/local/bin/celld" --version) = *0.6.3* ]]
-      mv "$TEMP/usr/local/bin/celld" "$TOOLS/bin/celld"
-      printf '%s\n' "$image" > "$TOOLS/bin/celld.source"
-      rm -rf "$TEMP"
-      TEMP=
-    fi
+    "$ROOT/scripts/install-workerd.sh" "$TOOLS/bin/workerd"
     if [[ ! -x $TOOLS/$BASKULE_PNPM/node_modules/.bin/pnpm ]]; then
       npm install --prefix "$TOOLS/$BASKULE_PNPM" --prefer-offline --no-audit --no-fund "pnpm@$PNPM_VERSION"
     fi

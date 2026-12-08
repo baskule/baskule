@@ -81,6 +81,19 @@ const decodeEnvironmentHttpCommonError = Schema.decodeUnknownEffect(
 
 const isShellResumable = Schema.is(OrchestrationV2ShellResumable);
 
+const decodeShellAnswer = (json: unknown): Effect.Effect<ShellHttpAnswer, Schema.SchemaError> => {
+  if (isShellResumable(json)) return Effect.succeed(json);
+  const projectIdentities =
+    Predicate.isObject(json) && typeof json.projectIdentities === "string"
+      ? json.projectIdentities
+      : undefined;
+  return decodeShellSnapshotDeferringPullRequests(json).pipe(
+    Effect.map((snapshot) =>
+      projectIdentities === undefined ? snapshot : { ...snapshot, projectIdentities },
+    ),
+  );
+};
+
 const decodeShellSnapshotResponse = (
   response: HttpClientResponse.HttpClientResponse,
 ): Effect.Effect<
@@ -88,20 +101,7 @@ const decodeShellSnapshotResponse = (
   HttpClientError.HttpClientError | Schema.SchemaError | EnvironmentHttpCommonError
 > => {
   if (response.status === 200) {
-    return response.json.pipe(
-      Effect.flatMap((json): Effect.Effect<ShellHttpAnswer, Schema.SchemaError> => {
-        if (isShellResumable(json)) return Effect.succeed(json);
-        const projectIdentities =
-          Predicate.isObject(json) && typeof json.projectIdentities === "string"
-            ? json.projectIdentities
-            : undefined;
-        return decodeShellSnapshotDeferringPullRequests(json).pipe(
-          Effect.map((snapshot) =>
-            projectIdentities === undefined ? snapshot : { ...snapshot, projectIdentities },
-          ),
-        );
-      }),
-    );
+    return response.json.pipe(Effect.flatMap(decodeShellAnswer));
   }
   const statusError = new HttpClientError.HttpClientError({
     reason: new HttpClientError.StatusCodeError({ request: response.request, response }),
@@ -125,7 +125,9 @@ export class ShellSnapshotLoader extends Context.Service<
   }
 >()("@t3tools/client-runtime/state/shellSnapshotHttp/ShellSnapshotLoader") {}
 
-export const layer: Layer.Layer<ShellSnapshotLoader, never, HttpClient.HttpClient> = Layer.effect(
+export const layerWithStartupSnapshot = (
+  takeStartupSnapshot?: (prepared: PreparedConnection, options?: ShellSnapshotOptions) => unknown,
+): Layer.Layer<ShellSnapshotLoader, never, HttpClient.HttpClient> => Layer.effect(
   ShellSnapshotLoader,
   Effect.gen(function* () {
     const httpClient = yield* HttpClient.HttpClient;
@@ -136,8 +138,13 @@ export const layer: Layer.Layer<ShellSnapshotLoader, never, HttpClient.HttpClien
       RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
     );
     return ShellSnapshotLoader.of({
-      load: Effect.fn("ShellSnapshotLoader.load")(function (prepared, options) {
-        return fetchEnvironmentShellSnapshot({
+      load: Effect.fn("ShellSnapshotLoader.load")(function* (prepared, options) {
+        const startup = takeStartupSnapshot?.(prepared, options);
+        if (startup !== undefined) {
+          const decoded = yield* decodeShellAnswer(startup).pipe(Effect.option);
+          if (Option.isSome(decoded)) return decoded;
+        }
+        return yield* fetchEnvironmentShellSnapshot({
           prepared,
           signer,
           remoteAuthorization,
@@ -158,3 +165,5 @@ export const layer: Layer.Layer<ShellSnapshotLoader, never, HttpClient.HttpClien
     });
   }),
 );
+
+export const layer = layerWithStartupSnapshot();

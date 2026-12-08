@@ -1,4 +1,4 @@
-// Worker `baskule`: backend routing and durable objects, reached through baskule-web's service binding:
+// Worker `baskule`: backend routing and durable objects. Caddy forwards installation requests to this Worker.
 //   /auth/*            → Better Auth (ControlCell)
 //   /api/baskule/*    → me, people, spaces, members, invitations, admin (ControlCell)
 //   /s/<spaceId>/*     → Origin check + session + membership on EVERY request and upgrade → SpaceCell(<spaceId>)
@@ -6,23 +6,28 @@
 //   /.well-known/baskule → the instance's discovery document (ControlCell)
 //   anything else      → 404
 import type { Env } from "./env";
+import { timingSafeEqual } from "node:crypto";
 import { BASE_HEADER, CLIENT_IP_HEADER, CONTROL_CELL_NAME, INTERNAL_HEADER, IDENTITY_HEADER, BASKULE_HEADER_PREFIX, WEBHOOK_HEADER, WELL_KNOWN_PATH, spaceBase, type Identity } from "./shared/contract";
 import { encodeIdentity } from "./shared/identity";
 import { SPACE_ID_RE, json, notFound } from "./shared/http";
 import { parseAuthConfig } from "./control/auth-config";
 import { withCacheControl } from "./shared/cache";
+import { beginSocketDrain, spacesWithSockets, SPACE_DRAIN_PATH } from "./space/index";
 
 export { ControlCell } from "./control/index";
 export { SpaceCell } from "./space/index";
 
 const AUTH_COOKIE_PREFIX = /^(?:__Secure-)?baskule\./;
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const RECOVERY_READS = new Set([
+  "/.well-known/t3/environment", "/api/orchestration/shell", "/api/auth/session", "/ws",
+]);
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     let response: Response;
     try {
-      response = await route(req, env) ?? notFound();
+      response = await routeWhileRecovering(req, env) ?? notFound();
     } catch (e) {
       console.error("worker error", e);
       response = json({ error: "internal_error" }, 500);
@@ -31,9 +36,44 @@ export default {
   },
 };
 
+async function routeWhileRecovering(req: Request, env: Env): Promise<Response | null> {
+  const { pathname } = new URL(req.url);
+  const space = pathname.startsWith("/s/") ? splitSpacePath(pathname, "/s/") : null;
+  const recoveringRead = (req.method === "GET" || req.method === "HEAD") &&
+    (pathname === "/api/baskule/me" || (space !== null && RECOVERY_READS.has(space.rest)));
+  if (!recoveringRead) return route(req, env);
+
+  for (let delay = 100; ; delay *= 2) {
+    try {
+      return await route(req, env);
+    } catch (error) {
+      if (delay > 200 || req.signal.aborted || typeof error !== "object" || error === null ||
+          !("retryable" in error) || error.retryable !== true ||
+          ("overloaded" in error && error.overloaded === true)) throw error;
+      // Workerd can lose a peer connection during handoff. Retry only these read paths,
+      // with a fresh stub and a short backoff.
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+}
+
 async function route(req: Request, env: Env): Promise<Response | null> {
   const url = new URL(req.url);
   const p = url.pathname;
+  if (p === "/api/baskule/internal/drain") {
+    const encoder = new TextEncoder();
+    const received = encoder.encode(req.headers.get("authorization") ?? "");
+    const expected = encoder.encode(`Bearer ${env.COMPUTERD_TOKEN}`);
+    if (req.method !== "POST" || url.host !== "127.0.0.1:47091" || !env.COMPUTERD_TOKEN || received.length !== expected.length ||
+        !timingSafeEqual(received, expected)) return notFound();
+    beginSocketDrain();
+    await Promise.all([...spacesWithSockets.keys()].map(async id => {
+      const response = await env.SPACE.getByName(id).fetch(new Request(`http://space${SPACE_DRAIN_PATH}`, { method: "POST" }));
+      await response.body?.cancel();
+      if (!response.ok) throw new Error(`Could not drain space sockets: HTTP ${response.status}`);
+    }));
+    return new Response(null, { status: 204 });
+  }
   if (p === "/auth" || p.startsWith("/auth/")) {
     // OAuth form_post callbacks (including Apple) arrive from the IdP. Better Auth verifies their state.
     const callback = /^\/auth\/callback\/([a-z][a-z0-9-]*)$/.exec(p);

@@ -1,13 +1,13 @@
 # Install Baskule
 
 Use a Linux x86-64 machine with Docker Engine 25+, Compose 2.24.4+, and curl. computerd uses the host Docker socket.
-For several machines, use the [Kubernetes installation](install-kubernetes.md), the only cluster install.
+Compose runs Caddy and two workerd nodes on one machine. Both nodes commit to the same bucket. Caddy serves the web app and sends backend requests to the first ready node. The second node takes over when the first stops. For failover across machines, use Kubernetes. [How recovery works](runtime.md#services-and-storage) · [Kubernetes installation](install-kubernetes.md)
 
 To try one running computer at a time, use at least 2 CPU cores, 8 GiB RAM, and 20 GB free disk.
 Set these limits in `.env` next to the Compose file:
 
 ```dotenv
-CELLD_MEMORY=2g
+WORKERD_MEMORY=2g
 COMPUTER_MEMORY=2Gi
 ```
 
@@ -17,11 +17,10 @@ computers running; the team budget also covers every service reaching its limit.
 Larger tasks or optional services need more RAM.
 
 Start with 20 GB free disk for either size. Released images use about 4.8 GB, and a small tested installation
-used about 0.3 GB in volumes. Allow more for files, backups and their temporary copies, up to 2 GiB of local
-cache per platform node, and retained image sets after updates. Prune old images after verifying an update.
+used about 0.3 GB in volumes. Allow more for files, backups and their temporary copies, and retained
+image sets after updates. Prune old images after verifying an update.
 
-For 0.5.1 and earlier, under `baskule-rustfs` in the downloaded Compose file, change `mem_limit: 1g`
-to `mem_limit: 2g` to avoid out-of-memory restarts.
+The first workerd release starts with an empty installation. See [the cutover procedure](runtime.md#first-installation-on-workerd).
 
 ```sh
 curl -fLO https://github.com/baskule/baskule/releases/latest/download/docker-compose.yml
@@ -54,21 +53,8 @@ To change defaults, create `.env` next to the compose file, uncomment what you n
 #PUBLIC_ORIGINS=https://baskule.example.com
 # SSO example: optional OIDC provider, password sign-in kept on; publicOrigin fixes callback URLs.
 #AUTH_CONFIG='{"version":1,"password":true,"publicOrigin":"https://baskule.example.com","providers":[{"id":"company","type":"oidc","name":"Company","options":{"clientId":"YOUR_CLIENT_ID","clientSecret":"YOUR_CLIENT_SECRET","discoveryUrl":"https://id.example.com/.well-known/openid-configuration"}}]}'
-# External S3 endpoint (default http://baskule-rustfs:47093); uncomment all five S3 settings together.
-#S3_ENDPOINT=https://s3.example.com
-# S3 region (default us-east-1).
-#S3_REGION=us-east-1
-# Shared bucket (default baskule).
-#CELLD_BUCKET_NAME=baskule
-# External S3 access key (default generated local RustFS key).
-#S3_ACCESS_KEY=YOUR_ACCESS_KEY
-# External S3 secret key (default generated local RustFS secret).
-#S3_SECRET_KEY=YOUR_SECRET_KEY
-# Memory cap for each of the two platform nodes (default 3g).
-#CELLD_MEMORY=3g
-# Idle Space eviction defaults to 900 s. Set 0 to preserve disabled eviction on upgrade.
-# Existing installations must choose this explicitly before upgrading.
-#CELLD_IDLE_EVICT_S=900
+# Memory cap for the platform worker (default 3g).
+#WORKERD_MEMORY=3g
 # Memory cap per computer (default 3Gi).
 #COMPUTER_MEMORY=3Gi
 # Trace UI bind (default 127.0.0.1), independent of BASKULE_BIND; requires COMPOSE_PROFILES=traces.
@@ -77,6 +63,15 @@ To change defaults, create `.env` next to the compose file, uncomment what you n
 # Network and DNS for host Docker computers.
 #COMPUTER_NETWORK=${COMPOSE_PROJECT_NAME}-computers
 #COMPUTER_DNS=1.1.1.1,8.8.8.8
+
+# External bucket. Keep the bucket and prefix stable across restarts and deploys.
+#S3_BUNDLED_REPLICAS=0
+#S3_ENDPOINT=https://s3.example.com
+#S3_REGION=us-east-1
+#WORKERD_BUCKET_NAME=baskule
+#S3_PREFIX=baskule-v1
+#S3_ACCESS_KEY=
+#S3_SECRET_KEY=
 ```
 <!-- install-env:end -->
 
@@ -161,9 +156,11 @@ The example above lists common settings. All settings are optional:
 | `PUBLIC_URL` | `https://<BASKULE_DOMAIN>` if set, otherwise `http://127.0.0.1:<BASKULE_PORT>` | Address printed in the setup link |
 | `PUBLIC_ORIGINS` | unset | Additional allowed origins; set for SSO or an untrusted outer proxy |
 | `AUTH_CONFIG` | password sign-in | Authentication JSON; `publicOrigin` fixes SSO callback URLs |
-| `S3_ENDPOINT`, `S3_REGION`, `CELLD_BUCKET_NAME` | local RustFS, `us-east-1`, `baskule` | Shared storage |
+| `S3_ENDPOINT`, `S3_REGION`, `WORKERD_BUCKET_NAME` | local RustFS, `us-east-1`, `baskule` | Shared storage |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | generated local keys | External storage credentials |
-| `CELLD_MEMORY`, `COMPUTER_MEMORY` | `3g`, `3Gi` | Memory caps |
+| `S3_PREFIX` | `baskule-v1` | Dedicated workerd prefix inside the bucket |
+| `S3_BUNDLED_REPLICAS` | `1` | Set to `0` for external S3 or R2 |
+| `WORKERD_MEMORY`, `COMPUTER_MEMORY` | `3g`, `3Gi` | Memory caps |
 | `COMPOSE_PROFILES` | unset | Set `traces` to enable the trace collector |
 | `BASKULE_TRACES_BIND`, `BASKULE_TRACES_PORT` | `127.0.0.1`, `47098` | Trace UI listener, independent of the HTTP and HTTPS edge |
 
@@ -185,14 +182,11 @@ references such as `{"env":"OIDC_SECRET"}` resolve from the optional `.env`. Run
 Switching between anonymous and authenticated modes has no migration. Back up first and follow the release's
 documented steps; existing data must be removed.
 
-## External S3
+Chat file attachments can be up to 100 MiB. If you run another proxy in front of Caddy, allow requests of that size.
 
-Before first start, set all five storage values in the example. The local RustFS container stays idle while the
-platform uses the external endpoint. Bootstrap waits only for that configured endpoint; local RustFS health does
-not block external storage. The bucket must support celld's conditional writes and consistency. Verify it with
-`celld diagnose` as described in [S3 conditional-write compatibility](storage-conformance.md). The bootstrap job
-creates it if absent; pre-create it if credentials forbid creation. Changing buckets selects another
-installation. Computer disks stay local. Back up the external bucket separately.
+## Use an external bucket
+
+Compose creates a RustFS bucket on the Docker host by default. To put the durable data off-host, create an S3-compatible bucket and set `S3_ENDPOINT`, `S3_REGION`, `WORKERD_BUCKET_NAME`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY` in your private `.env`. Set `S3_BUNDLED_REPLICAS=0` and give the installation a dedicated `S3_PREFIX`. The bucket must support conditional writes. Enable bucket versioning where supported. [Bucket requirements](storage-conformance.md)
 
 ## Backup and restore
 
@@ -206,15 +200,13 @@ umask 077
 docker compose run --rm -T backup > backup.tar.gz
 ```
 
-Save the archive, compose file, and optional `.env` off the machine. The archive includes generated secrets,
-local RustFS and every host `baskule-space-*` disk labeled `baskule.managed=true` and
+Save the archive, Compose file, and optional `.env` off the machine. The archive includes generated secrets, the offline RustFS volume for bundled storage, and every host `baskule-space-*` disk labeled `baskule.managed=true` and
 `baskule.instance=$COMPUTERD_INSTANCE`. Compose defaults the instance to its project name;
-keep that name (or an explicit `COMPUTERD_INSTANCE`) unchanged on restore. Node caches are
-disposable. Snapshot external S3 separately while services are stopped. Protect backups like credentials.
-Start again with `docker compose up -d`.
+keep that name (or an explicit `COMPUTERD_INSTANCE`) unchanged on restore. Protect backups like credentials.
+With external storage, also copy the entire configured bucket prefix to separate storage while workerd is stopped. Use your provider's backup tool or copy the prefix to a separate bucket. Preserve object keys and metadata, including attachment content types. Then start Compose again.
 
 To restore, place the saved compose file and optional `.env` in a directory whose destination volumes are empty.
-Restore external S3 first if used, then run:
+For external storage, restore the saved prefix to an empty destination prefix before starting the services. Run these commands:
 
 ```sh
 docker compose run --rm -T restore < backup.tar.gz
@@ -223,7 +215,7 @@ docker compose up -d
 
 Restore refuses nonempty platform volumes and any existing destination disk name. It recreates
 disks with their original names and labels and preserves numeric owners, modes and symlinks.
-Stop computer containers as well as Compose services before backup; they are managed outside Compose.
+The jobs refuse to proceed while workerd, the bundled bucket, or this installation’s computers are running. Computer containers are managed outside Compose.
 Backup and restore mount the Docker socket read-only, which still grants Docker API administration.
 They use temporary network-disabled containers, removed on exit, and temporary local archive space
 large enough for all disks. Only standard local Docker volumes are supported for restore.
@@ -235,78 +227,38 @@ other computer files are temporary. Restore the same release before updating.
 Read release notes for migrations and the declared client/server compatibility window. Back up first and keep
 the old compose file with the backup. Release notes list changes that cannot migrate existing data, with the affected data and deployment steps. Follow them before updating.
 
-For 0.5.1 and earlier, under `baskule-rustfs`, change `mem_limit: 1g` to `mem_limit: 2g` in the downloaded
-Compose file. Re-downloading those versions resets this edit. Apply it again before `docker compose up -d`.
-
 ```sh
 curl -fLO https://github.com/baskule/baskule/releases/latest/download/docker-compose.yml
-docker compose up -d --remove-orphans
+docker compose pull
+for peer in baskule-workerd-b baskule-workerd-a; do
+  docker compose up -d --wait --wait-timeout 120 --no-deps "$peer" || exit
+done
+docker compose run --rm --no-deps baskule-bootstrap
+docker compose up -d --no-deps baskule-computer-image baskule-computerd
 ```
 
-The compose file selects the released version. Keep your optional `.env`; no version edit or secret regeneration
-is needed. Updates can interrupt chats and commands. Check sign-in and a computer command after reconnecting.
+The loop waits for the standby's `/ready` before replacing the active worker. Caddy stays up and serves the new web files after the bootstrap job publishes them. If a release changes the Caddy configuration, follow its instructions for restarting the edge. Use the rolling procedure for compatible builds and follow the release's upgrade procedure when the workerd binary changes. Check sign-in and a computer command after reconnecting. [Workerd upgrades](runtime.md#upgrading-workerd-installations)
+
 `docker compose down` stops services and retains data. `docker compose down -v` deletes Compose volumes and secrets.
 Computers and their disks are separate: in a source checkout, `deploy/down.sh --purge` also removes
 this installation’s labeled computer containers, disks, and computers network. Use the same
-Compose project name and `COMPUTERD_INSTANCE` as the installation. External S3 is not deleted by Compose.
-To wipe the installation, preserve backups, remove the volumes, empty external S3 if used, then start the new
-release with a fresh setup link.
-
-## Upgrade from 0.5.0
-
-The update command's `--remove-orphans` removes the privileged OpenShell service and its computers before disk migration.
-Keep the `baskule-openshell-docker` Compose volume until every space disk has migrated and its files are verified.
-`COMPUTER_LEGACY_VOLUME` selects this volume; Compose supplies its project-prefixed name. On first ensure, a
-network-disabled helper copies `volumes/baskule-space-<suffix>/_data` to the host disk and writes `.baskule-migrated`.
-
-Backups include migrated computer disks and unmigrated legacy disks. Backup and restore jobs must use the same
-`COMPUTER_LEGACY_VOLUME` as computerd. Restore recreates that store for lazy migration and refuses an existing
-legacy volume. Compose does not mount it, so `docker compose down -v` retains it. Keep a backup and delete the
-volume only after verifying every migrated disk, or as part of a full installation wipe.
+Compose project name and `COMPUTERD_INSTANCE` as the installation.
+To wipe the installation, preserve backups, remove the volumes, then start the release with a fresh setup link.
 
 ## Troubleshooting
 
 - `docker compose ps -a` shows health and one-shot exit status.
-- `docker compose logs setup baskule-bootstrap baskule-deploy` shows setup, storage, and deployment failures.
-- `docker compose logs baskule-celld-a baskule-celld-b` shows platform errors.
+- `docker compose logs setup baskule-bootstrap` shows setup and secret generation failures.
+- `docker compose logs baskule-workerd-a baskule-workerd-b` shows platform errors.
 - `docker compose logs baskule-computerd` shows computer startup errors.
-- A new platform node cannot become healthy before the first deployment. Check the deploy job and S3 first.
+- Both workerd peers report health at `:47092/ready`.
 - A GHCR permission error can come from stale credentials. Run `docker logout ghcr.io`, then retry the pull.
 
-For optional traces, set `COMPOSE_PROFILES=traces`, `BASKULE_CELLD_OTEL=http://baskule-traces:4318`,
+For optional traces, set `COMPOSE_PROFILES=traces` and
 `BASKULE_OTLP_TRACES_URL=http://baskule-traces:4318/v1/traces` in `.env`. The trace UI defaults to `127.0.0.1:47098`;
 `BASKULE_TRACES_BIND` and `BASKULE_TRACES_PORT` change it independently of the edge. Restarting it clears traces.
 Starting with `--profile '*'` is unsupported: it also starts the edge inheritance templates. Use named profiles such as `traces`.
 
-## Idle Space eviction
+## Idle spaces
 
-The default is 900 seconds, as decided under
-[#87](https://github.com/baskule/baskule/issues/87). Helm exposes
-`celld.idleEvictSeconds`. Compose reads `CELLD_IDLE_EVICT_S` from `deploy/.env` or
-the environment, and the worktree stack accepts the same variable through the
-shell, a profile, or `scripts/stack up --set CELLD_IDLE_EVICT_S=900`.
-
-Positive values configure celld's idle-eviction age in seconds. Set the Helm value
-or Compose/stack setting to `0` to disable idle eviction. Helm omits the native
-variable, and the Compose and local celld launchers remove it before starting celld,
-because the native parser accepts only positive seconds or an absent variable.
-
-**Upgrade choice:** previous shipped configurations left idle eviction disabled.
-A plain Helm upgrade adopts the new default and enables eviction after 15 minutes.
-With `helm upgrade --reuse-values`, Helm reuses the previous release's values;
-if `celld.idleEvictSeconds` was absent, it stays absent and eviction stays disabled.
-Set `--set celld.idleEvictSeconds=900` to opt in explicitly, or `0` to disable it.
-With `--reset-values`, Helm adopts the new defaults, including 900 seconds.
-Compose adopts its default unless the operator overrides `CELLD_IDLE_EVICT_S`.
-Before upgrading, the installation operator must choose whether to enable this
-behavior, select another positive age, or preserve disabled eviction with an explicit
-`0`. Existing installations opt in during their authorized rollout; choose explicitly
-instead of relying on how the upgrade command merges values.
-Apply the chosen setting consistently to every node during an authorized rollout.
-
-Eviction frees idle Spaces' per-cell memory and open database connections. A retained
-isolate reuses the evaluated application graph; a fresh heap must compile and
-evaluate it again. Pressure eviction retains no heap. The
-[runtime patch guide](celld-runtime-patch.md#bounded-cell-isolate-retention)
-defines retention eligibility and its memory bounds. Timing results belong in the
-pull requests' verification evidence.
+Workerd can evict ControlCell after ten seconds without active references. SpaceCell uses `preventEviction`. Baskule closes its embedded T3 and Pi runtimes after five minutes without requests, sockets, or active runs. The next request that needs the runtimes boots them from durable storage. [Space lifecycle](runtime.md#space-lifecycle)

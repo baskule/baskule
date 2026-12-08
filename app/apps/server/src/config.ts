@@ -9,6 +9,7 @@ import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import type { OtlpEndpointSource } from "@t3tools/contracts";
+import type { AttachmentFsSync } from "./baskule/attachmentFs.ts";
 import { sweepStalePendingAttachments } from "./attachmentStore.ts";
 import { markNoCopyOnWrite } from "./noCopyOnWrite.ts";
 import {
@@ -64,6 +65,7 @@ export interface DeriveServerPathsOptions {
 export class ServerConfig extends Context.Service<
   ServerConfig,
   ServerDerivedPaths & {
+    readonly attachmentFs?: AttachmentFsSync;
     readonly logLevel: LogLevel.LogLevel;
     readonly traceMinLevel: LogLevel.LogLevel;
     readonly traceTimingEnabled: boolean;
@@ -177,7 +179,10 @@ export const deriveServerPaths = Effect.fn(function* (
   };
 });
 
-export const ensureServerDirectories = Effect.fn(function* (derivedPaths: ServerDerivedPaths) {
+export const ensureServerDirectories = Effect.fn(function* (
+  derivedPaths: ServerDerivedPaths,
+  attachmentFs?: AttachmentFsSync,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
@@ -211,10 +216,13 @@ export const ensureServerDirectories = Effect.fn(function* (derivedPaths: Server
       ),
     );
 
-  const swept = sweepStalePendingAttachments({
-    attachmentsDir: derivedPaths.attachmentsDir,
-    nowMs: yield* Clock.currentTimeMillis,
-  });
+  const swept = sweepStalePendingAttachments(
+    {
+      attachmentsDir: derivedPaths.attachmentsDir,
+      nowMs: yield* Clock.currentTimeMillis,
+    },
+    attachmentFs,
+  );
   if (swept.deleted > 0) {
     yield* Effect.logInfo("Removed expired attachment uploads.", { deleted: swept.deleted });
   }

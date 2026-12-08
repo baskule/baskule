@@ -7,7 +7,7 @@
  */
 
 /** Plain http only where nobody else is on the path: loopback, LAN, Tailscale (100.64.0.0/10), mDNS names. */
-export function isPrivateHost(host: string): boolean {
+function isPrivateHost(host: string): boolean {
   const name = host.replace(/^\[|\]$/g, "").toLowerCase();
   if (name === "localhost" || name.endsWith(".local") || name === "::1") return true;
   if (/^f[cd][0-9a-f]{2}:/.test(name)) return true;

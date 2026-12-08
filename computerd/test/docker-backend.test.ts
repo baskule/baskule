@@ -38,24 +38,12 @@ test("a scoped computerd stops its own computers and nothing once the guard is v
   assert.deepEqual(stopped, []);
 });
 
-test("deleting a space removes its legacy copies, container and disk", async () => {
-  const requests: { method: string; path: string; body?: any }[] = [];
+test("deleting a space removes its container and disk", async () => {
+  const requests: string[] = [];
   const backend = stub({
-    legacyVolume: "legacy", guardImage: "computerd",
-    request: async (method: string, path: string, body?: any) => {
-      requests.push({ method, path, body });
-      if (path === "/containers/create") return { Id: "helper" };
-      if (path.includes("/wait?")) return { StatusCode: 0 };
-      return null;
-    },
+    request: async (method: string, path: string) => { requests.push(`${method} ${path}`); },
   });
-  const result = await backend.remove("os-scoped", "baskule-space-scoped", "baskule-space-legacy");
+  const result = await backend.remove("os-scoped", "baskule-space-scoped");
   assert.deepEqual(result, { machineDeleted: true, diskDeleted: true });
-  const create = requests.find(r => r.path === "/containers/create")!;
-  assert.deepEqual(create.body.Entrypoint.slice(-1), ["baskule-space-legacy"]);
-  assert.equal(create.body.HostConfig.NetworkMode, "none");
-  assert.match(create.body.Entrypoint[2], /_data" "\/legacy\/volumes\/\$1\/_data\.migrated"/);
-  assert.ok(requests.some(r => r.method === "DELETE" && r.path === "/containers/helper?force=true"));
-  assert.ok(requests.some(r => r.method === "DELETE" && r.path.startsWith("/volumes/baskule-space-scoped")));
-  await assert.rejects(backend.remove("os-x", "baskule-space-x", "../escape"), /Invalid legacy disk name/);
+  assert.deepEqual(requests, ["DELETE /containers/os-scoped?force=true", "DELETE /volumes/baskule-space-scoped"]);
 });

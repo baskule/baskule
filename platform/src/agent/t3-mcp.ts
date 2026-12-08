@@ -13,7 +13,6 @@ type Json = Record<string, any>;
 /** The list results cached per space, by method (params-less calls only). */
 const CACHED = new Set(["initialize", "tools/list", "resources/list", "resources/templates/list", "prompts/list"]);
 const CACHE_KEY = "baskule:t3-mcp-cache";
-declare const __BASKULE_T3_BUILD__: string | undefined;
 
 type StoredCache = { build: string; results: Json };
 
@@ -74,6 +73,7 @@ export class T3McpProxy {
     config: { url: string; headers?: Record<string, string> },
     private readonly cache: T3McpCache,
     private readonly log: (l: string) => void = () => {},
+    private readonly upstreamFetch: typeof fetch = fetch,
   ) {
     this.upstream = { url: config.url, headers: config.headers ?? {} };
   }
@@ -87,7 +87,7 @@ export class T3McpProxy {
   }
 
   private post(body: Json, sessionId: string | null, signal?: AbortSignal) {
-    return fetch(this.upstream.url, {
+    return this.upstreamFetch(this.upstream.url, {
       method: "POST",
       headers: {
         ...this.upstream.headers,

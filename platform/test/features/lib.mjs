@@ -221,8 +221,8 @@ export const fakeRequests = async () => (await (await fetch(`${FAKE_LLM}/_fake/r
 
 // ---- dev stack control ------------------------------------------------------------------------------------------
 const STACK_COMMAND = fileURLToPath(new URL("../../../scripts/stack", import.meta.url));
-export function restartCelld() {
-  return execFileSync(STACK_COMMAND, ["restart", "celld"], { encoding: "utf8", timeout: 600_000, env: process.env, stdio: ["ignore", "pipe", "pipe"] });
+export function restartWorkerd() {
+  return execFileSync(STACK_COMMAND, ["restart", "workerd"], { encoding: "utf8", timeout: 600_000, env: process.env, stdio: ["ignore", "pipe", "pipe"] });
 }
 
 /** Admin's live status of a space (SpaceCell /_baskule/status through ControlCell). */

@@ -575,6 +575,50 @@ describe("EnvironmentSupervisor", () => {
     }),
   );
 
+  it.effect("caps hosted space retry delays and wakes on visibility and online changes", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        prepare: () => Effect.fail(transient()),
+      });
+      const entry = {
+        ...TARGET_ENTRY,
+        target: new PrimaryConnectionTarget({ ...TARGET, baskuleSpace: true }),
+      };
+      const supervisor = yield* EnvironmentSupervisor.make(entry, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        const state = yield* awaitState(
+          supervisor.state,
+          (value) => value.phase === "backoff" && value.attempt === attempt,
+        );
+        const delay = (state.retryAt ?? 0) - (yield* Clock.currentTimeMillis);
+        expect(delay).toBeGreaterThanOrEqual(200);
+        expect(delay).toBeLessThanOrEqual(attempt === 1 ? 400 : 1_500);
+        if (attempt < 5) yield* TestClock.adjust(delay);
+      }
+      yield* harness.wake("application-active");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "backoff" && state.attempt === 1,
+      );
+      expect(yield* Ref.get(harness.prepareCount)).toBe(6);
+
+      yield* harness.setNetworkStatus("offline");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "backoff" && state.network === "unknown",
+      );
+      const attemptsBeforeOnline = yield* Ref.get(harness.prepareCount);
+      yield* harness.setNetworkStatus("online");
+      yield* awaitState(
+        supervisor.state,
+        (state) => state.phase === "backoff" && state.network === "online",
+      );
+      expect(yield* Ref.get(harness.prepareCount)).toBeGreaterThan(attemptsBeforeOnline);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect.each([{ label: "fails", cause: Cause.fail(blocked()) }])(
     "keeps a blocked host that $label idle until an external signal requests another attempt",
     ({ cause }) =>

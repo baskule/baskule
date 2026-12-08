@@ -83,12 +83,11 @@ const TokenList = Schema.fromJsonString(Schema.Array(Schema.String));
 const SearchRequest = Schema.Struct({
   /** The FTS5 query, or null to scan messages instead. */
   match: Schema.NullOr(Schema.String),
-  /** Tokens every hit must contain, as typed or as their GLOB folding case and Latin accents. */
+  /** Tokens every hit must contain, as typed or, in text with Latin accents, once folded. */
   substrings: Schema.fromJsonString(
     Schema.Array(
       Schema.Struct({
         token: Schema.String,
-        accentInsensitive: Schema.String,
         accented: Schema.Boolean,
       }),
     ),
@@ -159,24 +158,12 @@ const accentedForms = Map.groupBy(
 );
 const ACCENTED_LATIN = new Set([...accentedForms.values()].flat());
 // Only an accented token, or text that may hold one of those letters (by UTF-8
-// lead byte), needs the GLOB: lower() already folds ASCII case.
+// lead byte), needs folding: lower() already folds ASCII case.
 const MESSAGE_HOLDS_ACCENTED_LATIN = [
   ...new Set(Array.from(ACCENTED_LATIN, (char) => Buffer.from(char).toString("hex", 0, 1))),
 ]
   .map((lead) => `instr(CAST(message.text AS BLOB), x'${lead}') > 0`)
   .join(" OR ");
-
-/** A GLOB pattern for `token` anywhere, in any case and with or without Latin accents. */
-function accentInsensitiveGlob(token: string): string {
-  const pattern = Array.from(token, (char) => {
-    const letter = foldSearchQuery(char);
-    if (/^[a-z]$/.test(letter)) {
-      return `[${letter}${letter.toUpperCase()}${accentedForms.get(letter)?.join("") ?? ""}]`;
-    }
-    return /[*?[]/.test(char) ? `[${char}]` : char;
-  });
-  return `*${pattern.join("")}*`;
-}
 
 /**
  * The SQL inputs for a message search, or null when the query has no token
@@ -207,7 +194,6 @@ function buildMessageSearch(
     hitLimit: exact && words.length > 1 ? MESSAGE_CANDIDATE_LIMIT : MESSAGE_HIT_LIMIT,
     substrings: (indexed ? narrowing : [...long, ...narrowing]).map((token) => ({
       token,
-      accentInsensitive: accentInsensitiveGlob(token),
       accented: Array.from(token).some((char) => ACCENTED_LATIN.has(char)),
     })),
     shortSpellings: short.filter((token) => NON_ASCII.test(token)).map(shortTokenSpellings),
@@ -392,10 +378,9 @@ export const messageHitsQuery = (
         SELECT 1 FROM (SELECT ${unaccentedMessageSearchText(sql)} AS text) AS message,
           json_each(${substrings}) AS substring
         WHERE instr(lower(message.text), json_extract(substring.value, '$.token')) = 0
-          AND NOT (
-            (json_extract(substring.value, '$.accented') OR ${sql.literal(MESSAGE_HOLDS_ACCENTED_LATIN)})
-            AND message.text GLOB json_extract(substring.value, '$.accentInsensitive')
-          )
+          -- Text that may fold to the token stays a candidate for messageMatcher: workerd caps
+          -- GLOB patterns at 50 bytes, below any accent-insensitive pattern.
+          AND NOT (json_extract(substring.value, '$.accented') OR ${sql.literal(MESSAGE_HOLDS_ACCENTED_LATIN)})
       )
       AND NOT EXISTS (
         SELECT 1 FROM (SELECT ${unaccentedMessageSearchText(sql)} AS text) AS message,

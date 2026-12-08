@@ -20,6 +20,13 @@ test("kind fixture and bootstrap honor a custom namespace and release without st
       kubectl() {
         printf '%s\\n' "$*" >> "$OUTPUT/calls"
         if [[ $* == '-n review-ns apply -f -' ]]; then cat > "$OUTPUT/fixture.yaml"; fi
+        if [[ $* == '-n review-ns get secret review-release-secrets -o json' ]]; then
+          local cluster_key=""
+          if [[ -f "$OUTPUT/install-env" ]]; then
+            cluster_key=$(printf '%064d' 0 | base64 -w 0)
+          fi
+          printf '{"data":{"COMPUTERD_TOKEN":"dGVzdA==","SETUP_TOKEN":"dGVzdA==","WORKERD_CLUSTER_KEY":"%s"}}\\n' "$cluster_key"
+        fi
       }
       bash() {
         if [[ $1 == e2e/kubernetes-install.sh ]]; then

@@ -114,9 +114,13 @@ export const unaccentedMessageSearchText = (sql: SqlClient.SqlClient) => {
     (inner, accent) => `replace(${inner}, '${accent}', '')`,
     text,
   );
-  return sql.literal(
-    `CASE WHEN ${text} GLOB '*[${INDEX_DROPPED_ACCENTS}]*' THEN ${stripped} ELSE ${text} END`,
-  );
+  // Two halves: workerd caps LIKE and GLOB patterns at 50 bytes.
+  const accents = Array.from(INDEX_DROPPED_ACCENTS);
+  const half = Math.ceil(accents.length / 2);
+  const holdsAccent = [accents.slice(0, half), accents.slice(half)]
+    .map((part) => `${text} GLOB '*[${part.join("")}]*'`)
+    .join(" OR ");
+  return sql.literal(`CASE WHEN ${holdsAccent} THEN ${stripped} ELSE ${text} END`);
 };
 
 /**

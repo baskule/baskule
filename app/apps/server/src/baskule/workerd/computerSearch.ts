@@ -8,7 +8,7 @@ import type {
 import type { ComputerFs } from "./computerFs.ts";
 
 // Arguments are JSON, never shell text. ripgrep uses its linear-time regex engine.
-export const COMPUTER_SEARCH_SCRIPT = String.raw`
+const COMPUTER_SEARCH_SCRIPT = String.raw`
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");

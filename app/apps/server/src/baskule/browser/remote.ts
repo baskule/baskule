@@ -28,7 +28,7 @@ export interface BridgeConfig {
 }
 export const endpoint = (config: BridgeConfig, path: string) =>
   `${config.url.replace(/\/$/, "")}/v1/spaces/${encodeURIComponent(config.spaceId)}/browser/${path}`;
-export const call = async (config: BridgeConfig, method: string, input: unknown) => {
+const call = async (config: BridgeConfig, method: string, input: unknown) => {
   const response = await fetch(endpoint(config, "call"), {
     method: "POST",
     headers: { authorization: `Bearer ${config.token}`, "content-type": "application/json" },

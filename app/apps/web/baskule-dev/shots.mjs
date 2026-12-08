@@ -647,14 +647,16 @@ const scenarios = {
       await toggle.click();
       await linear.click();
       await alice.page.getByText("Your account is connected.").waitFor();
+      const disconnect = alice.page.getByRole("button", { name: "Disconnect Linear", exact: true });
+      await Promise.all([
+        alice.page.waitForURL((url) => url.search === ""),
+        disconnect.waitFor(),
+      ]);
       check(
-        new URL(alice.page.url()).search === "" &&
-          (await alice.page
-            .getByRole("button", { name: "Disconnect Linear", exact: true })
-            .count()) === 1,
+        new URL(alice.page.url()).search === "" && (await disconnect.count()) === 1,
         `${device}: signing in comes back connected and cleans the address`,
       );
-      await alice.page.getByRole("button", { name: "Disconnect Linear", exact: true }).click();
+      await disconnect.click();
       await alice.page
         .getByRole("alertdialog")
         .getByRole("button", { name: /Disconnect|Confirm|OK/ })

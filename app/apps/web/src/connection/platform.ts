@@ -67,7 +67,7 @@ import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 import { clientPresentationMetadata } from "./clientMetadata";
 import { baskule } from "../baskule/flags"; // baskule:
-import { layerSpaceConnectionSource } from "../baskule/spaces"; // baskule:
+import { layerSpaceConnectionSource, takeInitialSpaceDescriptor } from "../baskule/spaces"; // baskule:
 
 let nextObservedRpcRequestId = 0;
 
@@ -444,6 +444,7 @@ const layerCapabilities = Layer.effectContext(
       deviceId: Effect.succeedNone,
     });
     const primaryAuth = ClientCapabilities.PrimaryEnvironmentAuth.of({
+      ...(baskule.hosted ? { takeInitialDescriptor: takeInitialSpaceDescriptor } : {}),
       bearerToken: Effect.tryPromise({
         try: readDesktopPrimaryBearerToken,
         catch: (cause) =>

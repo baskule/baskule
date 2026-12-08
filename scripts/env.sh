@@ -1,5 +1,5 @@
 # Source me: `source baskule/scripts/env.sh`
-# Run scripts/worktree setup first: .tools links to the shared pinned Node, pnpm and celld.
+# Run scripts/worktree setup first: .tools links to the shared pinned Node, pnpm and workerd.
 BASKULE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")/.." && pwd)"
 export BASKULE_ROOT
 if [[ -z ${BASKULE_SHARED:-} ]]; then

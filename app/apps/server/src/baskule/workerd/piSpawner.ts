@@ -33,10 +33,16 @@ export const makePiSpawner = (fetchAgent: (request: Request) => Promise<Response
       const url = `http://agent/pi/${SecureRandom.uuidV4Unsafe()}`;
       const ioError = (method: string, cause: unknown) =>
         systemError({ _tag: "Unknown", module: "ChildProcess", method, cause });
-      const call = (method: string, body?: string | Uint8Array<ArrayBuffer>) =>
+      const call = (method: string, body?: string | ReadableStream<Uint8Array>) =>
         Effect.tryPromise({
           try: () =>
-            fetchAgent(new Request(url, { method, ...(body === undefined ? {} : { body }) })),
+            fetchAgent(
+              new Request(url, {
+                method,
+                ...(body === undefined ? {} : { body }),
+                ...(body instanceof ReadableStream && { duplex: "half" }),
+              }),
+            ),
           catch: (cause) => ioError(method, cause),
         });
       const env = command.options.env ?? {};
@@ -84,7 +90,15 @@ export const makePiSpawner = (fetchAgent: (request: Request) => Promise<Response
         stdin:
           exitCode === null
             ? Sink.forEach((chunk: Uint8Array) =>
-                call("PUT", new Uint8Array(chunk)).pipe(
+                call(
+                  "PUT",
+                  new ReadableStream<Uint8Array>({
+                    start(controller) {
+                      controller.enqueue(chunk);
+                      controller.close();
+                    },
+                  }),
+                ).pipe(
                   Effect.flatMap((result) =>
                     result.ok
                       ? Effect.void

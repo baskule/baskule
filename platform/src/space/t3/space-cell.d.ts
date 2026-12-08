@@ -13,14 +13,21 @@ export interface DoSqlStorage {
 }
 
 export interface SpaceDatabase { readonly client: unknown; readonly stats: SpaceServer["sqlStats"]; }
+interface SpaceAttachmentFiles {
+  sweep(): Promise<number | null>;
+  wipe(): Promise<void>;
+}
 export function makePiSessionFiles(storage: DoSqlStorage, sql: unknown, baseDir: string): import("../../agent/pi/session-files").PiSessionFiles;
-export function createSpaceSqlClient(storage: DoSqlStorage, onStorageLost?: () => void): Promise<SpaceDatabase>;
+export function createSpaceSqlClient(storage: DoSqlStorage): Promise<SpaceDatabase>;
+export function readSpaceDescriptor(request: Request, storage: DoSqlStorage, spaceId: string): Promise<Response>;
+export function readSpaceShell(request: Request, database: SpaceDatabase): Promise<Response | undefined>;
 
 export interface SpaceServerConfig {
   readonly onRelease?: (release: () => void) => () => void;
   readonly push?: { deliver: (notification: PushNotification, environmentId: string) => Promise<void>; changed: () => Promise<void> };
   readonly spaceId: string;
   readonly storage: DoSqlStorage;
+  readonly attachments: SpaceAttachmentFiles;
   readonly database?: SpaceDatabase;
   readonly agentFetch: (request: Request) => Promise<Response>;
   readonly computerdUrl?: string | undefined;
@@ -31,7 +38,6 @@ export interface SpaceServerConfig {
   readonly logLevel?: "Debug" | "Info" | "Warn" | "Error" | undefined;
   readonly onSocketOpen?: (() => () => void) | undefined;
   readonly waitUntil: (promise: Promise<unknown>) => void;
-  readonly onStorageLost?: (() => void) | undefined;
   readonly publicOrigin?: string | undefined;
 }
 
@@ -69,3 +75,11 @@ export declare function classifyRoute(
 ): { readonly allow: true } | { readonly allow: false; readonly status: number; readonly reason: string };
 export declare const BASKULE_ALLOWED_METHODS: ReadonlySet<string>;
 export declare const BASKULE_ALLOWED_COMMANDS: ReadonlySet<string>;
+export declare function makeSpaceAttachmentFiles(config: {
+  storage: Pick<DoSqlStorage, "sql">;
+  baseDir: string;
+  spaceId: string;
+  bucket: R2Bucket;
+  changed: () => Promise<void>;
+  sync: () => Promise<void>;
+}): SpaceAttachmentFiles;

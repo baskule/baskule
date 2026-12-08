@@ -9,7 +9,7 @@ import * as Layer from "effect/Layer";
 import * as ServerConfig from "./config.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 
-it.effect("loads saved settings and ignores retired provider instances", () =>
+it.effect("loads saved settings and preserves unrecognized provider drivers", () =>
   Effect.gen(function* () {
     const { settingsPath } = yield* ServerConfig.ServerConfig;
     const fs = yield* FileSystem.FileSystem;
@@ -18,8 +18,6 @@ it.effect("loads saved settings and ignores retired provider instances", () =>
       JSON.stringify({
         continueThreadsAfterServerUpdate: true,
         providerInstances: {
-          old: { driver: "opencode", config: { serverPassword: "retired-secret" } },
-          oldMalformed: { driver: "opencode", environment: "retired-config" },
           pi: { driver: "pi", enabled: true },
           future: { driver: "future", enabled: false },
         },
@@ -38,7 +36,7 @@ it.effect("loads saved settings and ignores retired provider instances", () =>
   }).pipe(
     Effect.provide(
       Layer.mergeAll(
-        ServerConfig.layerTest(process.cwd(), { prefix: "t3-retired-provider-" }),
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-settings-provider-" }),
         ManagedPolicy.layerTest(),
       ).pipe(Layer.provideMerge(NodeServices.layer)),
     ),

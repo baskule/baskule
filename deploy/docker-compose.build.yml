@@ -1,87 +1,29 @@
 # Developer-only overlay. deploy/lib.sh selects it for source-build commands.
+x-workerd: &workerd
+  image: baskule-workerd:${BASKULE_TAG:-local}
+  environment:
+    OTLP_TRACES_URL: ${BASKULE_OTLP_TRACES_URL-http://baskule-traces:4318/v1/traces}
+  volumes:
+    - ${AUTH_CONFIG_FILE:-./auth.json}:/run/baskule/auth.json:ro
+
 services:
   setup:
-    image: baskule-celld:${BASKULE_TAG:-local}
+    image: baskule-workerd:${BASKULE_TAG:-local}
   baskule-bootstrap:
-    image: baskule-celld:${BASKULE_TAG:-local}
-    container_name: baskule-bootstrap
-    build:
-      context: ..
-      dockerfile: deploy/celld/Dockerfile
-      target: source
-  baskule-celld-a:
-    image: baskule-celld:${BASKULE_TAG:-local}
-    container_name: baskule-celld-a
-    environment:
-      CELLD_OTEL: ${BASKULE_CELLD_OTEL-http://baskule-traces:4318}
-    build:
-      context: ..
-      dockerfile: deploy/celld/Dockerfile
-      target: source
-  baskule-celld-b:
-    image: baskule-celld:${BASKULE_TAG:-local}
-    container_name: baskule-celld-b
-    environment:
-      CELLD_OTEL: ${BASKULE_CELLD_OTEL-http://baskule-traces:4318}
-    build:
-      context: ..
-      dockerfile: deploy/celld/Dockerfile
-      target: source
-  baskule-deploy:
-    image: baskule-celld:${BASKULE_TAG:-local}
-    container_name: baskule-deploy
-    environment:
-      OTLP_TRACES_URL: ${BASKULE_OTLP_TRACES_URL-http://baskule-traces:4318/v1/traces}
-    volumes:
-      - ${AUTH_CONFIG_FILE:-./auth.json}:/src/auth.json:ro
-      - ${BASKULE_PLATFORM_DIR:-../platform}:/src/platform:ro
+    image: baskule-workerd:${BASKULE_TAG:-local}
+  baskule-workerd-a:
+    <<: *workerd
+  baskule-workerd-b:
+    <<: *workerd
   baskule-computer-image:
     image: baskule-computer:${BASKULE_TAG:-local}
   baskule-computerd:
     image: baskule-computerd:${BASKULE_TAG:-local}
-    container_name: baskule-computerd
-    build:
-      context: ..
-      dockerfile: computerd/Dockerfile
     environment:
       COMPUTER_GUARD_IMAGE: baskule-computerd:${BASKULE_TAG:-local}
-      COMPUTER_LEGACY_VOLUME: baskule-openshell-docker
       COMPUTER_IMAGE: baskule-computer:${BASKULE_TAG:-local}
       OTLP_TRACES_URL: ${BASKULE_OTLP_TRACES_URL-http://baskule-traces:4318/v1/traces}
-  baskule-rustfs:
-    container_name: baskule-rustfs
-  baskule-edge:
-    container_name: baskule-edge
-  baskule-traces:
-    container_name: baskule-traces
-
   backup:
-    image: baskule-celld:${BASKULE_TAG:-local}
-    environment:
-      COMPUTER_LEGACY_VOLUME: baskule-openshell-docker
+    image: baskule-workerd:${BASKULE_TAG:-local}
   restore:
-    image: baskule-celld:${BASKULE_TAG:-local}
-    environment:
-      COMPUTER_LEGACY_VOLUME: baskule-openshell-docker
-
-networks:
-  baskule-net:
-    name: baskule-net
-volumes:
-  baskule-storage-secrets:
-    name: baskule-storage-secrets
-  baskule-platform-secrets:
-    name: baskule-platform-secrets
-  baskule-computerd-secrets:
-    name: baskule-computerd-secrets
-  baskule-rustfs:
-    name: baskule-rustfs
-  baskule-celld-a:
-    name: baskule-celld-a
-  baskule-celld-b:
-    name: baskule-celld-b
-  baskule-edge-data:
-    name: baskule-edge-data
-  # Legacy disk source retained for the 0.5.0 forward migration.
-  baskule-openshell-docker:
-    name: baskule-openshell-docker
+    image: baskule-workerd:${BASKULE_TAG:-local}

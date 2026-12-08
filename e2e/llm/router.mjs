@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// e2e LLM router (runs as container baskule-e2e-llm on baskule-net, DNS name baskule-e2e-llm:47098).
+// e2e LLM router (runs on the source project's network at baskule-e2e-llm:47098).
 // The organization AI endpoint is set to http://baskule-e2e-llm:47098/v1 during an e2e run.
 //
 //  - Default: every chat completion goes to the fake LLM (platform/dev/fake-llm, started here on 127.0.0.1:47099).

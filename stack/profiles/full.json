@@ -24,7 +24,7 @@
       ],
       "health": "http://127.0.0.1:${PORT_COMPUTERD}/healthz"
     },
-    "celld": {
+    "workerd": {
       "health": "${LOOPBACK_URL}/"
     }
   }

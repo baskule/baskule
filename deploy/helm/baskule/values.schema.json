@@ -6,10 +6,6 @@
       "type": "string",
       "pattern": "^https?://[^/?#@]+$"
     },
-    "replicas": {
-      "type": "integer",
-      "minimum": 1
-    },
     "global": {
       "type": "object",
       "additionalProperties": false,
@@ -58,13 +54,16 @@
       "properties": {
         "endpoint": {
           "type": "string",
-          "pattern": "^https?://[^ ]+$"
+          "pattern": "^(https?://[^ ]+)?$"
         },
         "region": {
           "type": "string",
           "minLength": 1
         },
         "bucket": {
+          "type": "string"
+        },
+        "prefix": {
           "type": "string",
           "minLength": 1
         },
@@ -76,78 +75,6 @@
         },
         "secretAccessKey": {
           "type": "string"
-        }
-      },
-      "required": [
-        "endpoint",
-        "region",
-        "bucket"
-      ],
-      "anyOf": [
-        {
-          "properties": {
-            "existingSecret": {
-              "minLength": 1
-            }
-          },
-          "required": [
-            "existingSecret"
-          ]
-        },
-        {
-          "properties": {
-            "accessKeyId": {
-              "minLength": 1
-            },
-            "secretAccessKey": {
-              "minLength": 1
-            }
-          },
-          "required": [
-            "accessKeyId",
-            "secretAccessKey"
-          ]
-        }
-      ]
-    },
-    "celld": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "resources": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "requests": {
-              "type": "object",
-              "additionalProperties": {
-                "type": [
-                  "string",
-                  "number"
-                ]
-              }
-            },
-            "limits": {
-              "type": "object",
-              "additionalProperties": {
-                "type": [
-                  "string",
-                  "number"
-                ]
-              }
-            }
-          }
-        },
-        "heapLimitMb": {
-          "type": "integer"
-        },
-        "idleEvictSeconds": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "terminationGracePeriodSeconds": {
-          "type": "integer",
-          "minimum": 40
         }
       }
     },
@@ -189,7 +116,10 @@
           "type": "string"
         },
         "cpus": {
-          "type": ["string", "number"]
+          "type": [
+            "string",
+            "number"
+          ]
         },
         "memory": {
           "type": "string"
@@ -267,6 +197,7 @@
             "gateway"
           ]
         },
+        "trustedProxies": { "type": "string" },
         "serviceAnnotations": {
           "type": "object",
           "additionalProperties": {
@@ -331,10 +262,66 @@
           "type": "boolean"
         }
       }
+    },
+    "workerd": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              }
+            }
+          }
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 20
+        }
+      }
     }
   },
   "$schema": "http://json-schema.org/draft-07/schema#",
   "allOf": [
+    {
+      "properties": {
+        "s3": {
+          "properties": { "bucket": { "minLength": 1 } },
+          "required": ["bucket"],
+          "anyOf": [
+            {
+              "properties": { "existingSecret": { "minLength": 1 } },
+              "required": ["existingSecret"]
+            },
+            {
+              "properties": {
+                "accessKeyId": { "minLength": 1 },
+                "secretAccessKey": { "minLength": 1 }
+              },
+              "required": ["accessKeyId", "secretAccessKey"]
+            }
+          ]
+        }
+      },
+      "required": ["s3"]
+    },
     {
       "if": {
         "properties": {
@@ -360,5 +347,6 @@
         }
       }
     }
-  ]
+  ],
+  "required": []
 }

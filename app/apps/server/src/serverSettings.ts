@@ -345,31 +345,6 @@ const PersistedServerSettings = Schema.Struct({
   ).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
 });
 // Parse first and decode second, so a managed policy can fill its defaults in between.
-function ignoreRetiredProviderInstances(input: unknown): unknown {
-  if (typeof input !== "object" || input === null || !("providerInstances" in input)) {
-    return input;
-  }
-  const { providerInstances } = input;
-  if (typeof providerInstances !== "object" || providerInstances === null || Array.isArray(providerInstances)) {
-    return input;
-  }
-  return {
-    ...input,
-    providerInstances: Object.fromEntries(
-      Object.entries(providerInstances).filter(
-        ([, instance]: [string, unknown]) =>
-          !(
-            typeof instance === "object" &&
-            instance !== null &&
-            "driver" in instance &&
-            typeof instance.driver === "string" &&
-            instance.driver.trim() === "opencode"
-          ),
-      ),
-    ),
-  };
-}
-
 const decodeSettingsFileJsonExit = Schema.decodeUnknownExit(fromLenientJson(Schema.Unknown));
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServerSettings);
 const LegacySourceControlSettingsJson = fromLenientJson(
@@ -480,7 +455,7 @@ function decodeSettingsFile(
   const parsed = decodeSettingsFileJsonExit(raw);
   const decoded = Exit.isFailure(parsed)
     ? parsed
-    : decodePersistedServerSettingsExit(managed.withDefaults(ignoreRetiredProviderInstances(parsed.value)));
+    : decodePersistedServerSettingsExit(managed.withDefaults(parsed.value));
   const legacy = decodeLegacySourceControlSettingsJsonExit(raw);
   const failure = Exit.isFailure(decoded)
     ? decoded.cause

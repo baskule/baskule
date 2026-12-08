@@ -19,7 +19,7 @@ export function typedKey(fieldValue: string, masked: boolean): string {
 }
 
 /** The provider's suggested model, which takes images and PDFs until the admin says otherwise. */
-export function defaultModel(providerId: BaskuleAIProviderId): BaskuleAIModel {
+function defaultModel(providerId: BaskuleAIProviderId): BaskuleAIModel {
   return {
     ...(BASKULE_AI_PROVIDERS[providerId].models[0] ?? blankBaskuleModel()),
     image: true,

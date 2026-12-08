@@ -36,14 +36,13 @@ Tiers
                     --live adds the full live suite incl. @slow (release candidates, when explicitly selected)
 
 Component loops (local, no live stack; wait for a host lock, then check ports)
-  worker    Worker + ControlCell on celld dev, stub SpaceCell: auth, sessions, origin, routing, revocation   ~30 s
+  worker    Worker + ControlCell on workerd, stub SpaceCell: auth, sessions, origin, routing, revocation   ~30 s
   space     merged SpaceCell + embedded Pi, fake computerd + fake LLM: files, webhook,
             schedule alarm, restart persistence, isolation                                                  ~1.5 min
   agent     embedded agent runtime through the SpaceCell, real computerd + Docker computers           ~2 min
   features  real platform app + real computers: queue/steer, inbox, snooze, questions, delegation,
             webhook schedules, MCP app                                                                      ~6 min
-  migration forward computer-volume migration
-  kubernetes disposable kind cluster: Helm install, RustFS, fake chat, computers, PVCs and celld takeover
+  kubernetes disposable kind cluster: Helm install, RustFS, fake chat, computers, PVCs and workerd takeover
   computerd computerd against the Docker computers: exec, kill, files, CDP, idle, delete         ~40 s
   web       hosted web client: unit tests, (build), mock stack page checks + screenshots                    ~1.5-3.5 min
   <loop>:<checks>   only some checks of worker, space, agent or features, e.g. worker:transcriptions
@@ -53,7 +52,7 @@ Exercises edge routing, the two-node fleet, deployment configuration and the com
 DEPLOYED build (BUILD=1 deploys first)
   e2e                      every non-@slow scenario (parallel phase)
   e2e:<tag>[,<tag>...]     one area, e.g. e2e:chat, e2e:security,files, e2e:lifecycle (tags: auth security chat
-                           team files browser computer admin ui phone lifecycle slow real perf)
+                           team files browser computer admin ui phone lifecycle slow real)
   infra                    deployed infrastructure smoke: fleet probes, computerd suite inside the stack network,
                            computer network isolation probes, edge failover (e2e/infra-smoke.sh --no-up, ~2-4 min)
 
@@ -85,7 +84,7 @@ const AREAS = {
   schedules: { loops: ["space:schedules", "features:3-schedules"], tags: [] },
   admin: { loops: ["worker"], tags: ["admin"] },
   ui: { loops: ["web"], tags: ["ui", "phone"] },
-  lifecycle: { loops: ["space:lifecycle", "agent:lifecycle"], tags: ["lifecycle"] },
+  lifecycle: { loops: ["space:lifecycle", "agent"], tags: ["lifecycle"] },
 };
 
 // ---- component loops --------------------------------------------------------------------------------------------
@@ -100,7 +99,6 @@ const LOOPS = {
       ["node", ["test/features/run.mjs", ...(only ? ["--only", only] : [])], "platform", { env: process.env.BASKULE_STACK_PROXY === "0" ? {} : { NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS || join(process.env.PORTLESS_STATE_DIR || join(homedir(), ".portless"), "ca.pem") }, always: ["bash", ["-c", 'mkdir -p .run/check/feature-stack; for log in .run/stack/*.log; do [ ! -f "$log" ] || cp "$log" .run/check/feature-stack/; done; scripts/stack down --purge'], "."] }],
     ],
   },
-  migration: { ports: [], run: () => [["test/migration.sh", [], "computerd"]] },
   computerd: { ports: [], run: () => [["test/integration.sh", [], "computerd"]] },
   web: {
     ports: [47700, 47702],
@@ -113,8 +111,7 @@ const LOOPS = {
 };
 const LOOP_ONLY = {
   "space:schedules": ["space", "webhook,schedule-fires-via-alarm"],
-  "space:lifecycle": ["space", "persistence-across-restart,status-without-boot"],
-  "agent:lifecycle": ["agent", "plain-chat-no-computer,persistence-across-celld-restart,restart-mid-chat-keeps-toolset,heartbeat-and-idle-dispose"],
+  "space:lifecycle": ["space", "space-isolation-after-disposal,disconnected-run-outlives-native-idle-delay,persistence-across-restart,status-without-boot"],
   "features:3-schedules": ["features", "3-schedules"],
 };
 
@@ -137,10 +134,12 @@ function changedFiles(base) {
 
 // The Baskule code inside the T3 fork, and how its tests are selected (vitest filters).
 const BASKULE_TESTS = {
-  "app/apps/server": ["src/baskule"],
+  "app/apps/server": ["src/baskule", "Baskule", "src/mcp/McpHttpServer.baskule.test.ts"],
   "app/apps/web": ["--project", "unit", "src/baskule"],
   "app/apps/mobile": ["--project", "unit", "--project", "react"],
   "app/packages/client-runtime": [],
+  "app/packages/provider-core": ["--config", "../../vite.config.ts", "--dir", "."],
+  "app/packages/provider-pi": ["--config", "../../vite.config.ts", "--dir", "."],
 };
 
 /** Maps changed paths to fast steps, suggested component loops and e2e tags. */
@@ -163,14 +162,13 @@ function plan(files, base) {
   if (has(/^platform\/src\/space\//)) { loops.add("space"); tags.add("chat"); }
   if (has(/^platform\/src\/space\/(index|alarms)\.ts$/)) tags.add("lifecycle");
   if (has(/^platform\/src\/agent\//)) { loops.add("agent"); tags.add("chat").add("computer"); }
-  if (has(/^platform\/src\/agent\/index\.ts$/)) tags.add("lifecycle");
   if (has(/^platform\/test\/features\/|^scripts\/stack(?:[.-]|$)|^stack\//)) loops.add("features");
   if (has(/^computerd\/|^(?:package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml)$/)) {
     add("computerd: unit tests (fake backend)", "pnpm", ["test"], "computerd", { evidence: ev(COMPUTERD_IN, ["computerd-unit"], "computerd-unit") });
     add("computerd: typecheck", "pnpm", ["exec", "tsc", "--noEmit"], "computerd", { evidence: ev(COMPUTERD_IN, ["computerd-tsc"], "computerd-tsc") });
     if (has(/^computerd\/src\//)) { loops.add("computerd"); tags.add("files").add("browser").add("computer"); }
   }
-  if (has(/^(computer|computerd)\//)) { loops.add("migration"); loops.add("computerd"); tags.add("computer").add("browser"); }
+  if (has(/^(computer|computerd)\//)) { loops.add("computerd"); tags.add("computer").add("browser"); }
   if (has(/^desktop\/|^app\/apps\/desktop\//)) {
     add("desktop: connection and shell regression tests", "bash", ["desktop/check.sh"], ".", { evidence: ev(["app", "desktop"], ["desktop"], "desktop") });
   }
@@ -194,22 +192,22 @@ function plan(files, base) {
   steps.unshift({ label: "Baskule: blocking lint and no-fixed-sleep", cmd: "node", args: ["scripts/lint.mjs"], cwd: "." });
   if (has(/^app\/apps\/web\//)) { loops.add("web"); tags.add("ui"); }
   if (has(/^app\/apps\/server\/src\/baskule\//)) { loops.add("space"); tags.add("chat").add("files"); }
-  const shells = pick(/\.sh$/).filter((f) => existsSync(join(ROOT, f)) && !f.startsWith("vendor/") && !f.startsWith("app/"));
+  const shells = pick(/\.sh$/).filter((f) => existsSync(join(ROOT, f)) && !f.startsWith("app/"));
   if (shells.length) add("shell scripts: syntax", "bash", ["-c", shells.map((f) => `bash -n '${f}'`).join(" && ")], ".");
-  const mjs = pick(/\.mjs$/).filter((f) => existsSync(join(ROOT, f)) && !f.startsWith("vendor/") && !f.startsWith("app/") && !f.startsWith("platform/"));
+  const mjs = pick(/\.mjs$/).filter((f) => existsSync(join(ROOT, f)) && !f.startsWith("app/") && !f.startsWith("platform/"));
   if (mjs.length) add("scripts: syntax", "bash", ["-c", mjs.map((f) => `node --check '${f}'`).join(" && ")], ".");
   if (has(/^scripts\/worktree(?:[.-]|$)/)) add("worktree: setup regression tests", "node", ["--test", "scripts/worktree.test.mjs"], ".");
-  if (has(/^scripts\/(?:check(?:[.-]|$)|stack(?:[.-]|$)|celld(?:[.-]|$)|lint(?:[.-]|$)|feature-map(?:[.-]|$)|run-feature\.mjs$|release-plan(?:[.-]|$)|no-fixed-sleep\.mjs$)|^platform\/dev\/fake-llm\/|^\.oxlintrc\.json$/)) add("scripts/check: harness tests", "node", ["--test", "scripts/check-lock.test.mjs", "scripts/check-evidence.test.mjs", "scripts/release-plan.test.mjs", "scripts/celld.test.mjs", "scripts/lint.test.mjs", "scripts/stack.test.mjs", "scripts/feature-map.test.mjs", "platform/dev/fake-llm/server.test.mjs"], ".");
+  if (has(/^scripts\/(?:check(?:[.-]|$)|stack(?:[.-]|$)|workerd(?:[.-]|$)|lint(?:[.-]|$)|feature-map(?:[.-]|$)|run-feature\.mjs$|release-plan(?:[.-]|$)|no-fixed-sleep\.mjs$)|^platform\/dev\/fake-llm\/|^\.oxlintrc\.json$/)) add("scripts/check: harness tests", "node", ["--test", "scripts/check-lock.test.mjs", "scripts/check-evidence.test.mjs", "scripts/release-plan.test.mjs", "scripts/lint.test.mjs", "scripts/stack.test.mjs", "scripts/feature-map.test.mjs", "platform/dev/fake-llm/server.test.mjs"], ".");
   if (has(/^e2e\/llm\/|^scripts\/ci\/llm\.test\.mjs$/)) add("LLM router: configuration checks", "node", ["--test", "scripts/ci/llm.test.mjs"], ".");
   if (has(/^deploy\/(?:docker-compose|\.env\.example)|^scripts\/check-compose\.sh$/)) add("deploy: compose config", "bash", ["scripts/check-compose.sh"], ".");
-  if (has(/^deploy\/celld\//)) add("deploy: startup jobs", "node", ["--test", "deploy/celld/jobs.test.mjs"], ".");
+  if (has(/^deploy\/workerd\//)) add("deploy: startup jobs", "node", ["--test", "deploy/workerd/jobs.test.mjs"], ".");
   if (has(/^deploy\/helm\/|^scripts\/helm-package\.sh$/)) add("Kubernetes: chart rendering", "bash", ["e2e/kubernetes-local.sh", "lint"], ".");
   if (has(/^scripts\/ci\/(publish-images|check-public-images|image-config-id)|^scripts\/release-backend\.sh$/)) add("release: publication preflight", "node", ["--test", "scripts/ci/publish-images.test.mjs"], ".");
   if (has(/^scripts\/ci\/assemble-release[.-]|^\.github\/workflows\/release/)) add("release: asset assembly", "node", ["--test", "scripts/ci/assemble-release.test.mjs"], ".");
   if (has(/^e2e\/kubernetes|^scripts\/ci\/kubernetes\.test\.mjs$/)) add("Kubernetes: harness tests", "node", ["--test", "scripts/ci/kubernetes.test.mjs"], ".");
-  if (has(/^deploy\/(celld|docker-compose)/)) tags.add("lifecycle");
+  if (has(/^deploy\/(workerd|docker-compose)/)) tags.add("lifecycle");
   if (has(/^(deploy|computer)\//)) tags.add("infra");
-  const docs = files.filter((f) => /\.md$/.test(f)).filter((f) => existsSync(join(ROOT, f)) && !f.startsWith("vendor/") && !f.startsWith("app/"));
+  const docs = files.filter((f) => /\.md$/.test(f)).filter((f) => existsSync(join(ROOT, f)) && !f.startsWith("app/"));
   if (docs.length) steps.push({ label: `docs: relative links in ${docs.length} changed file(s)`, fn: () => checkLinks(docs) });
   return { steps, loops: [...loops], tags: [...tags] };
 }
@@ -257,7 +255,7 @@ const COMPUTERD_IN = ["computerd", ...WORKSPACE_IN];
 const E2E_IN = ["e2e", ...WORKSPACE_IN];
 const PLATFORM_IN = ["platform", "app", ...WORKSPACE_IN]; // platform bundles T3's SpaceCell code from the fork
 const COMPUTER_IN = [...COMPUTERD_IN, "computer"];
-const LOOP_INPUTS = { worker: PLATFORM_IN, space: PLATFORM_IN, agent: [...PLATFORM_IN, ...COMPUTER_IN], features: [...PLATFORM_IN, ...COMPUTER_IN, "stack"], computerd: COMPUTER_IN, migration: COMPUTER_IN, web: ["app"] };
+const LOOP_INPUTS = { worker: PLATFORM_IN, space: PLATFORM_IN, agent: [...PLATFORM_IN, ...COMPUTER_IN], features: [...PLATFORM_IN, ...COMPUTER_IN, "stack"], computerd: COMPUTER_IN, web: ["app"] };
 /** inputs: directories; check: ids whose pass covers this step; record: the id a pass of this step proves. */
 function ev(inputs, check, record = null) { return { inputs, check, record }; }
 let FRESH = false;
@@ -433,16 +431,18 @@ function warnStaleDeploy() {
 function unitSteps() {
   const vp = join(ROOT, "app/node_modules/.bin/vp");
   return [
-    { label: "scripts/check: harness tests", cmd: "node", args: ["--test", "scripts/check-lock.test.mjs", "scripts/check-evidence.test.mjs", "scripts/release-plan.test.mjs", "scripts/celld.test.mjs", "scripts/lint.test.mjs", "scripts/stack.test.mjs", "scripts/worktree.test.mjs", "scripts/feature-map.test.mjs", "platform/dev/fake-llm/server.test.mjs"], cwd: "." },
+    { label: "scripts/check: harness tests", cmd: "node", args: ["--test", "scripts/check-lock.test.mjs", "scripts/check-evidence.test.mjs", "scripts/release-plan.test.mjs", "scripts/lint.test.mjs", "scripts/stack.test.mjs", "scripts/worktree.test.mjs", "scripts/feature-map.test.mjs", "platform/dev/fake-llm/server.test.mjs"], cwd: "." },
+    { label: "runtime benchmark: unit tests", cmd: "node", args: ["--test", "e2e/perf/runtime-bench/bench.test.mjs"], cwd: "." },
     ...plan(["platform/src/x.ts", "computerd/src/x.ts", "desktop/x", "e2e/x.ts"], "HEAD").steps
       .map((s) => (s.label.startsWith("platform: unit") ? { ...s, label: "platform: all unit tests", args: ["exec", "vitest", "run"], evidence: ev(PLATFORM_IN, ["platform-unit"], "platform-unit") } : s)),
     { label: "app/apps/server: Baskule unit tests", cmd: vp, args: ["test", "run", ...BASKULE_TESTS["app/apps/server"]], cwd: "app/apps/server", evidence: ev(["app"], ["server-baskule"], "server-baskule") },
+    { label: "app/apps/server: typecheck", cmd: join(ROOT, "app/node_modules/.bin/effect-tsgo"), args: ["tsrs", "--noEmit"], cwd: "app/apps/server", evidence: ev(["app"], ["server-tsc"], "server-tsc") },
     { label: "app/apps/web: Baskule unit tests", cmd: vp, args: ["test", "run", ...BASKULE_TESTS["app/apps/web"]], cwd: "app/apps/web", evidence: ev(["app"], ["web-baskule"], "web-baskule") },
     { label: "app/apps/web: typecheck", cmd: join(ROOT, "app/node_modules/.bin/effect-tsgo"), args: ["tsrs", "--noEmit"], cwd: "app/apps/web", evidence: ev(["app"], ["web-tsc"], "web-tsc") },
-    ...["app/apps/mobile", "app/packages/client-runtime"].flatMap((pkg) => {
+    ...["app/apps/mobile", "app/packages/client-runtime", "app/packages/provider-core", "app/packages/provider-pi"].flatMap((pkg) => {
       const short = pkg.split("/").pop();
       return [
-        { label: `${pkg}: unit tests`, cmd: vp, args: ["test", "run", ...BASKULE_TESTS[pkg]], cwd: pkg, evidence: ev(["app"], [`${short}-baskule`], `${short}-baskule`) },
+        { label: `${pkg}: unit tests`, cmd: vp, args: ["test", "run", "--maxWorkers", "4", ...BASKULE_TESTS[pkg]], cwd: pkg, evidence: ev(["app"], [`${short}-baskule`], `${short}-baskule`) },
         { label: `${pkg}: typecheck`, cmd: join(ROOT, "app/node_modules/.bin/effect-tsgo"), args: ["tsrs", "--noEmit"], cwd: pkg, evidence: ev(["app"], [`${short}-tsc`], `${short}-tsc`) },
       ];
     }),
@@ -560,9 +560,9 @@ for (const target of targets) {
     if (live && a.tags.length) { warnStaleDeploy(); runE2e(a.tags); }
   } else if (LOOPS[target] || LOOP_ONLY[target]) {
     await runLoop(target);
-  } else if (LOOPS[target.split(":")[0]] && target.includes(":")) {
-    const [name, only] = [target.slice(0, target.indexOf(":")), target.slice(target.indexOf(":") + 1)];
-    await runLoop(name, undefined, only);
+  } else if (/^(worker|space|features):.+$/.test(target)) {
+    const separator = target.indexOf(":");
+    await runLoop(target.slice(0, separator), undefined, target.slice(separator + 1));
   } else {
     console.error(`unknown target ${target}\n\n${HELP}`);
     process.exit(2);

@@ -54,18 +54,38 @@ export function createApi(stack) {
     }
 
     /** RPC socket to a space (as the web client: cookie + Origin, `/s/<id>/ws`). */
-    rpc(spaceId) {
-      return openRpc(spaceId, this.headers());
+    rpc(spaceId, options) {
+      return openRpc(spaceId, this.headers(), options);
     }
   }
 
-  function openRpc(spaceId, headers) {
+  function openRpc(spaceId, headers, { signal } = {}) {
     const url = `${BASE.replace(/^http/, "ws")}/s/${spaceId}/ws?orchestrationProtocol=2`;
     return new Promise((resolve, reject) => {
+      signal?.throwIfAborted();
       const ws = new WebSocket(url, { headers });
       const client = new RpcClient(ws);
-      ws.onopen = () => resolve(client);
-      ws.onerror = (e) => reject(new Error(`upgrade refused: ${e.message ?? "error"}`));
+      function cleanup() {
+        signal?.removeEventListener("abort", abort);
+        ws.removeEventListener("open", open);
+        ws.removeEventListener("error", error);
+      }
+      function open() {
+        cleanup();
+        resolve(client);
+      }
+      function error(event) {
+        cleanup();
+        reject(new Error(`upgrade refused: ${event.message ?? "error"}`));
+      }
+      function abort() {
+        cleanup();
+        ws.close();
+        reject(signal.reason);
+      }
+      ws.addEventListener("open", open);
+      ws.addEventListener("error", error);
+      signal?.addEventListener("abort", abort, { once: true });
     });
   }
 

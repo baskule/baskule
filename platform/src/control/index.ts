@@ -12,7 +12,7 @@ export class ControlCell extends DurableObject<Env> {
     this.service = new ControlService(ctx.storage, env, (spaceId, path, init) =>
       env.SPACE.getByName(spaceId).fetch(new Request(`http://space${path}`, init)),
     );
-    // Migrations + bootstrap before any request (blockConcurrencyWhile: ≤30 s on celld).
+    // Migrations + bootstrap before any request (blockConcurrencyWhile: ≤30 s on workerd).
     this.ready = ctx.blockConcurrencyWhile(() => this.service.init());
   }
 

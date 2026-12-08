@@ -8,7 +8,7 @@ import migrations from "./migrations/migrations.js";
 import * as authSchema from "./schema/auth";
 import * as appSchema from "./schema/app";
 import { createAuth, type Auth } from "./auth";
-import { hashPassword } from "./password";
+import { hashPassword } from "better-auth/crypto";
 import { parseAuthConfig, publicAuthConfig } from "./auth-config";
 import { UsageService } from "./usage";
 import { defaultSettings, parseConnectionCheck, parseSettings, type AISettings, type ProductSettings } from "./settings";
@@ -137,7 +137,7 @@ export class ControlService {
     return this.all(q, ...p)[0];
   }
   private run(q: string, ...p: unknown[]): void {
-    this.all(q, ...p); // always drain cursors (celld refuses output while a write cursor is open)
+    this.storage.sql.exec(q, ...p);
   }
 
   // ---------------------------------------------------------------- boot
@@ -272,8 +272,8 @@ export class ControlService {
     if (reload) await Promise.all(this.all("select id from space").map(async row => {
       try {
         const r = await withTimeout(this.callSpace(row.id as string, "/_baskule/reconfigure", { method: "POST" }), REVOKE_TIMEOUT_MS);
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
         await r.body?.cancel();
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
       } catch { reloadPending = true; console.warn(`Settings saved; space ${row.id} will pick them up on its next boot`); }
     }));
     return json({ ...this.settingsView(), reloadPending });
@@ -447,12 +447,6 @@ export class ControlService {
   async handle(req: Request): Promise<Response> {
     let res: Response;
     try {
-      // celld peer forwarding can attach an empty body to GET/HEAD requests.
-      if (req.method === "GET" || req.method === "HEAD") {
-        req = new Request(req.url, {
-          method: req.method, headers: req.headers, redirect: req.redirect, body: null,
-        });
-      }
       if (this.installation.publicOrigin) {
         const url = new URL(this.installation.publicOrigin);
         const incoming = new URL(req.url);
@@ -684,7 +678,7 @@ export class ControlService {
       form.set("response_format", "json");
       const response = await fetch(`${connection.baseUrl.replace(/\/+$/, "")}/audio/transcriptions`, {
         method: "POST", headers: { authorization: `Bearer ${connection.key}` }, body: form,
-        signal: deadline.signal, redirect: "error",
+        signal: deadline.signal, redirect: "manual",
       });
       if (!response.ok) {
         console.warn(`Transcription upstream answered ${response.status}`);

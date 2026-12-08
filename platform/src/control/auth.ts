@@ -11,7 +11,6 @@ import { z } from "zod";
 import { createAccessControl } from "better-auth/plugins/access";
 import { defaultStatements } from "better-auth/plugins/admin/access";
 import * as authSchema from "./schema/auth";
-import { hashPassword, verifyPassword } from "./password";
 import { CLIENT_IP_HEADER } from "../shared/contract";
 
 /** The admin plugin's roles. `admin` has no impersonation and no set-password/set-email/update:
@@ -120,7 +119,6 @@ export function createAuth(db: any, cfg: AuthConfig, hooks: AuthHooks) {
       disableSignUp: true, // no public sign-up; accounts come from the admin or an invitation
       minPasswordLength: 8,
       maxPasswordLength: 256,
-      password: { hash: hashPassword, verify: verifyPassword },
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 60 * 60,
     },

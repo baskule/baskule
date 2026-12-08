@@ -6,28 +6,26 @@ x-s3: &s3
   AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-${RUSTFS_ACCESS_KEY:-}}
   AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-${RUSTFS_SECRET_KEY:-}}
   AWS_REGION: ${S3_REGION:-us-east-1}
-  S3_ENDPOINT: ${S3_ENDPOINT:-http://baskule-rustfs:47093}
-  CELLD_BUCKET_NAME: ${CELLD_BUCKET_NAME:-baskule}
-  CELLD_BUCKET: s3://${CELLD_BUCKET_NAME:-baskule}
+  AWS_ENDPOINT_URL: ${S3_ENDPOINT:-http://baskule-rustfs:47093}
+  WORKERD_BUCKET_NAME: ${WORKERD_BUCKET_NAME:-baskule}
+  WORKERD_CLUSTER_BUCKET: s3://${WORKERD_BUCKET_NAME:-baskule}/${S3_PREFIX:-baskule-v1}
 
-x-celld-env: &celld-env
+x-workerd-env: &workerd-env
   <<: *s3
-  CELLD_TRUST_FORWARDED_HEADERS: "1"
-  CELLD_V8_HEAP_LIMIT_MB: ${CELLD_V8_HEAP_LIMIT_MB:-1024}
-  CELLD_IDLE_EVICT_S: ${CELLD_IDLE_EVICT_S:-900}
-  # Outbound fetches include LLM streams and computerd exec streams: allow long ones.
-  CELLD_FETCH_TIMEOUT_S: ${CELLD_FETCH_TIMEOUT_S:-3600}
-  CELLD_MAX_ASSET_FILE_BYTES: ${CELLD_MAX_ASSET_FILE_BYTES:-536870912}
-  # Traces of every request, cell turn and storage operation go to baskule-traces ("0": off).
-  CELLD_OTEL: ${BASKULE_CELLD_OTEL:-0}
-  DO_NOT_TRACK: "1"
-  RUST_LOG: ${CELLD_RUST_LOG:-info}
+  PUBLIC_ORIGINS: ${PUBLIC_ORIGINS:-}
+  SETUP_TOKEN: ${SETUP_TOKEN:-}
+  COMPUTERD_URL: ${COMPUTERD_URL:-http://baskule-computerd:47094}
+  COMPUTERD_TOKEN: ${COMPUTERD_TOKEN:-}
+  OTLP_TRACES_URL: ${BASKULE_OTLP_TRACES_URL:-}
+  # Allow Caddy to observe /ready turn red before the HTTP listener closes.
+  WORKERD_SHUTDOWN_DELAY_MS: "5000"
+  WORKERD_CLUSTER_STOP_TIMEOUT_MS: "8000"
 
-x-celld-node: &celld-node
-  image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-celld:${BASKULE_VERSION:-0.5.0}
+x-workerd-node: &workerd-node
+  image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-workerd:${BASKULE_VERSION:-0.5.0}
   restart: unless-stopped
-  entrypoint: ["baskule-celld-job", "run", "celld"]
-  env_file: &optional-env
+  entrypoint: ["baskule-workerd-job", "run"]
+  env_file:
     - path: .env
       required: false
   networks: [baskule-net]
@@ -35,39 +33,41 @@ x-celld-node: &celld-node
     baskule-bootstrap:
       condition: service_completed_successfully
   healthcheck:
-    test: ["CMD", "curl", "-sf", "-o", "/dev/null", "http://127.0.0.1:47091/.well-known/celld/health"]
+    test: ["CMD", "curl", "-sf", "-o", "/dev/null", "http://127.0.0.1:47092/ready"]
     interval: 5s
     timeout: 3s
     start_period: 60s
     start_interval: 1s
     retries: 3
-  # SIGTERM = graceful handoff of the node's cells (up to 40 s).
-  stop_grace_period: 50s
-  cpus: ${CELLD_CPUS:-2}
-  mem_limit: ${CELLD_MEMORY:-3g}
+  # Cover the shutdown delay and native handoff.
+  stop_grace_period: 30s
+  cpus: ${WORKERD_CPUS:-1}
+  mem_limit: ${WORKERD_MEMORY:-3g}
 
 services:
   setup:
-    image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-celld:${BASKULE_VERSION:-0.5.0}
-    entrypoint: ["baskule-celld-job", "setup"]
+    image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-workerd:${BASKULE_VERSION:-0.5.0}
+    entrypoint: ["baskule-workerd-job", "setup"]
     restart: "no"
     environment:
       BASKULE_EDGE: ${BASKULE_EDGE:-http}
       BASKULE_DOMAIN: ${BASKULE_DOMAIN:-}
       PUBLIC_URL: ${PUBLIC_URL:-${BASKULE_DOMAIN:+https://}${BASKULE_DOMAIN:-http://127.0.0.1:${BASKULE_PORT:-47090}}}
       SETUP_TOKEN: ${SETUP_TOKEN:-}
-      SETUP_STATUS_URL: http://baskule-celld-a:47091/api/baskule/setup
+      SETUP_STATUS_URL: http://baskule-workerd-a:47091/api/baskule/setup
     volumes:
       - baskule-platform-secrets:/run/baskule/platform:ro
     networks: [baskule-net]
     depends_on:
-      baskule-deploy:
-        condition: service_completed_successfully
+      baskule-workerd-a:
+        condition: service_healthy
 
   baskule-rustfs:
     image: rustfs/rustfs@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "-c", "i=0; until [ -f /run/baskule/secrets ]; do i=$$((i+1)); [ $$i -lt 300 ] || exit 1; sleep 0.2; done; . /run/baskule/secrets; exec /entrypoint.sh rustfs /data"]
+    deploy:
+      replicas: ${S3_BUNDLED_REPLICAS:-1}
+    entrypoint: ["/bin/sh", "-c", 'i=0; until [ -f /run/baskule/secrets ]; do i=$$((i+1)); [ $$i -lt 300 ] || exit 1; sleep 0.2; done; . /run/baskule/secrets; exec /entrypoint.sh rustfs /data']
     depends_on:
       baskule-bootstrap:
         condition: service_started
@@ -92,68 +92,34 @@ services:
 
   # Generate scoped secrets before waiting for the configured bucket. RustFS starts alongside this job.
   baskule-bootstrap:
-    image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-celld:${BASKULE_VERSION:-0.5.0}
-    entrypoint: ["baskule-celld-job", "bootstrap"]
+    image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-workerd:${BASKULE_VERSION:-0.5.0}
+    user: "0:0"
+    entrypoint: ["baskule-workerd-job", "bootstrap"]
     restart: "no"
     environment: *s3
     volumes:
       - baskule-storage-secrets:/run/baskule/storage
       - baskule-platform-secrets:/run/baskule/platform
       - baskule-computerd-secrets:/run/baskule/computerd
+      - baskule-web:/srv/baskule
     networks: [baskule-net]
 
-  baskule-celld-a:
-    <<: *celld-node
-    hostname: baskule-celld-a
-    command: ["--listen", "0.0.0.0:47091", "--internal-listen", "0.0.0.0:47092", "--advertise", "baskule-celld-a:47092"]
-    environment:
-      <<: *celld-env
-      CELLD_NODE: baskule-a
-    volumes:
-      - baskule-celld-a:/var/lib/celld
-      - baskule-storage-secrets:/run/baskule/storage:ro
-
-  baskule-celld-b:
-    <<: *celld-node
-    hostname: baskule-celld-b
-    command: ["--listen", "0.0.0.0:47091", "--internal-listen", "0.0.0.0:47092", "--advertise", "baskule-celld-b:47092"]
-    environment:
-      <<: *celld-env
-      CELLD_NODE: baskule-b
-    volumes:
-      - baskule-celld-b:/var/lib/celld
-      - baskule-storage-secrets:/run/baskule/storage:ro
-
-  # Deploy the platform bundled in the image, then ask every node to adopt it.
-  baskule-deploy:
-    image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-celld:${BASKULE_VERSION:-0.5.0}
-    entrypoint: ["baskule-celld-job", "deploy"]
-    restart: "no"
-    environment:
-      <<: *s3
-      CELLD_MAX_ASSET_FILE_BYTES: ${CELLD_MAX_ASSET_FILE_BYTES:-536870912}
-      CELLD_NODES_INTERNAL: baskule-celld-a:47092 baskule-celld-b:47092
-      SETUP_STATUS_URL: ""
-      PUBLIC_ORIGINS: ${PUBLIC_ORIGINS:-}
-      SETUP_TOKEN: ${SETUP_TOKEN:-}
-      COMPUTERD_URL: ${COMPUTERD_URL:-http://baskule-computerd:47094}
-      COMPUTERD_TOKEN: ${COMPUTERD_TOKEN:-}
-      # T3's spans inside each SpaceCell (orchestration, provider turns, browser operations).
-      OTLP_TRACES_URL: ${BASKULE_OTLP_TRACES_URL:-}
-    env_file: *optional-env
+  baskule-workerd-a:
+    <<: *workerd-node
+    hostname: baskule-workerd-a
+    command: ["--cluster-addr", "0.0.0.0:47092", "--cluster-advertise", "baskule-workerd-a:47092"]
+    environment: *workerd-env
     volumes:
       - baskule-storage-secrets:/run/baskule/storage:ro
       - baskule-platform-secrets:/run/baskule/platform:ro
-    networks: [baskule-net]
-    # Only the bucket is needed: a fresh node answers nothing (not even its health route) until a deployment exists.
-    depends_on:
-      baskule-bootstrap:
-        condition: service_completed_successfully
-      baskule-celld-a:
-        condition: service_started
-      baskule-celld-b:
-        condition: service_started
-
+  baskule-workerd-b:
+    <<: *workerd-node
+    hostname: baskule-workerd-b
+    command: ["--cluster-addr", "0.0.0.0:47092", "--cluster-advertise", "baskule-workerd-b:47092"]
+    environment: *workerd-env
+    volumes:
+      - baskule-storage-secrets:/run/baskule/storage:ro
+      - baskule-platform-secrets:/run/baskule/platform:ro
   baskule-edge:
     extends:
       service: edge-${BASKULE_EDGE:-http}
@@ -162,22 +128,21 @@ services:
     restart: unless-stopped
     volumes:
       - baskule-edge-data:/data
-    configs:
-      - source: edge
-        target: /etc/caddy/Caddyfile
+      - baskule-web:/srv/baskule:ro
+    command: ["caddy", "run", "--config", "/srv/baskule/current/Caddyfile", "--adapter", "caddyfile"]
     environment:
       BASKULE_TRUSTED_PROXIES: ${BASKULE_TRUSTED_PROXIES:-}
-      BASKULE_NODES_WORKER: baskule-celld-a:47091 baskule-celld-b:47091
+      BASKULE_NODES: baskule-workerd-a:47091 baskule-workerd-b:47091
     networks: [baskule-net]
     depends_on:
+      baskule-bootstrap:
+        condition: service_completed_successfully
+      baskule-workerd-a:
+        condition: service_healthy
+      baskule-workerd-b:
+        condition: service_healthy
       setup:
         condition: service_completed_successfully
-      baskule-deploy:
-        condition: service_completed_successfully
-      baskule-celld-a:
-        condition: service_started
-      baskule-celld-b:
-        condition: service_started
     cpus: 1
     mem_limit: 256m
 
@@ -224,7 +189,6 @@ services:
       COMPUTERD_TOKEN: ${COMPUTERD_TOKEN:-}
       COMPUTERD_PORT: "47094"
       COMPUTER_BACKEND: docker
-      COMPUTER_LEGACY_VOLUME: ${COMPOSE_PROJECT_NAME}_baskule-openshell-docker
       COMPUTERD_INSTANCE: ${COMPUTERD_INSTANCE:-${COMPOSE_PROJECT_NAME}}
       COMPUTER_NETWORK: ${COMPUTER_NETWORK:-${COMPOSE_PROJECT_NAME}-computers}
       COMPUTER_GUARD_IMAGE: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-computerd:${BASKULE_VERSION:-0.5.0}
@@ -242,7 +206,7 @@ services:
       baskule-computer-image:
         condition: service_completed_successfully
 
-  # Traces of the whole stack (celld, the T3 server in each cell): Jaeger, in memory. The UI
+  # Traces of the whole stack (workerd, the T3 server in each cell): Jaeger, in memory. The UI
   # has its own loopback-default bind, independent of the edge.
   baskule-traces:
     profiles: [traces]
@@ -262,116 +226,56 @@ services:
 
   backup:
     profiles: [backup]
-    image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-celld:${BASKULE_VERSION:-0.5.0}
-    entrypoint: [baskule-celld-job, backup]
+    user: "0:0"
+    image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-workerd:${BASKULE_VERSION:-0.5.0}
+    entrypoint: [baskule-workerd-job, backup]
     network_mode: none
     environment:
       COMPUTERD_INSTANCE: ${COMPUTERD_INSTANCE:-${COMPOSE_PROJECT_NAME}}
-      COMPUTER_LEGACY_VOLUME: ${COMPOSE_PROJECT_NAME}_baskule-openshell-docker
-      BACKUP_IMAGE: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-celld:${BASKULE_VERSION:-0.5.0}
+      BACKUP_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME}
+      BACKUP_S3_ENDPOINT: ${S3_ENDPOINT:-http://baskule-rustfs:47093}
+      BACKUP_IMAGE: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-workerd:${BASKULE_VERSION:-0.5.0}
     logging:
       driver: none
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - baskule-storage-secrets:/backup/storage-secrets:ro
       - baskule-platform-secrets:/backup/platform-secrets:ro
       - baskule-computerd-secrets:/backup/computerd-secrets:ro
+      - baskule-storage-secrets:/backup/storage-secrets:ro
       - baskule-rustfs:/backup/rustfs:ro
 
   restore:
     profiles: [backup]
-    image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-celld:${BASKULE_VERSION:-0.5.0}
-    entrypoint: [baskule-celld-job, restore]
+    user: "0:0"
+    image: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-workerd:${BASKULE_VERSION:-0.5.0}
+    entrypoint: [baskule-workerd-job, restore]
     network_mode: none
     environment:
       COMPUTERD_INSTANCE: ${COMPUTERD_INSTANCE:-${COMPOSE_PROJECT_NAME}}
-      COMPUTER_LEGACY_VOLUME: ${COMPOSE_PROJECT_NAME}_baskule-openshell-docker
-      BACKUP_IMAGE: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-celld:${BASKULE_VERSION:-0.5.0}
+      BACKUP_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME}
+      BACKUP_S3_ENDPOINT: ${S3_ENDPOINT:-http://baskule-rustfs:47093}
+      BACKUP_IMAGE: ${BASKULE_REGISTRY:-ghcr.io/baskule}/baskule-workerd:${BASKULE_VERSION:-0.5.0}
     logging:
       driver: none
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - baskule-storage-secrets:/backup/storage-secrets
       - baskule-platform-secrets:/backup/platform-secrets
       - baskule-computerd-secrets:/backup/computerd-secrets
+      - baskule-storage-secrets:/backup/storage-secrets
       - baskule-rustfs:/backup/rustfs
 
 networks:
   baskule-net: {}
 
 volumes:
-  baskule-storage-secrets: {}
   baskule-platform-secrets: {}
   baskule-computerd-secrets: {}
+  baskule-storage-secrets: {}
   baskule-rustfs: {}
-  baskule-celld-a: {}
-  baskule-celld-b: {}
+  baskule-web: {}
   baskule-edge-data: {}
-  # Legacy disk source retained for the 0.5.0 forward migration.
-  baskule-openshell-docker: {}
 
 configs:
-  edge:
-    content: |
-      # baskule-edge: the only published port of the stack. Load-balances the celld nodes (any node can serve any
-      # request: celld forwards to the owner of a cell). The selected edge serves local HTTP or automatic HTTPS.
-      {
-          admin off
-          {$$BASKULE_AUTO_HTTPS}
-          persist_config off
-          servers {
-              trusted_proxies static {$$BASKULE_TRUSTED_PROXIES}
-              trusted_proxies_strict
-          }
-      }
-
-      {$$BASKULE_SITE} {
-          # Compress static and JSON responses only: streams (SSE text/event-stream, exec NDJSON) must never be buffered.
-          encode {
-              zstd
-              gzip 6
-              minimum_length 1024
-              match {
-                  header Content-Type text/html*
-                  header Content-Type text/css*
-                  header Content-Type text/javascript*
-                  header Content-Type application/javascript*
-                  header Content-Type application/json*
-                  header Content-Type image/svg+xml*
-                  header Content-Type application/wasm*
-                  header Content-Type model/gltf-binary*
-              }
-          }
-          reverse_proxy {$$BASKULE_NODES_WORKER} {
-              lb_policy round_robin
-              # Retry another node when a dial fails (node down, before the active check notices).
-              lb_retries 2
-              lb_try_duration 10s
-              lb_try_interval 250ms
-              fail_duration 10s
-              health_uri /.well-known/celld/health
-              health_interval 2s
-              health_timeout 2s
-              health_fails 2
-              health_passes 1
-              # The sign-in rate limit keys on the last X-Forwarded-For entry: set it to the real client address.
-              header_up X-Forwarded-For {client_ip}
-              # Stream responses (SSE, NDJSON) without buffering.
-              flush_interval -1
-              transport http {
-                  dial_timeout 3s
-                  keepalive 60s
-              }
-          }
-          request_body {
-              max_size 1GB
-          }
-          log {
-              output stdout
-              format console
-              level WARN
-          }
-      }
   traces:
     content: |
       # Jaeger v2 (an OpenTelemetry Collector distribution) for the stack's traces: OTLP in (gRPC 4317, HTTP 4318),

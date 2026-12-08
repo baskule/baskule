@@ -109,10 +109,13 @@ export const layer = Layer.effect(
           (attachmentId) => {
             const extension = parseAttachmentFileExtension(attachmentId);
             const path =
-              resolveAttachmentPathById({
-                attachmentsDir: config.attachmentsDir,
-                attachmentId,
-              }) ??
+              resolveAttachmentPathById(
+                {
+                  attachmentsDir: config.attachmentsDir,
+                  attachmentId,
+                },
+                config.attachmentFs,
+              ) ??
               (extension
                 ? resolveAttachmentRelativePath({
                     attachmentsDir: config.attachmentsDir,

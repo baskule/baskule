@@ -4,10 +4,11 @@
 import { useSyncExternalStore } from "react";
 
 import { type BaskuleMe, type BaskuleSpace, BaskuleApiError, baskuleApi } from "./api";
+import { isBaskulePublicPath } from "./startup";
+
+export { isBaskulePublicPath } from "./startup";
 
 const REFRESH_INTERVAL_MS = 60_000;
-/** Paths that render without a session. */
-const PUBLIC_PATH_PATTERN = /^\/(login|invite|reset-password|link|setup)\/?$/;
 
 type Listener = () => void;
 
@@ -33,10 +34,6 @@ function publish(next: BaskuleMe | null) {
   if (sameMe(current, ordered)) return;
   current = ordered;
   for (const listener of listeners) listener();
-}
-
-export function isBaskulePublicPath(pathname: string): boolean {
-  return PUBLIC_PATH_PATTERN.test(pathname);
 }
 
 export function loginPathFor(location: { readonly pathname: string; readonly search?: string }) {
@@ -122,6 +119,7 @@ export function watchBaskuleSession() {
     if (document.visibilityState === "visible") void refreshBaskuleMe().catch(() => undefined);
   };
   window.addEventListener("focus", refresh);
+  window.addEventListener("online", refresh);
   document.addEventListener("visibilitychange", refresh);
   window.setInterval(refresh, REFRESH_INTERVAL_MS);
   watchRevokedSpaceSockets(() => void refreshBaskuleMe().catch(() => undefined));

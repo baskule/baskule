@@ -35,7 +35,10 @@ export async function recheckSockets(control: ControlNamespace, spaceId: string,
       body: JSON.stringify({ spaceId, sessions: [...uniq.values()] }),
     }),
   );
-  if (!res.ok) throw new Error(`recheck failed: ${res.status}`);
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new Error(`recheck failed: ${res.status}`);
+  }
   const valid = new Set(((await res.json()) as CheckResponse).valid);
   let closed = 0;
   for (const s of sockets)

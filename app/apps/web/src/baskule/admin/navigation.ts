@@ -50,7 +50,7 @@ const detail = <Name extends string>(
   name: Name,
 ) => lazy(() => load().then((module) => ({ default: module[name] })));
 
-export const ADMIN_SECTIONS: ReadonlyArray<AdminSection> = [
+const ADMIN_SECTIONS: ReadonlyArray<AdminSection> = [
   {
     id: "general",
     label: msg("General"),

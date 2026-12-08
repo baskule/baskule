@@ -3,13 +3,10 @@
 // into ./t3/space-cell.js by ./sync-bundle.sh). Contract: platform/src/shared/contract.ts and platform/README.md.
 //
 // Lifecycle:
-// - T3 boots on the first client request, webhook or due alarm, never for control calls.
-// - T3 reaches Pi through this cell's own stub (/_baskule/agent/*), so every agent call runs in a live
-//   celld event (#258), even when T3 calls from a background fiber;
-// - while booted, an interval in the boot event keeps its continuations alive (#258 bypass on
-//   stock celld); each WebSocket has its own (in the bundle's transport);
+// - Descriptor, shell and control reads can use stored state without booting T3.
+// - T3, Pi and their SQLite client belong to the same Durable Object instance.
 // - one alarm multiplexes: the 60 s socket recheck, a heartbeat while runs are active, the next
-//   scheduled task or snooze, and the idle check that disposes T3 so the cell can be evicted;
+//   scheduled task or snooze, and the idle check that disposes the embedded runtimes;
 //   Pi keeps its own deadline on the same alarm (./alarms.ts).
 import type { SqlClient } from "effect/sql/SqlClient";
 import { PiJobs } from "../agent/pi/extensions/jobs";
@@ -21,28 +18,40 @@ import { UNCONFIGURED_AI, type AgentEnv } from "../agent/config";
 import { SpaceAlarms } from "./alarms";
 import { BASE_HEADER, SPACE_CONTROL, type RevokeRequest, type SpaceStatus } from "../shared/contract";
 import { RECHECK_INTERVAL_MS, recheckSockets, type ControlNamespace } from "../shared/recheck";
-import type { SpaceServer, SpaceDatabase } from "./t3/space-cell.js";
+import type { SpaceServer, SpaceDatabase, makeSpaceAttachmentFiles } from "./t3/space-cell.js";
 import type { UsageLimitSettings } from "../../../app/packages/contracts/src/baskule-usage";
 import { Computerd } from "../agent/computerd";
 import { syncSkills } from "../agent/plugin-skills";
 import type { SpacePlugins } from "../../../app/packages/contracts/src/baskule-plugins";
 import type { ProductSettings } from "../control/settings";
 
-// T3 is compiled and evaluated on first boot, independently of the router and ControlCell.
 const loadBundle = () => import("./t3/space-cell.js");
+if (typeof __BASKULE_T3_BUILD__ === "string") void loadBundle();
+
+export const SPACE_DRAIN_PATH = "/_baskule/drain-sockets";
+// The standalone backend and its actors share this isolate. Keep only spaces with live sockets.
+export const spacesWithSockets = new Map<string, number>();
+let drainingSockets = false;
+
+export function beginSocketDrain() {
+  drainingSockets = true;
+}
 
 export const SPACE_STOP_PATH = "/_baskule/stop";
 /** Runs the 60 s socket recheck now (ops and tests; internal like every /_baskule path). */
 export const SPACE_RECHECK_PATH = "/_baskule/recheck";
 /** Idle time (no request, no socket, no active run) after which T3 is disposed. */
 export const IDLE_DISPOSE_MS = 5 * 60_000;
-/** Alarm cadence while runs are active, so the cell is not evicted mid-turn. */
+/** Alarm cadence to observe completion of disconnected runs and retry failed alarms. */
 export const RUN_HEARTBEAT_MS = 10_000;
 /** How long an alarm that boots T3 for due work keeps the event open (T3's scheduler ticks every 5 s). */
 const DUE_WORK_WAIT_MS = 7_000;
 const USAGE_RETRY_MS = 5_000;
+const ATTACHMENT_SWEEP_DELAY_MS = 10_000;
+const SPACE_DELETING = "baskule:spaceDeleting";
 
 export interface SpaceEnv extends Omit<AgentEnv, "AI"> {
+  ATTACHMENTS: R2Bucket;
   CONTROL: ControlNamespace;
   SPACE: { getByName(name: string): { fetch(req: Request): Promise<Response> } };
   PUBLIC_ORIGINS?: string;
@@ -61,27 +70,6 @@ const json = (body: unknown, status = 200) => Response.json(body, { status });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class SpaceCell extends DurableObject<SpaceEnv> {
-  private released = false;
-  private releaseCallbacks = new Set<() => void>();
-
-  [Symbol.dispose]() {
-    this.released = true;
-    const failures: unknown[] = [];
-    for (const release of this.releaseCallbacks) {
-      try { release(); } catch (error) { failures.push(error); }
-    }
-    this.releaseCallbacks.clear();
-    try {
-      try { this.agent?.release(); } catch (error) { failures.push(error); }
-    } finally {
-      try { this.releaseBootKeepAlive?.(); } finally {
-        this.releaseBootKeepAlive = null;
-        this.agent = null; this.server = null; this.booting = null; this.database = null; this.settings = null; this.usage = null;
-      }
-    }
-    console.log(JSON.stringify({ event: "space.released", spaceId: this.spaceIdCache ?? this.ctx.id.name, failures: failures.length }));
-    if (failures.length) throw new AggregateError(failures, "Space release failed");
-  }
   private booting: Promise<SpaceServer> | null = null;
   private agent: PiRuntime | null = null;
   private usage: Promise<UsageReporter> | null = null;
@@ -89,6 +77,10 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
   private agentStarting: Promise<PiRuntime> | null = null;
   private agentAlarm: Promise<void> | null = null;
   private closing: Promise<void> | null = null;
+  private wiping: Promise<Response> | null = null;
+  private deleting: Promise<boolean> | null = null;
+  private attachments: ReturnType<typeof makeSpaceAttachmentFiles> | null = null;
+  private attachmentSweep: Promise<number | null> | null = null;
   private settings: Promise<ProductSettings & { apiKey: string; usageLimits?: UsageLimitSettings; plugins: SpacePlugins }> | null = null;
   private alarms = new SpaceAlarms(this.ctx.storage);
 
@@ -104,7 +96,7 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
         "SELECT 1 FROM baskule_usage_outbox WHERE record IS NOT NULL LIMIT 1",
       ).toArray().length > 0;
       if (pending) await this.scheduleUsage();
-      return createSpaceSqlClient(storage as never, () => { void this.dispose(); });
+      return createSpaceSqlClient(storage as never);
     })().catch(error => { this.database = null; throw error; });
     return this.database;
   }
@@ -156,7 +148,6 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     const database = await this.sharedDatabase();
     const settings = await this.loadSettings(id);
     const { makePiSessionFiles, SPACES_HOME } = await loadBundle();
-    if (this.released) throw new Error("Space cell is released");
     const files = makePiSessionFiles(this.ctx.storage as never, database.client, `${SPACES_HOME}/${id}`);
     const usage = await this.usageReporter(id);
     const jobs = await this.backgroundJobs(id);
@@ -172,7 +163,10 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     return this.settings ??= this.env.CONTROL.getByName("control").fetch(new Request("http://control/_baskule/settings", {
       method: "POST", headers: { "content-type": "application/json", "x-baskule-internal": "1" }, body: JSON.stringify({ spaceId }),
     })).then(async r => {
-      if (!r.ok) throw new Error(`Installation settings unavailable (${r.status})`);
+      if (!r.ok) {
+        await r.body?.cancel();
+        throw new Error(`Installation settings unavailable (${r.status})`);
+      }
       return await r.json() as ProductSettings & { apiKey: string; usageLimits?: UsageLimitSettings; plugins: SpacePlugins };
     }).catch(error => { this.settings = null; throw error; });
   }
@@ -192,7 +186,7 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
 
 
   private server: SpaceServer | null = null;
-  private releaseBootKeepAlive: (() => void) | null = null;
+  private requests = 0;
   private lastActivity = Date.now();
   private spaceIdCache: string | null = null;
 
@@ -209,19 +203,8 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
   }
 
   private boot(spaceId: string): Promise<SpaceServer> {
-    if (this.closing) {
-      // #258: a client can disconnect while queued; retain its event before the boot starts.
-      const timer = setInterval(() => {}, 5_000);
-      const queued = this.closing.then(() => this.boot(spaceId)).finally(() => clearInterval(timer));
-      this.ctx.waitUntil(queued.then(() => {}, () => {}));
-      return queued;
-    }
+    if (this.closing) return this.closing.then(() => this.boot(spaceId));
     if (this.booting) return this.booting;
-    // #258: this event creates T3's long-lived continuations; keep its driver alive while booted.
-    const timer = setInterval(() => {}, 5_000);
-    this.ctx.waitUntil(new Promise<void>(resolve => {
-      this.releaseBootKeepAlive = () => { clearInterval(timer); resolve(); };
-    }));
     this.booting = this.startServer(spaceId).then(
       (server) => {
         this.server = server;
@@ -230,12 +213,24 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
       },
       (error) => {
         this.booting = null;
-        this.releaseBootKeepAlive?.();
-        this.releaseBootKeepAlive = null;
         throw error;
       },
     );
     return this.booting;
+  }
+
+  private attachmentFiles(bundle: Awaited<ReturnType<typeof loadBundle>>, spaceId: string) {
+    return this.attachments ??= bundle.makeSpaceAttachmentFiles({
+      storage: this.ctx.storage,
+      baseDir: `${bundle.SPACES_HOME}/${spaceId}`,
+      spaceId,
+      bucket: this.env.ATTACHMENTS,
+      changed: async () => {
+        await this.alarms.schedule("attachments", Date.now() + ATTACHMENT_SWEEP_DELAY_MS);
+        await this.ctx.storage.sync();
+      },
+      sync: () => this.ctx.storage.sync(),
+    });
   }
 
   private async startServer(spaceId: string): Promise<SpaceServer> {
@@ -245,36 +240,23 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     // Prepare the managed tree before T3 can start the computer through files or browser routes.
     if (settings.plugins.skills.length || await this.ctx.storage.get("baskule:plugin-skills")) await (await this.localAgent()).prepareSkills();
     const bundle = await loadBundle();
-    if (this.released) throw new Error("Space cell is released");
     return bundle.createSpaceServer({
-      onRelease: (release) => {
-        if (this.released) release();
-        else this.releaseCallbacks.add(release);
-        return () => { this.releaseCallbacks.delete(release); };
-      },
       database,
+      attachments: this.attachmentFiles(bundle, spaceId),
       push: {
         deliver: async (notification, environmentId) => {
           const response = await this.env.CONTROL.getByName("control").fetch(new Request("http://control/_baskule/push/deliver", {
             method: "POST", headers: { "x-baskule-internal": "1", "content-type": "application/json" },
             body: JSON.stringify({ spaceId, environmentId, notification }),
           }));
+          await response.body?.cancel();
           if (!response.ok) throw new Error(`Push delivery failed (${response.status})`);
         },
-        changed: async () => {
-          const response = await this.env.SPACE.getByName(spaceId).fetch(new Request("http://space/_baskule/push/schedule", { method: "POST" }));
-          if (!response.ok) throw new Error(`Push scheduling failed (${response.status})`);
-        },
+        changed: () => this.scheduleAlarm(),
       },
       spaceId,
       storage: this.ctx.storage as never,
-      agentFetch: (request) => {
-        const url = new URL(request.url);
-        url.pathname = "/_baskule/agent" + url.pathname;
-        return this.env.SPACE.getByName(spaceId).fetch(
-          new Request(new Request(url, request), { signal: new AbortController().signal }),
-        );
-      },
+      agentFetch: async request => (await this.localAgent()).fetch(request),
       computerdUrl: this.env.COMPUTERD_URL,
       computerdToken: this.env.COMPUTERD_TOKEN,
       otlpTracesUrl: this.env.OTLP_TRACES_URL || undefined,
@@ -282,14 +264,14 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
       llmProviderId: (settings.ai ?? UNCONFIGURED_AI).providerId,
       publicOrigin: this.env.PUBLIC_ORIGINS?.split(",").map((o) => o.trim()).find(Boolean),
       logLevel: (this.env.BASKULE_LOG_LEVEL as "Info" | undefined) ?? "Warn",
-      onStorageLost: () => {
-        console.warn(JSON.stringify({ event: "space.storage_lost", spaceId }));
-        void this.dispose();
-      },
       onSocketOpen: () => {
+        spacesWithSockets.set(spaceId, (spacesWithSockets.get(spaceId) ?? 0) + 1);
         this.touch();
         void this.scheduleAlarm();
         return () => {
+          const count = spacesWithSockets.get(spaceId) ?? 0;
+          if (count > 1) spacesWithSockets.set(spaceId, count - 1);
+          else spacesWithSockets.delete(spaceId);
           this.touch();
           void this.scheduleAlarm();
         };
@@ -309,9 +291,6 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
   private async disposeCurrent(): Promise<void> {
     await this.agentAlarm?.catch(() => {});
     const server = this.server ?? (this.booting ? await this.booting.catch(() => null) : null);
-    // Keep this generation's #258 event driver through cleanup; closing holds replacement boots.
-    const release = this.releaseBootKeepAlive;
-    this.releaseBootKeepAlive = null;
     this.server = null;
     this.booting = null;
     try {
@@ -320,24 +299,43 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
         await server.dispose().catch((e) => console.warn(`space dispose: ${e}`));
       }
     } finally {
+      await this.agentStarting?.catch(() => null);
+      const agent = this.agent;
+      this.agent = null;
+      await agent?.dispose().catch(error => console.warn("Space agent disposal failed", error));
       try {
-        await this.agentStarting?.catch(() => null);
-        if (this.agent) { await this.agent.dispose(); this.agent = null; }
-        try {
-          const reporter = await this.usage;
-          await reporter?.flush();
-          await reporter?.capture();
-        } catch (error) { console.warn("Space usage drain failed", error); }
-        await this.alarms.clear("agent");
-        this.database = null;
-        this.settings = null;
-        this.usage = null;
-      } finally { release?.(); }
+        const reporter = await this.usage;
+        await reporter?.capture();
+        await reporter?.flush();
+      } catch (error) { console.warn("Space usage drain failed", error); }
+      this.database = null;
+      this.settings = null;
+      this.usage = null;
+      await this.alarms.clear("agent");
     }
   }
 
   private touch() {
     this.lastActivity = Date.now();
+  }
+
+  private async serve(fn: () => Promise<Response>) {
+    this.requests++;
+    this.touch();
+    try { return await fn(); }
+    finally {
+      this.requests--;
+      this.touch();
+      await this.scheduleAlarm();
+    }
+  }
+
+  private hasRuntime() {
+    return this.booting || this.agentStarting || this.agent || this.database || this.usage || this.settings;
+  }
+
+  private hasActiveWork() {
+    return this.requests > 0 || this.agent?.active() || !!this.server?.activeRuns() || !!this.server?.sockets().length;
   }
 
   private async cacheStatus(server: SpaceServer): Promise<CachedStatus> {
@@ -359,25 +357,28 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
       if (server.sockets().length > 0) candidates.push(now + RECHECK_INTERVAL_MS);
       if (status.activeRuns > 0) candidates.push(now + RUN_HEARTBEAT_MS);
       if (status.nextWakeAt !== null) candidates.push(Math.max(status.nextWakeAt, now + 1_000));
-      // Only a cell without sockets or runs can go idle; socket messages do not touch lastActivity, so an idle
-      // deadline in the past would re-arm immediately on every alarm. Closing the last socket reschedules.
-      if (server.sockets().length === 0 && status.activeRuns === 0) candidates.push(Math.max(this.lastActivity + IDLE_DISPOSE_MS, now + 1_000));
     } else {
       const cached = await this.ctx.storage.get<CachedStatus>("baskule:status");
       if (cached?.nextWakeAt != null) candidates.push(Math.max(cached.nextWakeAt, now + 1_000));
       if (cached && cached.activeRuns > 0) candidates.push(now + RUN_HEARTBEAT_MS);
     }
+    // Closing a socket or finishing an HTTP request reschedules this check. Direct Pi work
+    // can finish without either, so poll for completion while its process is active.
+    if (this.agent?.active()) candidates.push(now + RUN_HEARTBEAT_MS);
+    if (this.hasRuntime() && !this.hasActiveWork()) candidates.push(Math.max(this.lastActivity + IDLE_DISPOSE_MS, now + 1_000));
     if (candidates.length === 0) {
       await this.alarms.clear("space");
       return;
     }
     const next = Math.min(...candidates);
     const current = await this.alarms.get("space");
-    if (current === null || current > next || current < now) await this.alarms.set("space", next);
+    if (current === null || current > next || current <= now) await this.alarms.set("space", next);
   }
 
   async alarm(): Promise<void> {
-    const due = await this.alarms.due();
+    if (await this.isDeleting()) return;
+    const cached = await this.ctx.storage.get<CachedStatus>("baskule:status");
+    const due = await this.alarms.due(this.hasDueWork(cached, Date.now()));
     try {
       // The space's own checks run on every alarm; they reschedule themselves (scheduleAlarm).
       if (due.includes("agent")) {
@@ -396,19 +397,38 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
         });
       }
       if (due.includes("usage")) await (await this.usageReporter(await this.spaceId())).flush();
+      if (due.includes("attachments")) await this.sweepAttachments();
+      if (await this.isDeleting()) return;
       await this.spaceAlarm();
       await this.alarms.complete(due);
     } catch (error) {
-      for (const owner of new Set(["space", ...due])) await this.alarms.set(owner, Date.now() + RUN_HEARTBEAT_MS);
+      if (!(await this.isDeleting())) {
+        for (const owner of new Set(["space", ...due])) await this.alarms.set(owner, Date.now() + RUN_HEARTBEAT_MS);
+      }
       throw error;
-    } finally { await this.alarms.sync(); }
+    }
+  }
+
+  private hasDueWork(status: CachedStatus | undefined, now: number) {
+    return (status?.nextWakeAt ?? Infinity) <= now + 2_000 || (status?.activeRuns ?? 0) > 0;
+  }
+
+  private async sweepAttachments() {
+    const files = this.attachmentFiles(await loadBundle(), await this.spaceId());
+    if (await this.isDeleting()) return;
+    this.attachmentSweep = files.sweep();
+    try {
+      const next = await this.attachmentSweep;
+      if (next !== null && !(await this.isDeleting())) await this.alarms.schedule("attachments", next);
+    } finally {
+      this.attachmentSweep = null;
+    }
   }
 
   private async spaceAlarm(): Promise<void> {
     const now = Date.now();
     const cached = await this.ctx.storage.get<CachedStatus>("baskule:status");
-    const due = (cached?.nextWakeAt ?? Infinity) <= now + 2_000 || (cached?.activeRuns ?? 0) > 0;
-    if (!this.server && due) {
+    if (!this.server && this.hasDueWork(cached, now)) {
       // Due scheduled work (or a run to recover) with the cell asleep: boot and let T3's
       // scheduler pick it up within this event.
       await this.boot(await this.spaceId());
@@ -420,25 +440,32 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
       // a snoozed chat returns to everyone's inbox when due, even with no client connected.
       await server.wakeDueSnoozes().catch((e) => console.warn(`snooze wake: ${e}`));
       await this.recheck();
-      const idle =
-        server.sockets().length === 0 && server.activeRuns() === 0 && Date.now() - this.lastActivity >= IDLE_DISPOSE_MS;
       const changed = server.activeRuns() === 0 && await this.ctx.storage.get("baskule:settingsChanged");
-      if (idle || changed) await this.dispose();
-      if (changed) await this.refreshComputerSkills();
+      if (changed) {
+        await this.dispose();
+        await this.refreshComputerSkills();
+      }
+    }
+    if (this.hasRuntime() && !this.hasActiveWork() && Date.now() - this.lastActivity >= IDLE_DISPOSE_MS) {
+      await this.dispose();
     }
     await this.scheduleAlarm();
   }
 
   async fetch(req: Request): Promise<Response> {
-    if (this.released) return json({ error: "space_released" }, 503);
     const url = new URL(req.url);
+    if (url.pathname === SPACE_CONTROL.delete && req.method === "POST") {
+      if (this.wiping) return json({ error: "space_deleting" }, 409);
+      return this.wiping = this.wipe().finally(() => { this.wiping = null; });
+    }
+    if (await this.isDeleting()) return json({ error: "space_deleting" }, 503);
     if (url.pathname.startsWith("/_baskule/agent/")) {
       // T3 reaches its agent only after a boot stored the space id; a direct internal caller (the agent test
       // harness) names the space with x-baskule-base like the Worker does. A stored id always wins.
       await this.spaceId(req);
       if (this.closing && !this.booting) return json({ error: "space_restarting" }, 503);
       url.pathname = url.pathname.slice("/_baskule/agent".length);
-      return (await this.localAgent()).fetch(new Request(url, req));
+      return this.serve(async () => (await this.localAgent()).fetch(new Request(url, req)));
     }
     switch (url.pathname) {
       case "/_baskule/usage-limits-changed":
@@ -454,31 +481,34 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
           if (this.booting) await this.booting.catch(() => null);
           await this.ctx.storage.put("baskule:settingsChanged", true);
           if (!this.server?.activeRuns()) { await this.disposeCurrent(); await this.refreshComputerSkills(); }
-          else await this.scheduleAlarm();
+          await this.scheduleAlarm();
         })().finally(() => { if (this.closing === reconfigured) this.closing = null; });
         this.closing = reconfigured;
         await reconfigured;
         return json({ ok: true });
       }
-      case "/_baskule/push/schedule":
-        await this.scheduleAlarm();
-        return json({ ok: true });
       case "/_baskule/push/check": {
         const body = await req.json() as { eventId: string; threadId: string };
-        const server = this.server ?? await this.boot(await this.spaceId());
-        return json({ current: await server.isPushCurrent(body.eventId, body.threadId) });
+        return this.serve(async () => {
+          const server = await this.boot(await this.spaceId());
+          return json({ current: await server.isPushCurrent(body.eventId, body.threadId) });
+        });
       }
       case SPACE_CONTROL.status:
         return json(await this.status());
       case SPACE_CONTROL.revoke:
         if (req.method !== "POST") break;
         return json(await this.revoke((await req.json()) as RevokeRequest));
-      case SPACE_CONTROL.delete:
-        if (req.method !== "POST") break;
-        return this.wipe();
       case SPACE_STOP_PATH:
         if (req.method !== "POST") break;
         return json(await this.stop());
+      case SPACE_DRAIN_PATH:
+        if (req.method !== "POST") break;
+        for (const socket of this.server?.sockets() ?? []) {
+          try { socket.close(1012, "service restart"); }
+          catch (error) { console.warn("Could not close a space socket", error); }
+        }
+        return new Response(null, { status: 204 });
       case SPACE_RECHECK_PATH:
         if (req.method !== "POST") break;
         return json(await this.recheck());
@@ -489,14 +519,29 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
     if (url.pathname === "/mcp" && !this.server && !this.booting) {
       return json({ error: "invalid_mcp_credential", message: "The space is asleep; MCP credentials expired." }, 401);
     }
-    this.touch();
-    const server = await this.boot(await this.spaceId(req));
-    try {
-      return await server.fetch(req);
-    } finally {
-      this.touch();
-      await this.scheduleAlarm();
+    if (!this.server && !this.closing && !req.headers.has("upgrade")) {
+      if (!this.booting && url.pathname === "/.well-known/t3/environment" && ["GET", "HEAD"].includes(req.method)) {
+        const { readSpaceDescriptor } = await loadBundle();
+        return readSpaceDescriptor(req, this.ctx.storage as never, await this.spaceId(req));
+      }
+      if (url.pathname === "/api/orchestration/shell" && req.method === "GET") {
+        const { readSpaceShell } = await loadBundle();
+        const response = await readSpaceShell(req, await this.sharedDatabase());
+        if (response) return response;
+      }
     }
+    return this.serve(async () => {
+      if (drainingSockets && req.headers.has("upgrade")) return new Response(null, { status: 503 });
+      const server = await this.boot(await this.spaceId(req));
+      if (drainingSockets && req.headers.has("upgrade")) return new Response(null, { status: 503 });
+      return server.fetch(req);
+    });
+  }
+
+  private isDeleting(): Promise<boolean> {
+    return this.deleting ??= this.ctx.storage.get<boolean>(SPACE_DELETING)
+      .then(deleting => deleting === true)
+      .catch(error => { this.deleting = null; throw error; });
   }
 
   /** 60 s backstop for revocation (platform/src/shared/recheck.ts); fails open if ControlCell is down. */
@@ -577,10 +622,13 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
 
   /** Wipes the computer (sandbox + volume), then this cell (T3 and Pi); 2xx only when both are done. */
   private async wipe(): Promise<Response> {
+    this.deleting = Promise.resolve(true);
+    await this.ctx.storage.put(SPACE_DELETING, true);
+    await this.ctx.storage.sync();
     if (this.server) await this.server.stopActiveRuns("Space deleted.");
     if (this.agent) await this.agent.stop();
     await this.dispose();
-    const spaceId = await this.spaceId().catch(() => null);
+    const spaceId = this.spaceIdCache ?? await this.ctx.storage.get<string>("baskule:spaceId");
     let computer: unknown = null;
     if (spaceId && this.env.COMPUTERD_URL && this.env.COMPUTERD_TOKEN) {
       try {
@@ -596,8 +644,14 @@ export class SpaceCell extends DurableObject<SpaceEnv> {
         return json({ error: "computer_wipe_failed", message: String(e) }, 502);
       }
     }
+    if (spaceId) {
+      await this.attachmentSweep?.catch(() => {});
+      await this.attachmentFiles(await loadBundle(), spaceId).wipe();
+    }
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
+    // Keep stale authorizations from reopening the deleted space while ControlCell removes its rows.
+    await this.ctx.storage.put(SPACE_DELETING, true);
     this.spaceIdCache = null;
     return json({ deleted: true, computer });
   }

@@ -1,10 +1,9 @@
-// baskule: the identity the Baskule front (the celld Worker) forwards with every request to a
+// baskule: the identity the Baskule front (the workerd Worker) forwards with every request to a
 // space (ground rules, "Worker → SpaceCell"). The Worker strips any inbound copy and has already
 // checked Origin, session and membership, so the cell trusts the header as is.
 import * as Schema from "effect/Schema";
 
 export const BASKULE_IDENTITY_HEADER = "x-baskule-identity";
-export const BASKULE_BASE_HEADER = "x-baskule-base";
 
 export const BaskuleIdentity = Schema.Struct({
   userId: Schema.NonEmptyString,
@@ -47,10 +46,4 @@ export const encodeBaskuleIdentity = (identity: BaskuleIdentity): string => {
   let binary = "";
   for (const b of bytes) binary += String.fromCharCode(b);
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-};
-
-/** The space's base path from `x-baskule-base` (`/s/<spaceId>`), for URLs the server builds. */
-export const parseBaskuleBase = (header: string | undefined | null): string => {
-  const value = header?.trim() ?? "";
-  return /^\/s\/[A-Za-z0-9_-]{1,128}$/.test(value) ? value : "";
 };

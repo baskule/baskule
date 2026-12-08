@@ -14,6 +14,7 @@ import {
   type ProviderCompatibilityLookup,
 } from "@t3tools/provider-core/server/compatibility";
 import * as Cause from "effect/Cause";
+import * as Config from "effect/Config";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
@@ -230,27 +231,28 @@ const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function
   cwd?: string,
 ) {
   const timeoutMs = resolveProviderProbeTimeoutMs("pi", PI_RPC_DISCOVERY_TIMEOUT_MS, environment);
+  const hosted =
+    (yield* Config.String("BASKULE_AUTH_MODE").pipe(Effect.orElseSucceed(() => ""))) === "front";
+  // The embedded model is configured before extensions load in either mode.
   // This optional probe must finish before the normal discovery deadline so
   // it cannot discard an otherwise usable catalog and authentication state.
-  const textGenerationModelSlugsFiber = yield* discoverPiTextGenerationModelSlugs(
-    piSettings,
-    environment,
-    launchArgs,
-    cwd,
-  ).pipe(
-    // Pi exits before answering when launch args name a provider only an extension registers.
-    Effect.catchIf(
-      (error) =>
-        error._tag === "PiRpcError" && (error.operation === "read" || error.operation === "exit"),
-      () => Effect.succeed(new Set<string>()),
-    ),
-    Effect.orElseSucceed(() => undefined),
-    Effect.timeoutOrElse({
-      duration: PI_TEXT_GENERATION_DISCOVERY_TIMEOUT_MS,
-      orElse: () => Effect.void,
-    }),
-    Effect.forkScoped,
-  );
+  const textGenerationModelSlugsFiber = hosted
+    ? undefined
+    : yield* discoverPiTextGenerationModelSlugs(piSettings, environment, launchArgs, cwd).pipe(
+        // Pi exits before answering when launch args name a provider only an extension registers.
+        Effect.catchIf(
+          (error) =>
+            error._tag === "PiRpcError" &&
+            (error.operation === "read" || error.operation === "exit"),
+          () => Effect.succeed(new Set<string>()),
+        ),
+        Effect.orElseSucceed(() => undefined),
+        Effect.timeoutOrElse({
+          duration: PI_TEXT_GENERATION_DISCOVERY_TIMEOUT_MS,
+          orElse: () => Effect.void,
+        }),
+        Effect.forkScoped,
+      );
   const { stateData, modelsData, commandsData } = yield* readPiInventory(
     piSettings,
     environment,
@@ -272,7 +274,8 @@ const discoverPiViaRpc = Effect.fn("PiProviderStatus.discoverPiViaRpc")(function
   );
   const discoveredModels = yield* Effect.fromResult(parseDiscoveredModels(modelsData, stateData));
   const { slashCommands, skills } = parsePiDiscoveredCommands(commandsData);
-  const textGenerationModelSlugs = yield* Fiber.join(textGenerationModelSlugsFiber);
+  const textGenerationModelSlugs =
+    textGenerationModelSlugsFiber && (yield* Fiber.join(textGenerationModelSlugsFiber));
   // Pi lists only models of providers it holds credentials for, including extension, virtual and
   // --api-key ones. Turns need only the provider's credentials, so uncatalogued model ids still run.
   const activeModel = recordField(stateData, "model");

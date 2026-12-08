@@ -6,10 +6,10 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { chromium } from "@playwright/test";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
-const { chromium } = await import(path.join(ROOT, "e2e/node_modules/playwright/index.mjs"));
 const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:47090";
 const RUN = process.env.UX_RUN ?? `ux${Date.now().toString(36).slice(-5)}`;
 const OUT = path.join(ROOT, "e2e/artifacts/ux");
@@ -24,7 +24,6 @@ const P = {
 };
 const state = {};
 
-const browser = await chromium.launch({ executablePath: process.env.E2E_CHROME ?? "/usr/bin/google-chrome" });
 const log = [];
 
 function journey(name) {
@@ -282,8 +281,10 @@ const journeys = {
 };
 
 const wanted = process.argv.slice(2);
-for (const [name, fn] of Object.entries(journeys)) {
-  if (wanted.length && !wanted.includes(name)) continue;
+const selected = Object.entries(journeys).filter(([name]) => !wanted.length || wanted.includes(name));
+if (!selected.length) throw new Error(`No UX journeys match: ${wanted.join(", ")}`);
+const browser = await chromium.launch({ executablePath: process.env.E2E_CHROME ?? "/usr/bin/google-chrome" });
+for (const [name, fn] of selected) {
   const t0 = Date.now();
   try {
     await fn();

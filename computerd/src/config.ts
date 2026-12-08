@@ -2,6 +2,10 @@ import { isIP } from "node:net";
 import type { KubernetesOptions } from "./kubernetes.ts";
 // computerd configuration, from the environment. Secrets (LLM key, tokens) are read here and never logged.
 
+const MAX_IDLE_CHECK_MS = 15_000;
+const READY_TIMEOUT_MS = 180_000;
+const MAX_PUT_BYTES = 1024 * 1024 * 1024;
+
 export interface Config {
   instance: string;
   port: number;
@@ -9,7 +13,6 @@ export interface Config {
   token: string;
   backend: "docker" | "kubernetes";
   kubernetes?: KubernetesOptions;
-  legacyVolume?: string;
   dockerHost: string;
   network: string;
   guardImage: string;
@@ -68,7 +71,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         return { name: value.name };
       }),
     },
-    legacyVolume: env.COMPUTER_LEGACY_VOLUME ?? "",
     dockerHost: env.DOCKER_HOST ?? "unix:///var/run/docker.sock",
     network: env.COMPUTER_NETWORK ?? "baskule-computers",
     guardImage: env.COMPUTER_GUARD_IMAGE ?? "baskule-computerd:local",
@@ -77,10 +79,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cpuLimit: env.COMPUTER_CPUS ?? "2",
     memoryLimit: env.COMPUTER_MEMORY ?? "3Gi",
     idleMs,
-    idleCheckMs: num(env, "IDLE_CHECK_MS", Math.max(1000, Math.min(15_000, Math.floor(idleMs / 4)))),
+    idleCheckMs: Math.max(1000, Math.min(MAX_IDLE_CHECK_MS, Math.floor(idleMs / 4))),
     maxConcurrent: num(env, "MAX_STREAMS_PER_COMPUTER", 30),
-    readyTimeoutMs: num(env, "READY_TIMEOUT_MS", 180_000),
-    maxPutBytes: num(env, "MAX_PUT_BYTES", 1024 * 1024 * 1024),
+    readyTimeoutMs: READY_TIMEOUT_MS,
+    maxPutBytes: MAX_PUT_BYTES,
     sandboxRoot: (env.SANDBOX_ROOT ?? "/sandbox").replace(/\/$/, ""),
     cdpPort: num(env, "BASKULE_CDP_PORT", 9222),
     browserPort: num(env, "BASKULE_BROWSER_PORT", 9223),

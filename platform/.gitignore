@@ -1,7 +1,4 @@
 node_modules/
 dist/
-.celld/
-.dev.vars
 test/.run/
-dev/.run/
 test/features/.run/

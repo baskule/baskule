@@ -1,5 +1,4 @@
 // baskule: building blocks of the Baskule pages in the admin and settings modals.
-import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** A page's title block under its frame's header; detail pages pass their item's tile and controls. */
@@ -66,27 +65,6 @@ export function PageSection({
         {children}
       </div>
     </section>
-  );
-}
-
-/** A section that starts collapsed, for what most people never need to see. */
-export function PageDisclosure({
-  title,
-  children,
-}: {
-  readonly title: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <details className="group">
-      <summary className="flex min-h-7 w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm px-3 text-sm text-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4 [&::-webkit-details-marker]:hidden">
-        <ChevronRightIcon aria-hidden className="size-3.5 group-open:rotate-90" />
-        {title}
-      </summary>
-      <div className="mt-2.5 rounded-xl border border-border/60 bg-card/40 shadow-xs/5 [&>*+*]:border-t [&>*+*]:border-border/50">
-        {children}
-      </div>
-    </details>
   );
 }
 
