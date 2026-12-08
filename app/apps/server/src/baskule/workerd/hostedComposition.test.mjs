@@ -102,7 +102,13 @@ test("refuses a changed full SpeechModelStore layer expression", async () => {
       ),
     );
     await expect(
-      build({ entryPoints: [target], bundle: true, write: false, plugins: [hostedComposition] }),
+      build({
+        entryPoints: [target],
+        bundle: true,
+        write: false,
+        logLevel: "silent",
+        plugins: [hostedComposition],
+      }),
     ).rejects.toThrow(/anchor changed: Layer.provide\(SpeechModelStore.layer\)/);
   } finally {
     await NodeFSP.rm(dir, { recursive: true, force: true });
@@ -120,6 +126,8 @@ test("the hosted warning policy refuses an undefined namespace export", async ()
       bundle: true,
       write: false,
       platform: "node",
+      format: "esm",
+      logLevel: "silent",
       logOverride: { "import-is-undefined": "error" },
     }),
   ).rejects.toThrow(/layerSpeechModelStoreLive/);

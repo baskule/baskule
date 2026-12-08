@@ -95,6 +95,7 @@ const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary
   ) {
     const bearerToken = yield* auth.bearerToken;
     if (Option.isNone(bearerToken)) {
+      const descriptor = auth.takeInitialDescriptor?.(target);
       return {
         environmentId: target.environmentId,
         label: target.label,
@@ -102,6 +103,7 @@ const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary
         socketUrl: primarySocketUrl(target, presentation.metadata, yield* readClientOwnerParams),
         httpAuthorization: null,
         target,
+        ...(descriptor === undefined ? {} : { descriptor }),
       } satisfies PreparedConnection;
     }
 

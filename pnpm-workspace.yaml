@@ -6,12 +6,6 @@ packages:
 injectWorkspacePackages: true
 enableGlobalVirtualStore: true
 
-overrides:
-  '@effect/platform-node-shared': 4.0.6
-
 allowBuilds:
-  '@parcel/watcher': true
   esbuild: true
   protobufjs: false
-  tree-sitter-bash: true
-  tree-sitter-powershell: true

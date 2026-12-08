@@ -16,19 +16,11 @@ A stale agent alarm checks durable work before it creates the agent or imports T
 
 The check reads the existing native SQLite connection. It creates no tables or additional SQL clients. The Space alarm still runs, and the multiplexed alarm still claims and completes each owner's work. Scheduled work, active-run recovery, and usage retries retain their existing paths.
 
-These changes require no data migration or new runtime capability beyond the runtime described in [celld runtime patches](celld-runtime-patch.md).
-
 ## Measurement boundaries
 
-Use client monotonic timers for HTTP durations and native celld log timestamps for JavaScript stage markers. Guest `Date.now()` and `performance.now()` are frozen during a celld turn and cannot measure synchronous compilation or evaluation. The built-in T3 `bootMs` therefore omits some startup work.
+Measure client elapsed time through a complete authenticated shell or chat RPC. Check the returned project, thread and run state. Record whether the same process, the same object and the same cache survive between samples. Starting a workerd process includes module loading and may include bucket restoration. Waking an object in a running process can reuse the loaded modules and local storage.
 
-A process restart against copied state can include expired-lease replica restoration and overdue alarms. It is a different case from waking an evicted cell. Record the alarm state, storage mode, and exact module hashes with each comparison. LocalStore metadata scans are development-store work, not production S3 traffic.
-
-Compare builds against one offline synthetic seed with deployment objects removed before cloning it. Republish each build before starting its node, then verify that each trial contains one deployment manifest. Otherwise, old deployment BLOBs can change restore cost. Preserve the nondeployment seed records exactly.
-
-Alternate independent cold processes under the same CPU and memory limits. Keep builds and profilers outside measured runs. Measure from Control request start through completion of the following authenticated `GET /api/orchestration/shell`, validating its projects, threads, and snapshot sequence. Report the median, full range, sample count, and immediate follow-up requests. Record the first Pi session start too. An earlier response alone does not establish an improvement if required initialization moves behind it.
-
-Keep experiments, native timelines, and raw results under ignored `.run/evidence/`. Use fake models and disposable state. [The development workflow](development-workflow.md) describes the focused functional checks.
+Use private disposable state and the fake LLM. Keep bundle hashes, alarm state, sample count and raw results under ignored `.run/evidence/`. The [development workflow](development-workflow.md) lists focused functional checks.
 
 ## Hosted construction and first use
 
@@ -38,7 +30,7 @@ Each captures its constructing Space's dependencies, shares concurrent acquisiti
 success, and closes resources with that Space. Failed acquisitions retry on the next use.
 No acquired context, settings, identity, SQL client, or credentials are shared between Spaces.
 SecretRequests stays eager so its boot sweep expires saved secret files and its hourly sweep
-belongs to the retained boot event. Recovery, scheduling, usage, and storage cleanup remain eager.
+runs under the space server scope. Recovery, scheduling, usage, and storage cleanup remain eager.
 
 The hosted keybinding service provides the compiled defaults for the managed empty configuration.
 It does not watch or backfill the file; existing RPC policy refuses mutations. Analytics stays
@@ -73,18 +65,8 @@ Existing filesystem tables avoid repeated DDL. Managed settings and keybindings 
 contents. Front-session upserts and Space recovery-status writes run only when their inputs change.
 Authentication, authorization, revocation, startup recovery, and alarm deadlines retain their
 existing durable paths. No schema marker, data-layout change, credential cache, or extra SQL client
-is introduced. The multiplexed alarm and same-cell agent request remain unchanged.
+is introduced. The multiplexed alarm runs per SpaceCell.
 
-## Wake after cell eviction
+## Wake after eviction
 
-The runtime retains one bounded, healthy empty backend cell heap so the evaluated module graph
-can serve another incarnation. Space-owned module registrations and captures are released with
-its cell. The [runtime patch guide](celld-runtime-patch.md#bounded-cell-isolate-retention) owns the
-memory budget, retention bounds, cleanup contract, and pressure behavior. The idle-eviction default and operator upgrade choice are documented in
-[installation guidance](install.md#idle-space-eviction).
-
-An ordinary-wake measurement first stops the application Space, then waits for ordinary idle
-eviction of both Control and Space. Native census must show zero resident cells, requests, turns,
-and retiring heaps, with one live empty heap on the patched runtime and none on stock main.
-Each trial uses a fresh process and private seed copy. This excludes preparation time and differs
-from process restart, pressure eviction, and spontaneous idle sleep without an application stop.
+Workerd shares the evaluated backend modules across objects in one process. Baskule constructs the T3 services, SQL client and Pi runtime again for each activated space. A local wake can reuse the database on that node. A different node restores it from the bucket. [Runtime design](runtime.md)

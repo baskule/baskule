@@ -62,7 +62,7 @@ const errorBody = Schema.Struct({
   error: Schema.optional(Schema.String),
 });
 
-export class BaskuleSettingsError extends BaskuleApiError {
+class BaskuleSettingsError extends BaskuleApiError {
   constructor(
     readonly status: number,
     readonly code: string | undefined,

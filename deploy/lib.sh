@@ -2,15 +2,14 @@
 DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$DEPLOY_DIR/.." && pwd)
 TAG=${BASKULE_TAG:-local}
+SOURCE_PROJECT=${BASKULE_COMPOSE_PROJECT:-baskule-source-$(printf '%s' "$ROOT" | sha256sum | cut -c1-8)}
 # If ~/.docker/buildx is not writable, use a private Docker CLI config directory.
 [ -w "$HOME/.docker/buildx/activity/default" ] 2>/dev/null || export DOCKER_CONFIG=${DOCKER_CONFIG:-$HOME/.local/baskule/docker-cli}
 mkdir -p "${DOCKER_CONFIG:-$HOME/.docker}"
-# Compose builds use the host network so they do not require a docker0 bridge.
-export COMPOSE_BAKE=false
-# Source builds use local images and fixed developer resource names. External S3 disables local storage.
+# Source builds use local images with a separate Compose project.
 dc() {
   local f=(-f "$DEPLOY_DIR/docker-compose.yml" -f "$DEPLOY_DIR/docker-compose.build.yml")
-  COMPOSE_PROFILES=${COMPOSE_PROFILES:-traces} docker compose --project-directory "$DEPLOY_DIR" "${f[@]}" "$@"
+  COMPOSE_PROFILES=${COMPOSE_PROFILES:-traces} docker compose --project-name "$SOURCE_PROJECT" --project-directory "$DEPLOY_DIR" "${f[@]}" "$@"
 }
 log() { echo "[baskule] $*" >&2; }
 wait_healthy() { # wait_healthy <container> [seconds]

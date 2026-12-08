@@ -17,10 +17,18 @@ export function useBaskuleNewChat() {
       ? primaryEnvironmentId
       : null
     : scratchEnvironmentId(primaryEnvironmentId);
-  const startNewChat = async (options?: { readonly replace?: boolean }) => {
+  const startNewChat = async (options?: {
+    readonly replace?: boolean;
+    readonly shouldNavigate?: () => boolean;
+    readonly showFailure?: boolean;
+  }) => {
     if (environmentId === null) return null;
-    const project = await openScratchProject(environmentId, "Could not start a new chat");
-    if (project === null) return null;
+    const project = await openScratchProject(
+      environmentId,
+      "Could not start a new chat",
+      options?.showFailure,
+    );
+    if (project === null || options?.shouldNavigate?.() === false) return null;
     return handleNewThread(
       scopeProjectRef(project.environmentId, project.id),
       options?.replace ? { replace: true } : {},

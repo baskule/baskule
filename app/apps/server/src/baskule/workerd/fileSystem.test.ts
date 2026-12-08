@@ -47,6 +47,9 @@ describe("space file system", () => {
       }).pipe(Effect.provideService(FileSystem.FileSystem, fs), Effect.provide(Path.layer));
       yield* Effect.scoped(
         Effect.gen(function* () {
+          const directory = yield* fs.open("/baskule/userdata", { flag: "r" });
+          expect((yield* directory.stat).type).toBe("Directory");
+          yield* directory.sync;
           const file = yield* fs.open("/baskule/userdata/secrets/key.bin", { flag: "w" });
           yield* file.writeAll(new Uint8Array([1, 2, 3]));
           yield* file.sync;

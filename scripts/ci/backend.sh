@@ -35,17 +35,18 @@ while read -r image expected; do
   [[ $actual == "$expected" ]]
   docker tag "$image" "$name:local"
 done < .run/release/backend/images.txt
-# Stacks run the verified packaged runtime instead of compiling the patched celld on each runner.
-mkdir -p .run/release/celld
-container=$(docker create baskule-celld:local)
-docker cp "$container:/usr/local/bin/celld" .run/release/celld/celld
+# Stacks run the binary extracted from the verified release image.
+mkdir -p .run/release/workerd
+container=$(docker create baskule-workerd:local)
+docker cp "$container:/usr/local/bin/workerd" .run/release/workerd/workerd
 docker rm "$container" >/dev/null
-export CELLD_BIN="$ROOT/.run/release/celld/celld"
+export WORKERD_BIN="$ROOT/.run/release/workerd/workerd"
 mkdir -p platform/src/space/t3
 tar -xzf .run/release/backend/space-cell.tar.gz -C platform/src/space/t3
 export BASKULE_STACK_PROXY=0
 case "$suite" in
   kubernetes)
+    export BASKULE_K8S_EVIDENCE="$ROOT/.run/evidence/kubernetes"
     BASKULE_K8S_TAG=local BASKULE_K8S_CHART="$ROOT/.run/release/backend/baskule-$BASKULE_VERSION.tgz" scripts/check kubernetes --fresh 2>&1 | tee .run/evidence/release/kubernetes.log
     ;;
   components)

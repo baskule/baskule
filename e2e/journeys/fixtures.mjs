@@ -43,7 +43,7 @@ export const test = base.extend({
   },
   stackCtl: async ({ stack }, use) => {
     await use({ restart: (service) => {
-      if (!["celld", "computerd"].includes(service) || !stack.definition.services[service]) throw new Error(`Unavailable service: ${service}`);
+      if (!["workerd", "computerd"].includes(service) || !stack.definition.services[service]) throw new Error(`Unavailable service: ${service}`);
       execFileSync(`${root}scripts/stack`, ["restart", service], { stdio: "inherit" });
     } });
   },

@@ -97,7 +97,6 @@ it("interrupts authentication before the server scope finishes closing", async (
 it.each(["response", "disposal"])(
   "retains the upgrade event through %s cleanup",
   async (ending) => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     vi.stubGlobal(
       "WebSocketPair",
       class {
@@ -111,6 +110,7 @@ it.each(["response", "disposal"])(
     const cleanupStarted = Deferred.makeUnsafe<void>();
     const cleanup = Deferred.makeUnsafe<void>();
     const lifetimes: Promise<unknown>[] = [];
+    let eventFinished = false;
     let closed = false;
     let closing: Promise<void> | undefined;
     const app = Effect.gen(function* () {
@@ -127,14 +127,19 @@ it.each(["response", "disposal"])(
       {
         scope,
         waitUntil: (promise) => {
-          lifetimes.push(promise);
+          lifetimes.push(
+            promise.then(() => {
+              eventFinished = true;
+            }),
+          );
         },
         onOpen: () => () => {},
       },
     );
     try {
       await Effect.runPromise(Deferred.await(entered));
-      expect(vi.getTimerCount()).toBe(1);
+      expect(lifetimes).toHaveLength(1);
+      expect(eventFinished).toBe(false);
       if (ending === "response") {
         await Effect.runPromise(Deferred.succeed(authenticate, undefined));
         expect((await response).status).toBe(401);
@@ -144,7 +149,7 @@ it.each(["response", "disposal"])(
         });
       }
       await Effect.runPromise(Deferred.await(cleanupStarted));
-      expect(vi.getTimerCount()).toBe(1);
+      expect(eventFinished).toBe(false);
       expect(closed).toBe(false);
     } finally {
       await Effect.runPromise(Deferred.succeed(authenticate, undefined));
@@ -153,9 +158,8 @@ it.each(["response", "disposal"])(
       await Promise.all(lifetimes);
       await closing;
       await Effect.runPromise(Scope.close(scope, Exit.void));
-      expect(vi.getTimerCount()).toBe(0);
-      vi.useRealTimers();
       vi.unstubAllGlobals();
     }
+    expect(eventFinished).toBe(true);
   },
 );

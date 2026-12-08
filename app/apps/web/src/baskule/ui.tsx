@@ -52,7 +52,7 @@ export function BaskuleWordmark({ className = "" }: { readonly className?: strin
   return <BaskuleBrandWordmark className={className} />;
 }
 
-export function initialsOf(name: string): string {
+function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
   const first = parts[0]?.[0] ?? "";
@@ -78,19 +78,6 @@ export function Avatar({
       {initialsOf(name)}
     </span>
   );
-}
-
-export function formatBytes(bytes: number | null): string | null {
-  if (bytes === null) return null;
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`;
 }
 
 /** A random temporary password that is easy to read aloud (no ambiguous characters). */

@@ -99,7 +99,7 @@ test("container configuration is forwarded and changing it recreates the router"
   for (const path of ["e2e/llm", "deploy", "platform/dev/fake-llm", "bin"]) mkdirSync(join(dir, path), { recursive: true });
   for (const file of ["llm.sh", "router.mjs"]) copyFileSync(join(root, "e2e/llm", file), join(dir, "e2e/llm", file));
   writeFileSync(join(dir, "e2e/llm/settings.mjs"), "// Settings API is covered separately.\n");
-  writeFileSync(join(dir, "deploy/lib.sh"), "log() { :; }\n");
+  writeFileSync(join(dir, "deploy/lib.sh"), "SOURCE_PROJECT=fixture-source\nlog() { :; }\n");
   writeFileSync(join(dir, "platform/dev/fake-llm/server.mjs"), "// fixture\n");
   writeFileSync(join(dir, "bin/docker"), `#!${process.execPath}
 const fs = require("node:fs"), p = process.env.FIXTURE, args = process.argv.slice(2);
@@ -114,6 +114,8 @@ if (args[0] === "run") fs.writeFileSync(p + "/label", args[args.indexOf("--label
   run(); run(); run({ PRICE_OUT: "5" });
   const runs = readFileSync(join(dir, "calls"), "utf8").trim().split("\n").map(JSON.parse).filter(args => args[0] === "run");
   assert.equal(runs.length, 2);
+  assert.equal(runs[0][runs[0].indexOf("--name") + 1], "fixture-source-llm");
+  assert.equal(runs[0][runs[0].indexOf("--network") + 1], "fixture-source_baskule-net");
   for (const value of ["E2E_REAL=1", "REAL_BASE_URL=http://127.0.0.1:1/v1", "E2E_MODEL=test-model", "PRICE_IN=2", "PRICE_OUT=4"]) assert.ok(runs[0].includes(value), value);
   assert.ok(runs[1].includes("PRICE_OUT=5"));
   assert.ok(runs.every(args => !args.some(arg => arg.includes("test-key"))), "API key belongs to settings, not the router environment");

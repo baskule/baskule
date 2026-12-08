@@ -87,7 +87,7 @@ export class AIModels {
     let response: Response;
     try {
       response = await fetch(url, {
-        method: body === undefined ? "GET" : "POST", headers, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS),
+        method: body === undefined ? "GET" : "POST", headers, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch {

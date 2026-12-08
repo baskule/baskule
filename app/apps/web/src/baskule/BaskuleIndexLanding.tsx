@@ -1,6 +1,5 @@
 import { useMessages, msg } from "gt-react";
 
-
 // baskule: "/" opens a fresh chat draft (composer first, like ChatGPT) instead of the
 // most recent project's draft or the "Add project" hero.
 import { useRouter } from "@tanstack/react-router";
@@ -12,8 +11,7 @@ import { toastManager } from "~/components/ui/toast";
 
 import { useBaskuleNewChat } from "./useBaskuleNewChat";
 
-// Each failure also shows a toast, so back off: 5 s, 10 s, 20 s … up to a minute.
-const retryDelayMs = (failures: number) => Math.min(5_000 * 2 ** (failures - 1), 60_000);
+const retryDelayMs = (failures: number) => Math.min(250 * 2 ** (failures - 1), 1_500);
 
 export function BaskuleIndexLanding() {
   const t = useMessages();
@@ -42,7 +40,7 @@ export function BaskuleIndexLanding() {
   const start = useEffectEvent(() => {
     if (running.current || !isStillOnIndex()) return;
     running.current = true;
-    void startNewChat({ replace: true })
+    void startNewChat({ replace: true, shouldNavigate: isStillOnIndex, showFailure: false })
       .then(
         (result) => result !== null,
         () => false,
@@ -71,7 +69,7 @@ export function BaskuleIndexLanding() {
         <Spinner className="size-4" />
       ) : (
         <>
-          <p>{t(msg("Couldn't start a new chat. Retrying…"))}</p>
+          <p>{t(msg("Reconnecting…"))}</p>
           <Button type="button" variant="outline" size="sm" onClick={() => setFailures(0)}>
             {t(msg("Try again"))}
           </Button>

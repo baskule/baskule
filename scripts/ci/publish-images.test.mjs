@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 const sha = data => createHash("sha256").update(data).digest("hex");
 function fixture(scenario) {
   const work = mkdtempSync(resolve(tmpdir(), "publish-test-"));
-  const refs = ["celld", "computerd", "computer"].map(name => `ghcr.io/baskule/baskule-${name}:test`);
+  const refs = ["workerd", "computerd", "computer"].map(name => `ghcr.io/baskule/baskule-${name}:test`);
   const expected = {};
   const files = {};
   for (const ref of refs) {
@@ -39,7 +39,7 @@ function fixture(scenario) {
     : { config: { digest: `sha256:${"f".repeat(64)}` } };
   if (scenario === "matching index") {
     remote[refs[0]] = { manifests: [{ digest: "sha256:child", platform: { os: "linux", architecture: "amd64" } }, { digest: "sha256:attestation", platform: { os: "unknown", architecture: "unknown" } }] };
-    remote["ghcr.io/baskule/baskule-celld:sha256:child"] = { config: { digest: expected[refs[0]] } };
+    remote["ghcr.io/baskule/baskule-workerd:sha256:child"] = { config: { digest: expected[refs[0]] } };
   }
   writeFileSync(resolve(work, "expected.json"), JSON.stringify(expected));
   writeFileSync(resolve(work, "remote.json"), JSON.stringify(remote));

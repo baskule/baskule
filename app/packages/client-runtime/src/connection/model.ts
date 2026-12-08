@@ -15,6 +15,7 @@ export class PrimaryConnectionTarget extends Schema.TaggedClass<PrimaryConnectio
     ...ConnectionTargetBase,
     httpBaseUrl: Schema.String,
     wsBaseUrl: Schema.String,
+    baskuleSpace: Schema.optionalKey(Schema.Literal(true)),
   },
 ) {}
 

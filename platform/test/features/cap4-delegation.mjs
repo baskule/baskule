@@ -1,5 +1,5 @@
 import {
-  adminSession, assert, restartCelld, warm, disconnect, fakeRequests, launch, log, projection, reconnect, send, sleep, spaceStatus, waitFor,
+  adminSession, assert, restartWorkerd, warm, disconnect, fakeRequests, launch, log, projection, reconnect, send, sleep, spaceStatus, waitFor,
   watchShell, watchThread, world,
 } from "./lib.mjs";
 import { BASKULE_ALLOWED_MCP_TOOLS } from "../../../app/apps/server/src/baskule/rpcPolicy.ts";
@@ -107,17 +107,17 @@ export const delegationChecks = [
       }, 30_000).catch(() => childIn(shell, parentId));
       shell.stop();
       disconnect(ctx);
-      log("  restarting celld while the child runs");
-      restartCelld();
+      log("  restarting workerd while the child runs");
+      restartWorkerd();
       await idle(s.team, 240_000);
       await reconnect(ctx);
       await waitFor("delivery after restart", async () => {
         const d = await deliveries(s.ca, parentId, taskId);
         return d.length ? d : null;
       }, 90_000, 2000);
-      log("  restarting celld again (no duplicate delivery)");
+      log("  restarting workerd again (no duplicate delivery)");
       disconnect(ctx);
-      restartCelld();
+      restartWorkerd();
       await reconnect(ctx);
       await sleep(8000); // no-fixed-sleep-allow: Observe redelivery after the second restart to detect duplicates.
       const d2 = await deliveries(s.ca, parentId, taskId);
@@ -136,7 +136,7 @@ export const delegationChecks = [
       await waitFor("child shell snapshot", () => shell2.ready, 20_000);
       const status = shell2.threads.get(child?.id)?.status;
       shell2.stop();
-      return `child ${child?.id?.slice(-12)} was running when celld restarted; with no client connected the space recovered and the task ended "${status}"; parent got exactly 1 delivery, still 1 after a second restart and an explicit same-isolate dispose/reboot`;
+      return `child ${child?.id?.slice(-12)} was running when workerd restarted; with no client connected the space recovered and the task ended "${status}"; parent got exactly 1 delivery, still 1 after a second restart and an explicit same-isolate dispose/reboot`;
     },
   },
   {

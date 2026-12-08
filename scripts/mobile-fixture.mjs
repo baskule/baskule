@@ -14,7 +14,7 @@ if (realpathSync(stack.worktree) !== realpathSync(root) || stack.phase !== "runn
   throw new Error("Start this worktree's disposable stack and run scripts/stack doctor first.");
 }
 const front = new URL(stack.urls.loopback);
-if (front.hostname !== "127.0.0.1" || Number(front.port) !== stack.ports.celld || !stack.ports["fake-llm"]) {
+if (front.hostname !== "127.0.0.1" || Number(front.port) !== stack.ports.workerd || !stack.ports["fake-llm"]) {
   throw new Error("Expected the worktree stack's loopback front and fake model service.");
 }
 const api = createApi(stack);

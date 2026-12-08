@@ -116,6 +116,41 @@ describe("path handling", () => {
 });
 
 describe("Worker routing", () => {
+  it("only accepts the socket drain from the local operator endpoint with its service credential", async () => {
+    const { env, spaceCalls } = fakeEnv({ COMPUTERD_TOKEN: "internal-service-token" });
+    const path = "/api/baskule/internal/drain";
+    const authorization = "Bearer internal-service-token";
+    expect((await worker.fetch(req(path, { method: "POST", headers: { authorization } }), env)).status).toBe(404);
+    expect((await worker.fetch(new Request(`http://127.0.0.1:47091${path}`, { method: "POST" }), env)).status).toBe(404);
+    expect(spaceCalls).toHaveLength(0);
+  });
+
+  it("retries a browser session read after a lost peer connection", async () => {
+    const fetch = vi.fn()
+      .mockRejectedValueOnce(Object.assign(new Error("Network connection lost"), { retryable: true }))
+      .mockResolvedValueOnce(Response.json({ spaces: [] }));
+    const getByName = vi.fn(() => ({ fetch }));
+    const { env } = fakeEnv({ CONTROL: { getByName } as unknown as Env["CONTROL"] });
+    const response = await worker.fetch(req("/api/baskule/me", { headers: aliceCookie }), env);
+    expect(await response.json()).toEqual({ spaces: [] });
+    expect(getByName).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["GET", "/api/baskule/me", true],
+    ["POST", "/api/baskule/spaces", false],
+    ["GET", "/hooks/acme/run/token", false],
+  ] as const)("does not replay %s %s after an ambiguous failure", async (method, path, overloaded) => {
+    const fetch = vi.fn().mockRejectedValue(Object.assign(new Error("Peer unavailable"), {
+      retryable: true,
+      overloaded,
+    }));
+    const { env } = fakeEnv({ CONTROL: { getByName: () => ({ fetch }) } as unknown as Env["CONTROL"] });
+    const response = await worker.fetch(req(path, { method, headers: { ...aliceCookie, origin: O } }), env);
+    expect(response.status).toBe(500);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("reads memberships without waking spaces", async () => {
     const spaces = [{ id: "acme" }, { id: "other" }];
     const { env, spaceCalls } = fakeEnv({
@@ -282,7 +317,7 @@ describe("Worker cache policy", () => {
   });
 
   it("returns the runtime's WebSocket upgrade response unchanged", async () => {
-    // Node cannot construct status 101; model the response supplied by the celld runtime.
+    // Node cannot construct status 101; model the response supplied by the workerd runtime.
     const upgrade = new Response(null);
     Object.defineProperty(upgrade, "status", { value: 101 });
     Object.defineProperty(upgrade, "webSocket", { value: {} });

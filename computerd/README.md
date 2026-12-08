@@ -1,6 +1,6 @@
 # computerd
 
-Stateless HTTP service connecting celld to space computers. [Backend](src/backend.ts)
+Stateless HTTP service connecting workerd to space computers. [Backend](src/backend.ts)
 defines lifecycle, exec and port connections; [DockerBackend](src/docker.ts) serves
 Compose and development, and [KubernetesBackend](src/kubernetes.ts) serves Helm installs.
 Computer disks mount at `/sandbox/space` and survive stop/start. Deletion removes both
@@ -40,7 +40,7 @@ A volumeClaimTemplate creates PVC `<disk>-<sandbox>` at `/sandbox/space`.
 and carry `baskule.computer: "true"`. tini is PID 1.
 
 See [Kubernetes installation](../docs/install-kubernetes.md) for RBAC, network policy,
-pre-pulling and snapshot restore. Plugin MCP requests originate in celld, so computer
+pre-pulling and snapshot restore. Plugin MCP requests originate in workerd, so computer
 network restrictions do not govern plugin connections.
 
 ## API
@@ -106,7 +106,6 @@ know, so a restart never leaves them running forever.
 | `COMPUTER_DNS` | `1.1.1.1,8.8.8.8` |
 | `COMPUTER_IMAGE` | `baskule-computer:local` |
 | `COMPUTER_CPUS`, `COMPUTER_MEMORY` | `2`, `3Gi` |
-| `COMPUTER_LEGACY_VOLUME` | Legacy Compose disk source; see [migration](../docs/install.md#upgrade-from-050) |
 | `IDLE_MINUTES` | `10` |
 | `PRODUCT_SETTINGS_URL` | Organization settings endpoint |
 

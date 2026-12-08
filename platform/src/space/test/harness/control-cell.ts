@@ -2,8 +2,10 @@ import { PI_PARITY_PLUGIN } from "../../../agent/test/harness/plugin-vendor";
 // Test stand-in for ControlCell's `/_baskule/check` (the 60 s socket recheck): sessions listed in
 // `revoked` (set through `POST /_test/revoked`) are invalid, every other one is valid.
 import { UsageService } from "../../../control/usage";
-import usageSchema from "../../../control/migrations/0002_complex_moondragon.sql";
+import migrations from "../../../control/migrations/migrations.js";
 import { DurableObject } from "cloudflare:workers";
+import { drizzle } from "drizzle-orm/durable-sqlite";
+import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import type { PluginCredential, PluginCredentialRequest, SpacePlugins } from "../../../../../app/packages/contracts/src/baskule-plugins";
 import { Effect, Fiber, Scheduler } from "effect";
 
@@ -23,8 +25,8 @@ export class TestControlCell extends DurableObject<{
   }>();
   private usage = new UsageService(this.ctx.storage, (id, path, init) => this.env.SPACE.getByName(id).fetch(new Request(`http://space${path}`, init)));
   private ready = this.ctx.blockConcurrencyWhile(async () => {
-    for (const q of ["create table if not exists space(id text primary key,name text)", "create table if not exists user(id text primary key,name text,email text)", "create table if not exists kv(key text primary key,value text)",
-      ...usageSchema.split("--> statement-breakpoint").map(q => q.trim().replace(/CREATE TABLE /g, "CREATE TABLE IF NOT EXISTS ").replace(/CREATE INDEX /g, "CREATE INDEX IF NOT EXISTS ")).filter(Boolean)]) this.ctx.storage.sql.exec(q).toArray();
+    await migrate(drizzle(this.ctx.storage), migrations);
+    this.ctx.storage.sql.exec("insert into organization(id,name,created_at) values('fixture','Fixture',0) on conflict do nothing");
   });
   async fetch(req: Request): Promise<Response> {
     await this.ready;
@@ -83,7 +85,7 @@ export class TestControlCell extends DurableObject<{
     }
     if (url.pathname.startsWith("/_baskule/usage")) {
       const input = await req.clone().json() as { spaceId: string };
-      this.ctx.storage.sql.exec("insert into space(id) values(?) on conflict do nothing", input.spaceId).toArray();
+      this.ctx.storage.sql.exec("insert into space(id,organization_id,kind,name,created_at) values(?,'fixture','team',?,0) on conflict do nothing", input.spaceId, input.spaceId);
       return this.usage.privateRoute(req);
     }
     if (url.pathname === "/_test/usage") return Response.json(this.usage.me(url.searchParams.get("userId") ?? "u-alice"));

@@ -121,9 +121,6 @@ import Migration0127 from "./Migrations/127_ScheduledRunPromptIndex.ts";
 import Migration0128 from "./Migrations/128_RunRestartContinuationIndex.ts";
 import Migration0129 from "./Migrations/129_PendingSettleScripts.ts";
 import Migration0130 from "./Migrations/130_CleanMessageSearchIndex.ts";
-import removeOpenCodeStorage, {
-  hasOpenCodeStorage,
-} from "./Migrations/Baskule001_RemoveOpenCodeStorage.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -311,18 +308,10 @@ export const hasPendingMigrations = Effect.fn("hasPendingMigrations")(function* 
     FROM effect_sql_migrations
   `;
   const row = rows[0];
-  return (
-    (row?.latestId ?? 0) < latestMigrationId ||
-    (row?.previewRows ?? 0) > 0 ||
-    (yield* hasOpenCodeStorage)
-  );
+  return (row?.latestId ?? 0) < latestMigrationId || (row?.previewRows ?? 0) > 0;
 });
 
 const run = Migrator.make({});
-const removeRetiredStorage = Migrator.make({})({
-  table: "baskule_sql_migrations",
-  loader: Migrator.fromRecord({ "1_RemoveOpenCodeStorage": removeOpenCodeStorage }),
-});
 
 export interface RunMigrationsOptions {
   readonly toMigrationInclusive?: number | undefined;
@@ -380,14 +369,7 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   }).pipe(
     Effect.ensuring(Option.isSome(progress) ? Ref.set(progress.value.current, null) : Effect.void),
   );
-  const baskuleMigrations =
-    toMigrationInclusive === undefined && (yield* hasOpenCodeStorage)
-      ? yield* removeRetiredStorage
-      : [];
-  const migrations = [
-    ...executedMigrations.map(([id, name]) => `${id}_${name}`),
-    ...baskuleMigrations.map(([id, name]) => `Baskule${id}_${name}`),
-  ];
+  const migrations = executedMigrations.map(([id, name]) => `${id}_${name}`);
   yield* migrations.length === 0
     ? Effect.logDebug("Database schema is current")
     : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));

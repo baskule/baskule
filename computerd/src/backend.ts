@@ -21,8 +21,6 @@ export interface MachineSpec {
   name: string;
   /** Persistent disk mounted at `${sandboxRoot}/space`; survives stop, start and machine replacement. */
   disk: string;
-  /** Docker only: disk name used before installation scoping, the 0.5.0 migration source. */
-  legacyDisk?: string;
   image: string;
   /** Decimal CPUs, e.g. "2". */
   cpus: string;
@@ -64,7 +62,7 @@ export interface Backend {
   /** Resolves once the machine is stopped or absent. The disk is kept. */
   stop(name: string): Promise<void>;
   /** Removes the machine and its disk; resolves once both are gone. */
-  remove(name: string, disk: string, legacyDisk?: string): Promise<{ machineDeleted: boolean; diskDeleted: boolean }>;
+  remove(name: string, disk: string): Promise<{ machineDeleted: boolean; diskDeleted: boolean }>;
   exec(start: ExecStart): ExecHandle;
   /** A TCP stream to 127.0.0.1:<port> inside the machine. */
   connect(name: string, port: number): Duplex;

@@ -1,5 +1,5 @@
 // baskule: an in-memory stand-in for Durable Object `ctx.storage` (SQL + transaction + alarm),
-// on node:sqlite, with the limits DO SQLite enforces in celld 0.6.3 (see doSqlClient.ts).
+// on node:sqlite, with the limits DO SQLite enforces in workerd v1.20261202.1 (see doSqlClient.ts).
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeSqlite from "node:sqlite";
 
@@ -10,7 +10,9 @@ const REFUSED_PRAGMAS =
 const REFUSED = /^\s*(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE|VACUUM)\b/i;
 
 const stripLiterals = (sql: string) =>
-  sql.replace(/'(?:[^']|'')*'|"[^"]*"|--[^\n]*|\/\*[\s\S]*?\*\//g, (match) => " ".repeat(match.length));
+  sql.replace(/'(?:[^']|'')*'|"[^"]*"|--[^\n]*|\/\*[\s\S]*?\*\//g, (match) =>
+    " ".repeat(match.length),
+  );
 
 /** Largest number of terms in any single compound SELECT (approximation by parenthesis level). */
 const maxCompoundTerms = (sql: string): number => {
@@ -60,6 +62,7 @@ export interface FakeDoStorage {
     readonly databaseSize: number;
   };
   transaction<T>(closure: () => Promise<T>): Promise<T>;
+  transactionSync<T>(closure: () => T): T;
   getAlarm(): Promise<number | null>;
   setAlarm(time: number | Date): Promise<void>;
   deleteAlarm(): Promise<void>;
@@ -145,6 +148,17 @@ export const makeFakeDoStorage = (): FakeDoStorage => {
       },
     },
     transaction,
+    transactionSync(closure) {
+      db.exec("SAVEPOINT fake_sync");
+      try {
+        const result = closure();
+        db.exec("RELEASE fake_sync");
+        return result;
+      } catch (error) {
+        db.exec("ROLLBACK TO fake_sync; RELEASE fake_sync");
+        throw error;
+      }
+    },
     getAlarm: async () => alarm,
     setAlarm: async (time) => {
       alarm = typeof time === "number" ? time : time.getTime();

@@ -36,7 +36,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 export const ATTACHMENT_UPLOAD_ROUTE_PREFIX = "/api/attachments/upload";
 
 const PENDING_ATTACHMENT_SWEEP_INTERVAL_MS = 15 * 60_000;
-const lastPendingSweepByDirectory = new Map<string, number>();
+const lastPendingSweep = new WeakMap<ServerConfig.ServerConfig["Service"], number>();
 
 const AttachmentUploadClaims = Schema.Struct({
   version: Schema.Literal(1),
@@ -69,16 +69,19 @@ export const issueAttachmentUploadUrl = Effect.fn("AttachmentUpload.issueUrl")(f
 ) {
   const config = yield* ServerConfig.ServerConfig;
   const nowMs = yield* Clock.currentTimeMillis;
-  const previousSweep = lastPendingSweepByDirectory.get(config.attachmentsDir);
+  const previousSweep = lastPendingSweep.get(config);
   if (
     previousSweep === undefined ||
     nowMs - previousSweep >= PENDING_ATTACHMENT_SWEEP_INTERVAL_MS
   ) {
-    lastPendingSweepByDirectory.set(config.attachmentsDir, nowMs);
-    const swept = sweepStalePendingAttachments({
-      attachmentsDir: config.attachmentsDir,
-      nowMs,
-    });
+    lastPendingSweep.set(config, nowMs);
+    const swept = sweepStalePendingAttachments(
+      {
+        attachmentsDir: config.attachmentsDir,
+        nowMs,
+      },
+      config.attachmentFs,
+    );
     if (swept.deleted > 0) {
       yield* Effect.logInfo("Removed expired attachment uploads.", { deleted: swept.deleted });
     }
@@ -182,18 +185,43 @@ export const storeAttachmentUpload = Effect.fn("AttachmentUpload.store")(functio
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   let receivedBytes = 0;
+  let bodyEnded = false;
   const bodyStream = body instanceof Uint8Array ? Stream.make(body) : body;
   return yield* Effect.gen(function* () {
     yield* fileSystem.makeDirectory(path.dirname(finalPath), { recursive: true });
-    yield* Stream.run(
-      bodyStream.pipe(
-        Stream.takeWhile((chunk) => {
-          receivedBytes += chunk.byteLength;
-          return receivedBytes <= claims.sizeBytes;
+    const upload = bodyStream.pipe(
+      Stream.takeWhile((chunk) => {
+        receivedBytes += chunk.byteLength;
+        return receivedBytes <= claims.sizeBytes;
+      }),
+      Stream.onEnd(
+        Effect.sync(() => {
+          bodyEnded = true;
         }),
       ),
-      fileSystem.sink(partPath),
     );
+    const writeUpload = config.attachmentFs?.writeUpload;
+    if (writeUpload) {
+      const readable = yield* Stream.toReadableStreamEffect(upload);
+      yield* Effect.tryPromise({
+        try: () => writeUpload(partPath, readable, claims.sizeBytes),
+        catch: (cause) =>
+          PlatformError.systemError({
+            _tag: "Unknown",
+            module: "FileSystem",
+            method: "writeUpload",
+            pathOrDescriptor: partPath,
+            cause,
+          }),
+      }).pipe(
+        Effect.catchIf(
+          () => bodyEnded && receivedBytes !== claims.sizeBytes,
+          () => Effect.void,
+        ),
+      );
+    } else {
+      yield* Stream.run(upload, fileSystem.sink(partPath));
+    }
     if (receivedBytes !== claims.sizeBytes) {
       return {
         ok: false,
@@ -275,10 +303,13 @@ export const deletePendingAttachment = Effect.fn("AttachmentUpload.deletePending
   }
 
   const config = yield* ServerConfig.ServerConfig;
-  const attachmentPath = resolveAttachmentPathById({
-    attachmentsDir: config.attachmentsDir,
-    attachmentId,
-  });
+  const attachmentPath = resolveAttachmentPathById(
+    {
+      attachmentsDir: config.attachmentsDir,
+      attachmentId,
+    },
+    config.attachmentFs,
+  );
   if (!attachmentPath) {
     return;
   }

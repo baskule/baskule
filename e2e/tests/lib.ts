@@ -39,16 +39,29 @@ export function sh(cmd: string, args: string[], opts: { timeoutMs?: number; inpu
   });
 }
 
+function deployShell(command: string, args: string[] = []): string {
+  return sh("bash", ["-ec", `. "$1"; shift; ${command}`, "baskule-e2e", path.join(DEPLOY_DIR, "lib.sh"), ...args]).trim();
+}
+
+export function composeContainer(service: string): string {
+  const container = deployShell('dc ps -q "$1"', [service]);
+  if (!container) throw new Error(`Compose service ${service} has no running container`);
+  return container;
+}
+
+const sourceProject = () => deployShell('printf %s "$SOURCE_PROJECT"');
+
 /** Read generated credentials from their consumer volume; a missing credential fails the check. */
-export function generatedSecret(key: "COMPUTERD_TOKEN" | "RUSTFS_ACCESS_KEY" | "RUSTFS_SECRET_KEY"): string {
-  const container = key === "COMPUTERD_TOKEN" ? "baskule-computerd" : "baskule-celld-a";
-  const file = key === "COMPUTERD_TOKEN" ? "/run/baskule/secrets" : "/run/baskule/storage/secrets";
-  return sh("docker", ["exec", container, "sh", "-ec", `. ${file}; test -n "$${key}"; printf %s "$${key}"`]);
+export function generatedSecret(key: "COMPUTERD_TOKEN"): string {
+  return sh("docker", [
+    "exec", composeContainer("baskule-computerd"), "sh", "-ec",
+    `. /run/baskule/secrets; test -n "$${key}"; printf %s "$${key}"`,
+  ]);
 }
 
 /** computerd API from inside the stack network (bearer from the consumer secrets volume, never printed). */
 export function computerd(pathname: string, method: "GET" | "POST" = "GET", body?: unknown): any {
-  const args = ["exec", "baskule-celld-a", "curl", "-s", "-m", "60", "-X", method, "-H", `Authorization: Bearer ${generatedSecret("COMPUTERD_TOKEN")}`];
+  const args = ["exec", composeContainer("baskule-workerd-a"), "curl", "-s", "-m", "60", "-X", method, "-H", `Authorization: Bearer ${generatedSecret("COMPUTERD_TOKEN")}`];
   if (body !== undefined) args.push("-H", "content-type: application/json", "--data", JSON.stringify(body));
   args.push(`http://baskule-computerd:47094/v1${pathname}`);
   const out = sh("docker", args, { timeoutMs: 90_000 });
@@ -67,28 +80,28 @@ export function computerStatus(spaceId: string): { phase: string; running: boole
 /** Runs a bash script on the space computer (starts it). Returns stdout+stderr; throws on a non-zero exit. */
 export function cx(spaceId: string, script: string): string {
   return sh("docker", [
-    "run", "--rm", "--network", "baskule-net", "-e", `COMPUTERD_TOKEN=${generatedSecret("COMPUTERD_TOKEN")}`,
-    "-v", `${ROOT}/e2e/infra:/infra:ro`, "--entrypoint", "/infra/cx.sh", "baskule-celld:local", spaceId, script,
+    "run", "--rm", "--network", `${sourceProject()}_baskule-net`, "-e", `COMPUTERD_TOKEN=${generatedSecret("COMPUTERD_TOKEN")}`,
+    "-v", `${ROOT}/e2e/infra:/infra:ro`, "--entrypoint", "/infra/cx.sh", "baskule-workerd:local", spaceId, script,
   ], { timeoutMs: 180_000 });
 }
 
 /** Last requests the fake LLM received (bodies), newest last. */
 export function fakeRequests(): any[] {
-  const out = sh("docker", ["exec", "baskule-e2e-llm", "node", "-e",
+  const out = sh("docker", ["exec", `${sourceProject()}-llm`, "node", "-e",
     'fetch("http://127.0.0.1:47099/_fake/requests").then(r=>r.text()).then(t=>process.stdout.write(t))']);
   const j = JSON.parse(out);
   return Array.isArray(j) ? j : j.requests ?? [];
 }
 
 export function routerUsage(): { requests: number; input: number; output: number; upperBoundUsd: number } {
-  return JSON.parse(sh("docker", ["exec", "baskule-e2e-llm", "node", "-e",
+  return JSON.parse(sh("docker", ["exec", `${sourceProject()}-llm`, "node", "-e",
     'fetch("http://127.0.0.1:47098/_router/usage").then(r=>r.text()).then(t=>process.stdout.write(t))']));
 }
 
 /** Organization idle policy for the run; computers keep running. */
 export function applyIdleMinutes(minutes = process.env.E2E_IDLE_MINUTES ?? "1.5"): void {
   sh(process.execPath, [`${ROOT}/e2e/llm/settings.mjs`, "idle", minutes]);
-  waitHealthy("baskule-computerd", 90);
+  waitHealthy(composeContainer("baskule-computerd"), 90);
 }
 
 export function waitHealthy(container: string, seconds = 180): void {

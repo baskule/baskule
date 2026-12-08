@@ -24,11 +24,14 @@ it("initializes React refresh before a shared UI chunk runs in bundled dev", asy
   let server: Awaited<ReturnType<typeof createServer>> | undefined;
 
   try {
+    await NodeFSP.mkdir(NodePath.join(root, "src/baskule"), { recursive: true });
     await NodeFSP.mkdir(NodePath.join(root, "src/lib"), { recursive: true });
     await NodeFSP.writeFile(NodePath.join(root, "package.json"), '{"type":"module"}');
     for (const file of [
       "index.html",
       "src/bootstrap.ts",
+      "src/baskule/flags.ts",
+      "src/baskule/startup.ts",
       "src/lib/bootError.ts",
       "src/lib/chunkReloadGuard.ts",
     ]) {

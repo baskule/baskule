@@ -2,8 +2,7 @@
 // baskule: the Effect `FileSystem` of a space cell.
 //
 // Mounts, by path prefix:
-// - `${baseDir}/**` (T3's home: settings, secrets, environment id, attachments, logs) lives in
-//   DO SQLite, so it survives a cell restart or a failover to another celld node;
+// - `${baseDir}/**` lives in DO SQLite, with attachment bytes stored in the space's bucket prefix;
 // - `${chatsRoot}` and the chat folders directly under it are records in DO SQLite. T3 stats a
 //   chat's cwd on every turn, so answering from DO SQLite keeps chatting from waking the
 //   computer. A folder is created on the computer lazily: the first write under it (or the
@@ -14,11 +13,18 @@
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as Stream from "effect/Stream";
 
+import type { AttachmentFsSync } from "../attachmentFs.ts";
+import { pendingAttachmentMaxAge, sweepStalePendingAttachments } from "../../attachmentStore.ts";
+import {
+  attachmentObjectPrefix,
+  listAttachmentPages,
+  putAttachmentStream,
+  type AttachmentBucket,
+} from "./attachmentBucket.ts";
 import { ComputerFsError, type ComputerFs } from "./computerFs.ts";
 import type { DoSqlStorage } from "./doSqlClient.ts";
 
@@ -28,6 +34,7 @@ export interface SpaceFileSystemConfig {
   readonly sandboxRoot: string;
   readonly chatsRoot: string;
   readonly computer: ComputerFs | undefined;
+  readonly attachments?: SpaceAttachmentFiles;
 }
 
 type NodeType = "File" | "Directory";
@@ -36,6 +43,7 @@ export interface NodeInfo {
   readonly type: NodeType;
   readonly size: number;
   readonly mtimeMs: number;
+  readonly objectKey?: string;
 }
 
 export interface Dirent {
@@ -117,23 +125,15 @@ const CHUNK_BYTES = 1024 * 1024; // DO SQLite rejects blobs above ~2 MB.
 
 const makeSqlTable = (storage: Pick<DoSqlStorage, "sql">) => {
   const exec = (q: string, ...p: ReadonlyArray<unknown>) => storage.sql.exec(q, ...p);
-  const existing = new Set(
-    [
-      ...storage.sql
-        .exec(
-          "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('baskule_fs_nodes', 'baskule_fs_chunks')",
-        )
-        .raw(),
-    ].map((row) => row[0]),
+  exec(
+    "CREATE TABLE IF NOT EXISTS baskule_fs_nodes (path TEXT PRIMARY KEY, type TEXT NOT NULL, size INTEGER NOT NULL, mtime_ms INTEGER NOT NULL, object_key TEXT)",
   );
-  if (!existing.has("baskule_fs_nodes"))
-    exec(
-      "CREATE TABLE baskule_fs_nodes (path TEXT PRIMARY KEY, type TEXT NOT NULL, size INTEGER NOT NULL, mtime_ms INTEGER NOT NULL)",
-    );
-  if (!existing.has("baskule_fs_chunks"))
-    exec(
-      "CREATE TABLE baskule_fs_chunks (path TEXT NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (path, idx))",
-    );
+  exec(
+    "CREATE INDEX IF NOT EXISTS baskule_fs_object_key ON baskule_fs_nodes(object_key) WHERE object_key IS NOT NULL",
+  );
+  exec(
+    "CREATE TABLE IF NOT EXISTS baskule_fs_chunks (path TEXT NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (path, idx))",
+  );
   const rows = (q: string, ...p: ReadonlyArray<unknown>) => {
     const cursor = exec(q, ...p);
     const out: Array<Array<unknown>> = [];
@@ -152,18 +152,27 @@ const makeSqlTable = (storage: Pick<DoSqlStorage, "sql">) => {
   };
   return {
     get: (path) => {
-      const [row] = rows("SELECT type, size, mtime_ms FROM baskule_fs_nodes WHERE path = ?", path);
+      const [row] = rows(
+        "SELECT type, size, mtime_ms, object_key FROM baskule_fs_nodes WHERE path = ?",
+        path,
+      );
       return row
-        ? { type: row[0] as NodeType, size: Number(row[1]), mtimeMs: Number(row[2]) }
+        ? {
+            type: row[0] as NodeType,
+            size: Number(row[1]),
+            mtimeMs: Number(row[2]),
+            ...(typeof row[3] === "string" ? { objectKey: row[3] } : {}),
+          }
         : undefined;
     },
     put: (path, info) => {
       exec(
-        "INSERT INTO baskule_fs_nodes (path, type, size, mtime_ms) VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET type = excluded.type, size = excluded.size, mtime_ms = excluded.mtime_ms",
+        "INSERT INTO baskule_fs_nodes (path, type, size, mtime_ms, object_key) VALUES (?, ?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET type = excluded.type, size = excluded.size, mtime_ms = excluded.mtime_ms, object_key = excluded.object_key",
         path,
         info.type,
         info.size,
         info.mtimeMs,
+        info.objectKey ?? null,
       );
     },
     delete: (path) => {
@@ -199,6 +208,8 @@ const makeSqlTable = (storage: Pick<DoSqlStorage, "sql">) => {
       exec("DELETE FROM baskule_fs_chunks WHERE path = ?", path);
       insertChunks(path, data, 0);
     },
+    references: (key: string) =>
+      rows("SELECT 1 FROM baskule_fs_nodes WHERE object_key = ? LIMIT 1", key).length > 0,
     append: (path: string, data: Uint8Array) => {
       const [row] = rows(
         "SELECT coalesce(max(idx) + 1, 0) FROM baskule_fs_chunks WHERE path = ?",
@@ -206,7 +217,10 @@ const makeSqlTable = (storage: Pick<DoSqlStorage, "sql">) => {
       );
       insertChunks(path, data, Number(row?.[0] ?? 0));
     },
-  } satisfies NodeTable & { append(path: string, data: Uint8Array): void };
+  } satisfies NodeTable & {
+    append(path: string, data: Uint8Array): void;
+    references(key: string): boolean;
+  };
 };
 
 const makeMemoryTable = (): NodeTable => {
@@ -302,7 +316,7 @@ const makeTableBackend = (table: NodeTable, root: string): Backend => {
       requireDir(parentOf(to));
       const move = (src: string, dst: string) => {
         const node = table.get(src)!;
-        if (node.type === "File") table.write(dst, table.read(src));
+        if (node.type === "File" && !node.objectKey) table.write(dst, table.read(src));
         for (const child of table.children(src)) move(child.path, `${dst}/${baseName(child.path)}`);
         table.delete(src);
         table.put(dst, node);
@@ -312,6 +326,131 @@ const makeTableBackend = (table: NodeTable, root: string): Backend => {
     },
   };
 };
+
+export const makeSpaceAttachmentFiles = (config: {
+  storage: Pick<DoSqlStorage, "sql">;
+  baseDir: string;
+  spaceId: string;
+  bucket: AttachmentBucket;
+  changed: () => Promise<void>;
+  sync: () => Promise<void>;
+}) => {
+  const { bucket } = config;
+  const directory = `${normalizePath(config.baseDir)}/userdata/attachments`;
+  const prefix = attachmentObjectPrefix(config.spaceId);
+  const table = makeSqlTable(config.storage);
+  const inFlight = new Map<string, Promise<void>>();
+  let closed = false;
+  const contains = (path: string) => path.startsWith(`${directory}/`);
+  const requireOpen = () => {
+    if (closed) throw new FsError("PermissionDenied", directory, "space is being deleted");
+  };
+  const changed = async () => {
+    requireOpen();
+    await config.changed();
+    requireOpen();
+  };
+  const checkTarget = (path: string, exclusive = false) => {
+    const parent = table.get(parentOf(path));
+    if (!parent) throw notFound(parentOf(path));
+    if (parent.type !== "Directory") throw notDir(parentOf(path));
+    const target = table.get(path);
+    if (exclusive && target) throw exists(path);
+    if (target?.type === "Directory") throw isDir(path);
+  };
+
+  const write = async (path: string, size: number, send: (key: string) => Promise<unknown>) => {
+    requireOpen();
+    // @effect-diagnostics-next-line cryptoRandomUUID:off -- Native workerd storage boundary.
+    const key = `${prefix}${path.slice(directory.length + 1)}/${crypto.randomUUID()}`;
+    const pending = (async () => {
+      await changed();
+      checkTarget(path);
+      await send(key);
+      checkTarget(path);
+      table.put(path, { type: "File", size, mtimeMs: Date.now(), objectKey: key });
+    })();
+    inFlight.set(key, pending);
+    try {
+      await pending;
+    } finally {
+      inFlight.delete(key);
+    }
+  };
+
+  return {
+    table,
+    contains,
+    changed,
+    copy: async (from: string, to: string, exclusive: boolean) => {
+      await changed();
+      const source = table.get(from);
+      if (!source) throw notFound(from);
+      if (source.type === "Directory") throw isDir(from);
+      if (!source.objectKey) return false;
+      checkTarget(to, exclusive);
+      // Bucket objects are immutable. Replacing either file publishes a new key.
+      table.put(to, { ...source, mtimeMs: Date.now() });
+      return true;
+    },
+    writeBytes: (path: string, data: Uint8Array) =>
+      write(path, data.byteLength, (key) => bucket.put(key, data)),
+    writeUpload: (path: string, body: ReadableStream<Uint8Array>, size: number) =>
+      write(path, size, (key) => putAttachmentStream(bucket, key, body, size)),
+    read: async (path: string, key: string, range?: { offset: number; length?: number }) => {
+      if (!key.startsWith(prefix)) throw notFound(path);
+      const object = await bucket.get(key, range && { range });
+      if (!object) throw notFound(path);
+      return object;
+    },
+    sweep: async () => {
+      const nowMs = Date.now();
+      sweepStalePendingAttachments({ attachmentsDir: directory, nowMs }, attachmentFsFor(table));
+      for await (const page of listAttachmentPages(bucket, prefix)) {
+        const unreferenced = page.filter((key) => !inFlight.has(key) && !table.references(key));
+        if (unreferenced.length > 0) {
+          await config.sync();
+          await bucket.delete(unreferenced);
+        }
+      }
+      let next = inFlight.size > 0 ? nowMs + 10_000 : Infinity;
+      for (const { path } of table.children(directory)) {
+        const maxAge = pendingAttachmentMaxAge(baseName(path));
+        const info = maxAge === undefined ? undefined : table.get(path);
+        if (info && maxAge !== undefined) next = Math.min(next, info.mtimeMs + maxAge + 1);
+      }
+      return Number.isFinite(next) ? next : null;
+    },
+    wipe: async () => {
+      closed = true;
+      await Promise.allSettled(inFlight.values());
+      for await (const page of listAttachmentPages(bucket, prefix)) {
+        if (page.length > 0) await bucket.delete(page);
+      }
+    },
+  };
+};
+
+export type SpaceAttachmentFiles = ReturnType<typeof makeSpaceAttachmentFiles>;
+
+const attachmentFsFor = (table: NodeTable): AttachmentFsSync => ({
+  existsSync: (path) => table.get(normalizePath(path)) !== undefined,
+  statSync: (raw) => {
+    const info = table.get(normalizePath(raw));
+    if (!info) throw notFound(raw);
+    return info;
+  },
+  readdirSync: (raw) => {
+    const path = normalizePath(raw);
+    if (table.get(path)?.type !== "Directory") throw notFound(path);
+    return table.children(path).map((child) => baseName(child.path));
+  },
+  unlinkSync: (raw) => {
+    const path = normalizePath(raw);
+    if (!table.get(path)) throw notFound(path);
+    table.delete(path);
+  },
+});
 
 const fromComputerError = (error: unknown, path: string): never => {
   if (error instanceof ComputerFsError) {
@@ -331,7 +470,7 @@ const fromComputerError = (error: unknown, path: string): never => {
   throw error;
 };
 
-const computerBackend = (computer: ComputerFs | undefined): Backend => {
+const computerBackend = (computer: ComputerFs | undefined) => {
   const call = async <A>(path: string, f: (c: ComputerFs) => Promise<A>): Promise<A> => {
     if (!computer) throw new FsError("Unknown", path, "no computer is configured for this space");
     try {
@@ -362,9 +501,13 @@ const computerBackend = (computer: ComputerFs | undefined): Backend => {
         return response.status === 206 ? body : body.slice(position, position + length);
       }),
     writeAll: (path, data) => call(path, (c) => c.write(path, data)),
+    writeStream: (path: string, body: ReadableStream<Uint8Array>) =>
+      call(path, (c) => c.write(path, body)),
     mkdir: (path, recursive) => call(path, (c) => c.mkdir(path, { recursive })),
     remove: (path, recursive) => call(path, (c) => c.remove(path, { recursive })),
     rename: (from, to) => call(from, (c) => c.rename(from, to)),
+  } satisfies Backend & {
+    writeStream(path: string, body: ReadableStream<Uint8Array>): Promise<void>;
   };
 };
 
@@ -473,11 +616,10 @@ export interface SpaceFileSystem {
     readonly readAll: (path: string) => Promise<Uint8Array>;
     readonly writeAll: (path: string, data: Uint8Array) => Promise<void>;
   };
-  /** Synchronous access to T3's home in DO SQLite (attachments; see baskule/attachmentFs.ts). */
+  readonly attachmentFs: AttachmentFsSync;
+  /** Synchronous access to T3's home in DO SQLite for Pi session files. */
   readonly homeSync: {
     readonly stat: (path: string) => NodeInfo | undefined;
-    readonly list: (path: string) => ReadonlyArray<string>;
-    readonly remove: (path: string) => void;
     readonly append: (path: string, data: Uint8Array) => void;
   };
 }
@@ -486,8 +628,42 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
   const baseDir = normalizePath(config.baseDir);
   const sandboxRoot = normalizePath(config.sandboxRoot);
   const chatsRoot = normalizePath(config.chatsRoot);
-  const homeTable = makeSqlTable(config.storage);
-  const userdata = makeTableBackend(homeTable, baseDir);
+  const attachments = config.attachments;
+  const homeTable = attachments?.table ?? makeSqlTable(config.storage);
+  const home = makeTableBackend(homeTable, baseDir);
+  const userdata: Backend = attachments
+    ? {
+        ...home,
+        readAll: async (path) => {
+          const key = homeTable.get(path)?.objectKey;
+          if (!key) return home.readAll(path);
+          return new Uint8Array(await (await attachments.read(path, key)).arrayBuffer());
+        },
+        readAt: async (path, position, length) => {
+          const info = homeTable.get(path);
+          if (!info?.objectKey) return home.readAt(path, position, length);
+          const available = Math.min(length, info.size - position);
+          if (available <= 0) return new Uint8Array();
+          const object = await attachments.read(path, info.objectKey, {
+            offset: position,
+            length: available,
+          });
+          return new Uint8Array(await object.arrayBuffer());
+        },
+        writeAll: (path, data) =>
+          attachments.contains(path)
+            ? attachments.writeBytes(path, data)
+            : home.writeAll(path, data),
+        remove: async (path, recursive) => {
+          if (attachments.contains(path)) await attachments.changed();
+          return home.remove(path, recursive);
+        },
+        rename: async (from, to) => {
+          if (attachments.contains(from) || attachments.contains(to)) await attachments.changed();
+          return home.rename(from, to);
+        },
+      }
+    : home;
   const tmp = makeTableBackend(makeMemoryTable(), "/tmp");
   const computer = computerBackend(config.computer);
   const chats = makeChatFolders(config.storage, chatsRoot, computer);
@@ -650,7 +826,8 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
     const to = normalizePath(rawTo);
     const a = await backendForData(from, false);
     const b = await backendForData(to, true);
-    if (a === b) return a.rename(from, to);
+    if (a === b && attachments?.contains(from) === attachments?.contains(to))
+      return a.rename(from, to);
     // Across mounts: copy then delete (files only).
     await b.writeAll(to, await a.readAll(from));
     await a.remove(from, false);
@@ -700,6 +877,19 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
     const path = normalizePath(raw);
     return (await backendForData(path, false)).readAll(path);
   };
+  const copyFile = async (rawFrom: string, rawTo: string, exclusive = false) => {
+    const from = normalizePath(rawFrom);
+    const to = normalizePath(rawTo);
+    if (attachments?.contains(from)) {
+      if (attachments.contains(to) && (await attachments.copy(from, to, exclusive))) return;
+      const key = homeTable.get(from)?.objectKey;
+      if (key && !exclusive && (await backendForData(to, true)) === computer) {
+        const object = await attachments.read(from, key);
+        return computer.writeStream(to, object.body);
+      }
+    }
+    await writeFile(to, await readFile(from), exclusive ? "wx" : undefined);
+  };
   const writeFile = async (raw: string, data: Uint8Array, flag?: string) => {
     const path = normalizePath(raw);
     const backend = await backendForData(path, true);
@@ -729,7 +919,9 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
     const path = normalizePath(raw);
     const backend = yield* lift("open", path, () => backendForData(path, flag !== "r"));
     const existing = yield* lift("open", path, () => backend.stat(path)).pipe(Effect.option);
-    if (Option.isSome(existing) && existing.value.type === "Directory") {
+    const directory = Option.filter(existing, (entry) => entry.type === "Directory");
+    // Atomic writes open the parent read-only to sync the rename. SQLite already commits it.
+    if (Option.isSome(directory) && flag !== "r") {
       return yield* lift("open", path, () => Promise.reject(isDir(path)));
     }
     if (Option.isNone(existing) && (flag === "r" || flag === "r+")) {
@@ -777,7 +969,11 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
       });
     const file: FileSystem.File = {
       [FileSystem.FileTypeId]: FileSystem.FileTypeId,
-      stat: Effect.sync(() => toInfo({ type: "File", size: size(), mtimeMs: Date.now() })),
+      stat: Effect.sync(() =>
+        toInfo(
+          Option.getOrElse(directory, () => ({ type: "File", size: size(), mtimeMs: Date.now() })),
+        ),
+      ),
       seek: (offset, from) =>
         Effect.sync(() => {
           position = from === "start" ? Number(offset) : position + Number(offset);
@@ -841,13 +1037,13 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
   const tempName = (prefix = "tmp") =>
     `${prefix}${Date.now().toString(36)}${(tempCounter++).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-  const fileSystem = FileSystem.make({
+  const standardFileSystem = FileSystem.make({
     access: (path) => Effect.asVoid(lift("access", path, () => stat(path))),
-    copy: (from, to) => lift("copy", from, async () => writeFile(to, await readFile(from))),
-    copyFile: (from, to) => lift("copyFile", from, async () => writeFile(to, await readFile(from))),
+    copy: (from, to) => lift("copy", from, () => copyFile(from, to)),
+    copyFile: (from, to) => lift("copyFile", from, () => copyFile(from, to)),
     chmod: () => Effect.void,
     chown: () => Effect.void,
-    link: (from, to) => lift("link", from, async () => writeFile(to, await readFile(from))),
+    link: (from, to) => lift("link", from, () => copyFile(from, to, true)),
     makeDirectory: (path, options) =>
       lift("makeDirectory", path, () => mkdir(path, options?.recursive === true)),
     makeTempDirectory: (options) => {
@@ -961,7 +1157,50 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
     writeFile: (path, data, options) =>
       lift("writeFile", path, () => writeFile(path, data, options?.flag)),
   });
+  const fileSystem: FileSystem.FileSystem = attachments
+    ? {
+        ...standardFileSystem,
+        stream: (raw: string, options?: Parameters<FileSystem.FileSystem["stream"]>[1]) =>
+          Stream.unwrap(
+            Effect.gen(function* () {
+              const path = normalizePath(raw);
+              const info = attachments.contains(path) ? homeTable.get(path) : undefined;
+              if (!info?.objectKey) return standardFileSystem.stream(raw, options);
+              const { objectKey } = info;
+              const offset =
+                options?.offset === undefined
+                  ? 0
+                  : Number(ByteSize.fromInputUnsafe(options.offset));
+              const requested =
+                options?.bytesToRead === undefined
+                  ? info.size
+                  : Number(ByteSize.fromInputUnsafe(options.bytesToRead));
+              const length = Math.min(requested, info.size - offset);
+              if (length <= 0) return Stream.empty;
+              const range = offset === 0 && length === info.size ? undefined : { offset, length };
+              const object = yield* lift("stream", path, () =>
+                attachments.read(path, objectKey, range),
+              );
+              return Stream.fromReadableStream({
+                evaluate: () => object.body,
+                onError: (cause) =>
+                  PlatformError.systemError({
+                    _tag: "Unknown",
+                    module: "FileSystem",
+                    method: "stream",
+                    pathOrDescriptor: path,
+                    cause,
+                  }),
+              });
+            }),
+          ),
+      }
+    : standardFileSystem;
 
+  const statHome = (raw: string) => {
+    const path = normalizePath(raw);
+    return isUnder(path, baseDir) ? homeTable.get(path) : undefined;
+  };
   return {
     fileSystem,
     materializeChatFolder: async (raw) => {
@@ -992,24 +1231,10 @@ export const makeSpaceFileSystem = (config: SpaceFileSystemConfig): SpaceFileSys
           mtimeMs: Date.now(),
         });
       },
-      stat: (raw) => {
-        const path = normalizePath(raw);
-        return isUnder(path, baseDir) ? homeTable.get(path) : undefined;
-      },
-      list: (raw) => {
-        const path = normalizePath(raw);
-        if (!isUnder(path, baseDir)) throw new FsError("PermissionDenied", path, `EACCES: ${path}`);
-        if (path !== baseDir && homeTable.get(path)?.type !== "Directory") throw notFound(path);
-        return homeTable.children(path).map((c) => baseName(c.path));
-      },
-      remove: (raw) => {
-        const path = normalizePath(raw);
-        if (!isUnder(path, baseDir) || !homeTable.get(path)) throw notFound(path);
-        homeTable.delete(path);
-      },
+      stat: statHome,
     },
+    attachmentFs: attachments
+      ? { ...attachmentFsFor(homeTable), writeUpload: attachments.writeUpload }
+      : attachmentFsFor(homeTable),
   };
 };
-
-export const layer = (config: SpaceFileSystemConfig) =>
-  Layer.succeed(FileSystem.FileSystem, makeSpaceFileSystem(config).fileSystem);

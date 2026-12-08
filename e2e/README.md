@@ -81,7 +81,7 @@ assuming a fixed tool count.
 | `01`, `05`, `06` | Administrator onboarding, authentication, space isolation, origin checks, membership revocation |
 | `03`, `10`, `14` | Computer tools, file bytes, uploads, native attachments, search and path confinement |
 | `04`, `15` | Team streaming and queueing, shared browser control and viewer revocation |
-| `07`, `08`, `09`, `17` | Idle wake, restart persistence, celld failover, tools/files in the same resumed chat, lazy computer creation |
+| `07`, `08`, `09`, `17` | Idle wake, restart persistence, workerd failover, tools/files in the same resumed chat, lazy computer creation |
 | `12`, `16` | Phone layout and administrator computer-health status |
 | `13` | Explicit real-provider arithmetic, shell/file output, and native PDF input |
 | `18` | Direct configured-provider greeting and DOCX/PDF creation in one chat |
@@ -103,7 +103,4 @@ schedules, and phone layout. A person or automated reviewer can follow
 [the UX checklist](ux/BRIEF.md) to record findings against screenshots and text snapshots.
 Rerun affected journeys after fixes.
 
-Performance runs are explicit selections: `e2e/run.sh --project perf` or
-`e2e/perf/run.sh <label> 5`. They restart services and record timings, memory, and host
-load. Supply `PERF_EMAIL` and `PERF_PASSWORD` to use an account directly, or select an
-existing fixture with `PERF_WORLD`. Compare measurements under equivalent conditions.
+Run the [workerd runtime benchmark](perf/runtime-bench/README.md) to measure cold and warm turns, memory, or failover with the fake model. Compare runs with the same topology, limits, and host load.

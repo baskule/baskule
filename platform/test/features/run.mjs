@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Platform feature runner: product capabilities (docs/development-workflow.md)
-// end to end on the real platform app (scripts/stack: celld dev + real computers + fake LLM).
+// end to end on the real platform app (scripts/stack: workerd + real computers + fake LLM).
 //   node test/features/run.mjs [--only a,b] [--list]
 // Every check prints PASS/FAIL with evidence; the summary is written to test/features/.run/results.json.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -18,10 +18,11 @@ if (args.includes("--list")) {
 }
 
 const run = process.env.BASKULE_FEATURE_RUN ?? Date.now().toString(36);
+const selected = only ? checks.filter((c) => only.has(c.name) || only.has(c.capability)) : checks;
+if (!selected.length) throw new Error(`No platform feature checks match: ${[...only ?? []].join(", ")}`);
 const ctx = { run, state: {} };
 const results = [];
-for (const c of checks) {
-  if (only && !only.has(c.name) && !only.has(c.capability)) continue;
+for (const c of selected) {
   const t0 = Date.now();
   try {
     const detail = await c.fn(ctx);

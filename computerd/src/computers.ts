@@ -23,8 +23,6 @@ for p in "$h"/.baskule-browser/userdata/server-browser/profiles/*; do
 done
 true`;
 
-export type PublicPhase = "absent" | "starting" | "ready" | "stopping" | "stopped" | "error";
-
 interface State {
   spaceId: string;
   sandbox: string;
@@ -169,7 +167,7 @@ export class Computers {
     let started = false;
     let info = await this.getSandbox(s.sandbox);
     const spec = {
-      name: s.sandbox, disk: s.volume, legacyDisk: namesFor(s.spaceId, "").volume, image: this.cfg.image,
+      name: s.sandbox, disk: s.volume, image: this.cfg.image,
       cpus: this.cfg.cpuLimit, memory: this.cfg.memoryLimit,
       labels: this.labels(), annotations: { "baskule.space": s.spaceId },
     };
@@ -287,7 +285,7 @@ export class Computers {
     s.prepared = false;
     await this.getSandbox(s.sandbox); // Verify instance ownership before removal.
     closeSessions(this.backend, s.sandbox);
-    const result = await this.backend.remove(s.sandbox, s.volume, namesFor(spaceId, "").volume);
+    const result = await this.backend.remove(s.sandbox, s.volume);
     this.states.delete(spaceId);
     return { spaceId, sandbox: s.sandbox, sandboxDeleted: result.machineDeleted, volumeDeleted: result.diskDeleted };
   }

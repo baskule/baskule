@@ -10,6 +10,8 @@ import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
 
 import { isGuestPage } from "../guestPage";
+import { baskule } from "../baskule/flags";
+import { takeInitialSpaceShell } from "../baskule/spaces";
 
 import * as Runtime from "../lib/runtime";
 import * as BackgroundActivityReporter from "../lib/backgroundActivityReporter";
@@ -18,7 +20,14 @@ const layerProvidedConnectionPlatform = ConnectionPlatform.layer.pipe(Layer.prov
 
 const layerSnapshotLoader = Layer.mergeAll(
   BoundedThreadSnapshotLoader.layer,
-  ShellSnapshotLoader.layer,
+  baskule.hosted
+    ? ShellSnapshotLoader.layerWithStartupSnapshot(({ target, httpAuthorization }, options) =>
+        target._tag === "PrimaryConnectionTarget" && target.baskuleSpace &&
+        httpAuthorization === null && options?.omitIdleSubagents === true && !options.omitOlderSettled
+          ? takeInitialSpaceShell(target)
+          : undefined,
+      )
+    : ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,
 );
 

@@ -48,10 +48,15 @@ export function checkMcpUrl(value: string, network: Network): URL {
 export async function connectMcp(server: { url: string; transport?: "streamable-http" | "sse" }, network: Network, headers: Record<string, string>, timeoutMs: number, fetcher: typeof fetch = fetch): Promise<Client> {
   const url = checkOutbound(server.url, network);
   const client = new Client({ name: "baskule-plugin-proxy", version: "0.4.0" }, { capabilities: {} });
-  const options = { requestInit: { headers }, fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+  const options = { requestInit: { headers }, fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
     const target = checkOutbound(input instanceof Request ? input.url : String(input), network);
     if (target.origin !== url.origin) throw pluginError(400, "invalid_server", "This address is not allowed");
-    return fetcher(input, { ...init, redirect: "error" });
+    const response = await fetcher(input, { ...init, redirect: "manual" });
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw pluginError(400, "invalid_server", "Redirects are not allowed");
+    }
+    return response;
   } };
   const transport = server.transport === "sse" ? new SSEClientTransport(url, options) : new StreamableHTTPClientTransport(url, options);
   try { await client.connect(transport, { timeout: timeoutMs }); return client; }

@@ -1,11 +1,11 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-// Preserve callback origins and boot-owned macrotask scheduler dispatch on celld.
+// Preserve callback origins and boot-owned macrotask scheduler dispatch on workerd.
 // Macrotask yields are required for Code Mode interruption and host I/O.
 // Apply only to workerd artifacts, leaving the Node runtimes and shared installed dependencies untouched.
 export const nativeEffectContinuations = {
-  name: "celld-effect-continuations",
+  name: "workerd-effect-continuations",
   setup(build) {
     build.onLoad({ filter: /\/effect\/dist\/(?:internal\/effect|Scheduler)\.js$/ }, ({ path }) => {
       const { version } = JSON.parse(

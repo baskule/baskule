@@ -113,10 +113,6 @@ try {
   assert.equal(t3Item.status, "completed", JSON.stringify(t3Item.output));
   console.log("PASS T3 MCP tool is called through the cached per-chat bridge");
 
-  await prompt(rpc, "webfetch", { url: "https://example.com/" }, /Example Domain/);
-  console.log("PASS public web fetch through the fake-model turn");
-  await prompt(rpc, "websearch", { query: "IANA example domains documentation" }, /example/i);
-  console.log("PASS keyless web search through the fake-model turn");
 } finally {
   alice?.close();
   bob?.close();

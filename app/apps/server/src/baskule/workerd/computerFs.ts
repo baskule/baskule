@@ -87,7 +87,7 @@ export interface ComputerFs {
   /** The raw response, so callers can stream it; `range` is an HTTP `Range` value. */
   readonly read: (path: string, range?: string) => Promise<Response>;
   readonly readAll: (path: string) => Promise<Uint8Array>;
-  readonly write: (path: string, bytes: Uint8Array) => Promise<void>;
+  readonly write: (path: string, body: Uint8Array | ReadableStream<Uint8Array>) => Promise<void>;
   readonly mkdir: (path: string, options?: { readonly recursive?: boolean }) => Promise<void>;
   readonly remove: (path: string, options?: { readonly recursive?: boolean }) => Promise<void>;
   readonly rename: (from: string, to: string) => Promise<void>;
@@ -239,12 +239,14 @@ export const makeComputerFs = (config: ComputerFsConfig): ComputerFs => {
         throw new ComputerFsError("Failed", `computerd files answered ${response.status}`);
       return new Uint8Array(await response.arrayBuffer());
     },
-    write: async (path, bytes) => {
+    write: async (path, body) => {
       const response = await request(fileUrl(path), {
         method: "PUT",
         headers: headers({ "content-type": "application/octet-stream" }),
-        body: bytes,
+        body,
+        ...(body instanceof ReadableStream && { duplex: "half" }),
       });
+      await response.body?.cancel();
       if (!response.ok) {
         throw new ComputerFsError(
           response.status === 503 ? "Unavailable" : "Failed",

@@ -28,7 +28,18 @@ assert.deepEqual(http.services["baskule-edge"].ports.map(p => [p.host_ip, p.publ
 assert.equal(http.services.setup.env_file, undefined);
 assert.equal(http.services.setup.environment.E2E_LOGIN_PASSWORD, undefined);
 assert.equal(http.services.setup.environment.PUBLIC_URL, "http://127.0.0.1:47090");
-assert.equal(http.services["baskule-deploy"].environment.SETUP_STATUS_URL, "");
+for (const node of ["baskule-workerd-a", "baskule-workerd-b"]) {
+  const worker = http.services[node];
+  assert.deepEqual(worker.command, ["--cluster-addr", "0.0.0.0:47092", "--cluster-advertise", `${node}:47092`]);
+  assert.equal(worker.restart, "unless-stopped");
+  assert.equal(worker.environment.WORKERD_CLUSTER_BUCKET, "s3://baskule/baskule-v1");
+  assert.ok(worker.healthcheck.test.includes("http://127.0.0.1:47092/ready"));
+}
+assert.equal(http.services["baskule-edge"].environment.BASKULE_NODES, "baskule-workerd-a:47091 baskule-workerd-b:47091");
+assert.equal(http.services["baskule-rustfs"].deploy.replicas, 1);
+const external = config({ S3_ENDPOINT: "https://s3.example.test", S3_PREFIX: "copy", S3_BUNDLED_REPLICAS: "0" });
+assert.equal(external.services["baskule-workerd-b"].environment.WORKERD_CLUSTER_BUCKET, "s3://baskule/copy");
+assert.equal(external.services["baskule-rustfs"].deploy.replicas, 0);
 assert.equal(http.services["edge-http"], undefined);
 assert.equal(http.services["edge-https"], undefined);
 const https = config({ BASKULE_EDGE: "https", BASKULE_DOMAIN: "baskule.example.com", BASKULE_BIND: "127.0.0.1" });

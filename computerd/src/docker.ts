@@ -23,7 +23,6 @@ export class DockerBackend implements Backend {
   private readonly network: string;
   private readonly guardImage: string;
   private readonly dns: string[];
-  private readonly legacyVolume: string;
   private guardPending: Promise<void> | undefined;
   private guardVerified = false;
   private async requireGuard(): Promise<void> {
@@ -103,9 +102,8 @@ export class DockerBackend implements Backend {
       this.guardVerified = true;
     } finally { await this.request("DELETE", `/containers/${helper.Id}?force=true`); }
   }
-  constructor(host = "unix:///var/run/docker.sock", network = "baskule-computers", guardImage = "baskule-computerd:local", dns = ["1.1.1.1", "8.8.8.8"], legacyVolume = "", options: { instance: string } = { instance: "" }) {
+  constructor(host = "unix:///var/run/docker.sock", network = "baskule-computers", guardImage = "baskule-computerd:local", dns = ["1.1.1.1", "8.8.8.8"], options: { instance: string } = { instance: "" }) {
     this.guardInstance = options.instance;
-    this.legacyVolume = legacyVolume;
     this.network = network;
     this.guardImage = guardImage;
     this.dns = dns;
@@ -170,74 +168,9 @@ export class DockerBackend implements Backend {
     } catch (e) { if (!(e instanceof DockerError && e.status === 409)) throw e; }
     return this.start(spec.name);
   }
-  private legacyDisks: Promise<Set<string>> | undefined;
-  private async requireLegacyStopped(): Promise<void> {
-    const filters = key(JSON.stringify({ volume: [this.legacyVolume] }));
-    const running = await this.request<{ Id: string }[]>("GET", `/containers/json?filters=${filters}`);
-    if (running.length) throw new DockerError(503, "Legacy store is in use; run docker compose up -d --remove-orphans before migrating computers");
-  }
-  private async listLegacyDisks(image: string): Promise<Set<string>> {
-    try { await this.request("GET", `/volumes/${key(this.legacyVolume)}`); }
-    catch (error) {
-      if (error instanceof DockerError && error.status === 404) return new Set();
-      throw error;
-    }
-    const helper = await this.request<{ Id: string }>("POST", "/containers/create", {
-      Image: image, User: "0:0", Tty: true,
-      Entrypoint: ["/bin/sh", "-ec", 'for d in /legacy/volumes/baskule-space-*; do [ ! -d "$d/_data" ] || basename "$d"; done'],
-      HostConfig: { NetworkMode: "none", CapDrop: ["ALL"], CapAdd: ["DAC_READ_SEARCH"],
-        SecurityOpt: ["no-new-privileges"], ReadonlyRootfs: true,
-        Mounts: [{ Type: "volume", Source: this.legacyVolume, Target: "/legacy", ReadOnly: true }] },
-    });
-    try {
-      await this.request("POST", `/containers/${helper.Id}/start`);
-      const result = await this.request<{ StatusCode: number }>("POST", `/containers/${helper.Id}/wait?condition=not-running`, undefined, JSON.parse, 0);
-      if (result.StatusCode !== 0) throw new Error("Cannot list legacy disks");
-      const output = await this.request<string>("GET", `/containers/${helper.Id}/logs?stdout=true`, undefined, text => text);
-      return new Set((output ?? "").split(/\r?\n/).filter(Boolean));
-    } finally { await this.request("DELETE", `/containers/${helper.Id}?force=true`); }
-  }
-  async ensureDisk(spec: Pick<MachineSpec, "disk" | "legacyDisk" | "labels" | "image">): Promise<void> {
+  private async ensureDisk(spec: Pick<MachineSpec, "disk" | "labels">): Promise<void> {
     if (!/^baskule-space-[a-zA-Z0-9_-]+$/.test(spec.disk)) throw new Error("Invalid disk name");
-    const legacyDisk = spec.legacyDisk ?? spec.disk;
-    if (!/^baskule-space-[a-zA-Z0-9_-]+$/.test(legacyDisk)) throw new Error("Invalid legacy disk name");
     await this.request("POST", "/volumes/create", { Name: spec.disk, Labels: spec.labels });
-    if (!this.legacyVolume) return;
-    await this.requireLegacyStopped();
-    const disks = await (this.legacyDisks ??= this.listLegacyDisks(spec.image).catch(error => {
-      this.legacyDisks = undefined;
-      throw error;
-    }));
-    if (!disks.has(legacyDisk)) return;
-    const helperName = spec.disk + "-migration";
-    const previous = await this.get(helperName);
-    if (previous) {
-      if (previous.labels["baskule.migration-source"] !== this.legacyVolume || previous.phase === "ready") {
-        throw new Error(`Migration helper already exists: ${helperName}`);
-      }
-      await this.request("DELETE", `/containers/${key(helperName)}`);
-    }
-    const started = Date.now();
-    for (const finalize of [false, true]) {
-    const helper = await this.request<{ Id: string }>("POST", `/containers/create?name=${key(spec.disk + "-migration")}`, {
-      Image: spec.image, Labels: { "baskule.migration-source": this.legacyVolume }, User: "0:0", Tty: true, Entrypoint: ["/bin/sh", "-ec", finalize ? migrationFinalizeScript : migrationScript, "migration", legacyDisk],
-      HostConfig: { NetworkMode: "none", CapDrop: ["ALL"], CapAdd: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID"],
-        SecurityOpt: ["no-new-privileges"], ReadonlyRootfs: true,
-        Mounts: [
-          { Type: "volume", Source: this.legacyVolume, Target: "/legacy", ReadOnly: !finalize },
-          { Type: "volume", Source: spec.disk, Target: "/target", VolumeOptions: { NoCopy: true } },
-        ] },
-    });
-    try {
-      log.info("Disk migration check started", { disk: spec.disk });
-      await this.request("POST", `/containers/${helper.Id}/start`);
-      const result = await this.request<{ StatusCode: number }>("POST", `/containers/${helper.Id}/wait?condition=not-running`, undefined, JSON.parse, 0);
-      const output = await this.request<string>("GET", `/containers/${helper.Id}/logs?stdout=true&stderr=true`, undefined, text => text);
-      log.info("Disk migration helper", { disk: spec.disk, output });
-      if (result.StatusCode !== 0) throw new Error(`Disk migration failed: ${spec.disk} (exit ${result.StatusCode})`);
-      log.info("Disk migration check finished", { disk: spec.disk, ms: Date.now() - started });
-    } finally { await this.request("DELETE", `/containers/${helper.Id}?force=true`); }
-  }
   }
   async recreate(spec: MachineSpec): Promise<Machine> {
     await this.request("DELETE", `/containers/${key(spec.name)}`);
@@ -254,27 +187,7 @@ export class DockerBackend implements Backend {
     try { await this.request("POST", `/containers/${key(name)}/stop?t=1`); }
     catch (e) { if (!(e instanceof DockerError && e.status === 404)) throw e; }
   }
-  async remove(name: string, disk: string, legacyDisk = disk) {
-    if (!/^baskule-space-[a-zA-Z0-9_-]+$/.test(legacyDisk)) throw new Error("Invalid legacy disk name");
-    if (this.legacyVolume) {
-      let exists = true;
-      try { await this.request("GET", `/volumes/${key(this.legacyVolume)}`); }
-      catch (error) { if (error instanceof DockerError && error.status === 404) exists = false; else throw error; }
-      if (exists) {
-        const helper = await this.request<{ Id: string }>("POST", "/containers/create", {
-          Image: this.guardImage, User: "0:0",
-          Entrypoint: ["/bin/sh", "-ec", 'rm -rf -- "/legacy/volumes/$1/_data" "/legacy/volumes/$1/_data.migrated"', "cleanup", legacyDisk],
-          HostConfig: { NetworkMode: "none", ReadonlyRootfs: true, SecurityOpt: ["no-new-privileges"],
-            Mounts: [{ Type: "volume", Source: this.legacyVolume, Target: "/legacy", ReadOnly: false }] },
-        });
-        try {
-          await this.request("POST", `/containers/${helper.Id}/start`);
-          const result = await this.request<{ StatusCode: number }>("POST", `/containers/${helper.Id}/wait?condition=not-running`, undefined, JSON.parse, 0);
-          if (result.StatusCode !== 0) throw new Error("Cannot remove legacy disk");
-          this.legacyDisks = undefined;
-        } finally { await this.request("DELETE", `/containers/${helper.Id}?force=true`); }
-      }
-    }
+  async remove(name: string, disk: string) {
     let machineDeleted = false, diskDeleted = false;
     try { await this.request("DELETE", `/containers/${key(name)}?force=true`); machineDeleted = true; }
     catch (e) { if (!(e instanceof DockerError && e.status === 404)) throw e; }
@@ -345,27 +258,3 @@ export class DockerBackend implements Backend {
   }
   close() { clearInterval(this.guardTimer); }
 }
-
-
-// Copy with a read-only legacy mount; finalize separately with write access.
-export const migrationScript = `
-source=/legacy/volumes/$1/_data
-[ -d "$source" ] || exit 0
-[ ! -e /target/.baskule-migrated ] || exit 0
-echo "migration start"
-find /target -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
-cp -a "$source/." /target/
-sync
-touch /target/.baskule-migrated
-sync
-`;
-
-export const migrationFinalizeScript = `
-source=/legacy/volumes/$1/_data
-[ -d "$source" ] || exit 0
-test -e /target/.baskule-migrated
-test ! -e "$source.migrated"
-mv "$source" "$source.migrated"
-sync
-echo "migration complete"
-`;

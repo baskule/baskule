@@ -66,8 +66,7 @@ separate platform verification. See the [Android guide](apps/mobile/BASKULE-ANDR
 ## Supported product scope
 
 Pi is the bundled agent driver. The SpaceCell embeds Pi 1.7.0 and supplies the model
-selected in the installation's settings. Baskule 0.6.0 shipped Pi and retired OpenCode's
-engine storage. Keep the Baskule migration ledger and the stored chat projections.
+selected in the installation's settings.
 
 Baskule includes chat, files, search, approvals, shared-space authorship, scheduled tasks,
 side chats and a shared browser. Hosted chat controls include pinning, snoozing and unread
@@ -124,7 +123,7 @@ also disable relay tracing, which reads that variable directly.
 
 The platform's `SpaceCell` owns T3 and the embedded Pi runtime in one cell.
 Keep one shared SQL client, the multiplexed alarm and the same-cell agent request needed
-for native I/O ownership on celld. See the [embedded runtime guide](../platform/src/agent/README.md).
+for native I/O ownership on workerd. See the [embedded runtime guide](../platform/src/agent/README.md).
 
 The workerd integration lives in `apps/server/src/baskule/workerd/`:
 
@@ -187,8 +186,6 @@ the runtime boundary and its local checks.
 ## Take a new upstream release
 
 Follow [Upgrade the T3 Code base](../docs/upstream-upgrades.md).
-The [v0.1.13 integration review](../docs/upstream-v0.1.13-integration.md) records that release
-decisions and verification boundary.
 Start from the complete new stable upstream release and selectively reapply the
 Baskule behavior still needed from the latest `origin/main`. Adapt retained changes
 to upstream's current design and remove custom implementations that upstream replaces.
@@ -242,24 +239,13 @@ Migrations 104–107, 111, 112 and 116 add project and task-folder metadata,
 indexes for turn and history reads, worktree layout approval storage, and fork
 history membership. Migration 124 indexes existing PR references. Migrations 126–130 preserve
 pending scheduled outcomes, index scheduled prompts and restart continuations, persist pending
-settle scripts, and clean the message search index. The Baskule migration `001 RemoveOpenCodeStorage`
-runs in its existing separate ledger.
+settle scripts, and clean the message search index.
 The [release compatibility manifest](packages/contracts/release-compatibility.json)
-sets the minimum supported client and server versions to 0.6.0.
+sets the minimum supported client and server versions to 0.7.0. The first workerd release
+starts with empty storage. See the [deployment steps](../docs/runtime.md) for existing installations.
 
 The retention worker physically purges previously deleted chats. Take an installation backup before upgrading to preserve the previous layout and any deleted chat data the retention worker has yet to purge.
 
 Schema and data-layout changes need forward migrations for released installations. Changes that
 cannot migrate need maintainer approval and documented deployment steps. Operations on an existing
 installation, including deployment, restart or data removal, require its operator's authorization.
-
-Baskule migration 001 removes OpenCode engine tables during server startup.
-Baskule tracks this cleanup in `baskule_sql_migrations`, which keeps the
-upstream ledger and its migration order available for later imports. Existing
-chats and saved attachments stay available. The next message in an existing
-chat starts a Pi session in the same thread and uses T3's portable handoff to
-replay recent conversation context. The migration discards native tool state,
-reasoning and running jobs.
-Usage already queued for reporting remains deliverable. Usage for OpenCode
-turns that finish just before the upgrade can be lost if it has yet to reach
-the usage outbox.

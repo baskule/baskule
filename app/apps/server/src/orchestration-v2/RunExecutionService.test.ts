@@ -1,7 +1,6 @@
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { vi } from "@effect/vitest";
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Fiber from "effect/Fiber";
 import { HttpServer } from "effect/http";
@@ -63,6 +62,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderCommitBatch from "./ProviderCommitBatch.ts";
 import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
 import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
+import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as RunExecutionService from "./RunExecutionService.ts";
@@ -91,7 +91,11 @@ const layerTurnItemPositionsTest = Layer.mock(TurnItemPositionStore.TurnItemPosi
   allocate: () => Effect.succeed(1),
 });
 
-const layerRunExecutionTest = RunExecutionService.layer.pipe(
+const layerRunExecution = RunExecutionService.layer.pipe(
+  Layer.provide(McpSessionRegistryTestkit.layer),
+);
+
+const layerRunExecutionTest = layerRunExecution.pipe(
   Layer.provide(
     Layer.mergeAll(
       McpAppModelContext.layerEmpty,
@@ -856,7 +860,7 @@ it.effect("passes the thread's MCP app context to the provider under a safe key"
     ]);
   }).pipe(
     Effect.provide(
-      RunExecutionService.layer.pipe(
+      layerRunExecution.pipe(
         Layer.provide(
           Layer.mergeAll(
             PreviewAgentActivity.layer,
@@ -906,25 +910,29 @@ const layerMcpSessionRegistryTest = McpSessionRegistry.layer.pipe(
 
 it.effect("refreshes MCP credential liveness before calling the provider", () =>
   Effect.gen(function* () {
-    const order = yield* Ref.make<ReadonlyArray<string>>([]);
     const key = "run-execution-mcp-liveness";
-    const touchActiveMcpThread = vi
-      .spyOn(McpSessionRegistry, "touchActiveMcpThread")
-      .mockImplementation((threadId) =>
-        Ref.update(order, (entries) => [...entries, `touch:${threadId}`]),
-      );
+    const { threadId } = backgroundScenarioIds(key);
+    const registry = yield* McpSessionRegistry.McpSessionRegistry;
+    const issued = yield* registry.issue({
+      threadId,
+      providerInstanceId: ProviderInstanceId.make("codex"),
+    });
+    const token = issued.config.authorizationHeader.replace(/^Bearer\s+/, "");
+    yield* TestClock.adjust("25 hours");
+    assert.isUndefined(yield* registry.resolve(token));
+    const resolvedByProvider = yield* Ref.make<ThreadId | undefined>(undefined);
 
     yield* captureRootRunTermination({
       key,
+      registry,
       shouldFinalizeRun: () => Effect.succeed(true),
-      startTurn: () => Ref.update(order, (entries) => [...entries, "start-turn"]),
-    }).pipe(Effect.ensuring(Effect.sync(() => touchActiveMcpThread.mockRestore())));
-
-    assert.deepEqual(yield* Ref.get(order), [
-      `touch:${backgroundScenarioIds(key).threadId}`,
-      "start-turn",
-    ]);
-  }),
+      startTurn: () =>
+        registry
+          .resolve(token)
+          .pipe(Effect.flatMap((scope) => Ref.set(resolvedByProvider, scope?.thread.threadId))),
+    });
+    assert.equal(yield* Ref.get(resolvedByProvider), threadId);
+  }).pipe(Effect.provide(layerMcpSessionRegistryTest)),
 );
 
 it.effect.each([
@@ -944,6 +952,7 @@ it.effect.each([
     const end = yield* Deferred.make<void>();
     const run = yield* captureRootRunTermination({
       key,
+      registry,
       shouldFinalizeRun: () => Effect.succeed(true),
       startTurn: () => Deferred.succeed(started, undefined).pipe(Effect.asVoid),
       events: (ids) =>
@@ -1041,7 +1050,7 @@ it.effect("starts the provider when checkpoint baseline capture fails", () =>
         effects: ReadonlyArray<PendingOrchestrationEffectV2>;
       }>
     >([]);
-    const layerTest = RunExecutionService.layer.pipe(
+    const layerTest = layerRunExecution.pipe(
       Layer.provide(
         Layer.mergeAll(
           McpAppModelContext.layerEmpty,
@@ -1172,7 +1181,7 @@ it.effect("prompts the provider only after a forked baseline capture finishes", 
     } as OrchestrationV2CheckpointScope;
     const run = { id: runId, threadId, ordinal: 1, providerInstanceId } as OrchestrationV2Run;
     const order = yield* Ref.make<ReadonlyArray<string>>([]);
-    const layerTest = RunExecutionService.layer.pipe(
+    const layerTest = layerRunExecution.pipe(
       Layer.provide(
         Layer.mergeAll(
           McpAppModelContext.layerEmpty,
@@ -1272,7 +1281,7 @@ it.effect.each(["failure", "interruption", "stale-attempt", "start-guard"] as co
       const providerStarts = yield* Ref.make(0);
       const guardedWrites = yield* Ref.make(0);
       const writes = yield* Ref.make<ReadonlyArray<ReadonlyArray<OrchestrationV2DomainEvent>>>([]);
-      const layerTest = RunExecutionService.layer.pipe(
+      const layerTest = layerRunExecution.pipe(
         Layer.provide(
           Layer.mergeAll(
             McpAppModelContext.layerEmpty,
@@ -1438,7 +1447,7 @@ it.effect("ingests new member threads of an owned child after the root turn term
     const order = yield* Ref.make<ReadonlyArray<string>>([]);
     const origins = yield* Ref.make<ReadonlyArray<readonly [string, unknown, unknown]>>([]);
     const requests = yield* Ref.make<ReadonlyArray<string>>([]);
-    const layerTest = RunExecutionService.layer.pipe(
+    const layerTest = layerRunExecution.pipe(
       Layer.provide(
         Layer.mergeAll(
           Layer.succeed(ProviderUsageAnalytics.ProviderTurnAnalytics, {
@@ -2005,7 +2014,7 @@ it.effect(
       const written = yield* Ref.make<ReadonlyArray<OrchestrationV2DomainEvent>>([]);
       const ingested = yield* Ref.make<ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>>([]);
       const ingestionDone = yield* Deferred.make<void>();
-      const layerTest = RunExecutionService.layer.pipe(
+      const layerTest = layerRunExecution.pipe(
         Layer.provide(
           Layer.mergeAll(
             McpAppModelContext.layerEmpty,
@@ -2442,7 +2451,7 @@ it.effect("settles native subagents when a workspace handoff completes the root 
     const providerInstanceId = ProviderInstanceId.make("codex");
     const written = yield* Ref.make<ReadonlyArray<OrchestrationV2DomainEvent>>([]);
     const ingestionDone = yield* Deferred.make<void>();
-    const layerTest = RunExecutionService.layer.pipe(
+    const layerTest = layerRunExecution.pipe(
       Layer.provide(
         Layer.mergeAll(
           McpAppModelContext.layerEmpty,
@@ -3187,6 +3196,7 @@ it.effect("does not start a turn whose run settled during the app context read",
 
 function captureRootRunTermination(input: {
   readonly key: string;
+  readonly registry?: McpSessionRegistry.McpSessionRegistryShape;
   readonly shouldFinalizeRun: () => Effect.Effect<boolean, ProjectionStore.ProjectionStoreV2Error>;
   readonly rejectTerminalWrite?: boolean;
   readonly hasUnpairedRunInterruptRequest?: () => Effect.Effect<boolean, never>;
@@ -3277,6 +3287,11 @@ function captureRootRunTermination(input: {
         }
       });
     const layerTest = RunExecutionService.layer.pipe(
+      Layer.provide(
+        input.registry
+          ? Layer.succeed(McpSessionRegistry.McpSessionRegistry, input.registry)
+          : McpSessionRegistryTestkit.layer,
+      ),
       Layer.provide(
         Layer.mergeAll(
           Layer.mock(McpAppModelContext.McpAppModelContext)({
@@ -3852,7 +3867,7 @@ function runBackgroundItemScenario(
             true,
           )
         : undefined;
-    const layerTest = RunExecutionService.layer.pipe(
+    const layerTest = layerRunExecution.pipe(
       Layer.provide(
         Layer.mergeAll(
           McpAppModelContext.layerEmpty,

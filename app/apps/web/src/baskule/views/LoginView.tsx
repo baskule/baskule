@@ -15,7 +15,7 @@ import { DesktopServerForm } from "./DesktopServerForm";
 import { BrowserSignInButton } from "./BrowserSignInButton";
 import { ReceiveConnectionDialog } from "./ReceiveConnectionDialog";
 
-export function signInErrorMessage(error: unknown): string {
+function signInErrorMessage(error: unknown): string {
   if (error instanceof BaskuleApiError) {
     if (error.status === 401 || error.code === "INVALID_EMAIL_OR_PASSWORD") {
       return resolveMessage(msg("That email and password don't match an account."));

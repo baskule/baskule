@@ -1,16 +1,38 @@
+import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import type * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 
-const leases = new Map<string, { semaphore: Semaphore.Semaphore; users: number }>();
+const makeState = () => ({
+  leases: new Map<string, { semaphore: Semaphore.Semaphore; users: number }>(),
+  reservations: new Set<Reservation>(),
+  reservationReleased: Deferred.makeUnsafe<void>(),
+});
+
+declare const BASKULE_WORKERD: boolean | undefined;
+
+const WorkspaceLeases = Context.Reference<ReturnType<typeof makeState>>(
+  "t3/workspace/WorkspaceLeases",
+  {
+    defaultValue: () => {
+      if (typeof BASKULE_WORKERD !== "undefined" && BASKULE_WORKERD) {
+        throw new Error("SpaceCell requires its own workspace leases");
+      }
+      return makeState();
+    },
+  },
+);
+
+export const layer = Layer.effect(WorkspaceLeases, Effect.sync(makeState));
 
 export const withWorkspaceLease = <A, E, R>(
   cwd: string,
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R> =>
-  Effect.suspend(() => {
+  Effect.flatMap(WorkspaceLeases, ({ leases }) => {
     const lease = leases.get(cwd) ?? { semaphore: Semaphore.makeUnsafe(1), users: 0 };
     leases.set(cwd, lease);
     lease.users++;
@@ -33,9 +55,6 @@ interface Reservation {
   readonly kind: "restore" | "turn-start";
 }
 
-const reservations = new Set<Reservation>();
-let reservationReleased = Deferred.makeUnsafe<void>();
-
 // path.relative folds win32 drive-letter case and treats a POSIX backslash as
 // part of a name, unlike a raw prefix check.
 const contains = (path: Path.Path, parent: string, child: string) => {
@@ -50,22 +69,28 @@ const conflicts = (path: Path.Path, a: Reservation, b: Reservation) =>
   (a.kind === "restore" || b.kind === "restore") &&
   (contains(path, a.cwd, b.cwd) || contains(path, b.cwd, a.cwd));
 
-const reserve = (path: Path.Path, reservation: Reservation): Effect.Effect<void> =>
+const reserve = (
+  state: ReturnType<typeof makeState>,
+  path: Path.Path,
+  reservation: Reservation,
+): Effect.Effect<void> =>
   Effect.suspend(() => {
-    for (const held of reservations) {
+    for (const held of state.reservations) {
       if (conflicts(path, held, reservation)) {
-        return Deferred.await(reservationReleased).pipe(Effect.andThen(reserve(path, reservation)));
+        return Deferred.await(state.reservationReleased).pipe(
+          Effect.andThen(reserve(state, path, reservation)),
+        );
       }
     }
-    reservations.add(reservation);
+    state.reservations.add(reservation);
     return Effect.void;
   });
 
-const release = (reservation: Reservation) =>
+const release = (state: ReturnType<typeof makeState>, reservation: Reservation) =>
   Effect.sync(() => {
-    if (!reservations.delete(reservation)) return;
-    const released = reservationReleased;
-    reservationReleased = Deferred.makeUnsafe<void>();
+    if (!state.reservations.delete(reservation)) return;
+    const released = state.reservationReleased;
+    state.reservationReleased = Deferred.makeUnsafe<void>();
     Deferred.doneUnsafe(released, Effect.void);
   });
 
@@ -97,15 +122,15 @@ const withReservation =
     cwd: string,
     effect: Effect.Effect<A, E, R>,
   ): Effect.Effect<A, E, R> =>
-    canonicalize(fileSystem, path, cwd).pipe(
-      Effect.flatMap((canonical) => {
-        const reservation: Reservation = { cwd: canonical, kind };
-        return reserve(path, reservation).pipe(
-          Effect.andThen(effect),
-          Effect.ensuring(release(reservation)),
-        );
-      }),
-    );
+    Effect.gen(function* () {
+      const state = yield* WorkspaceLeases;
+      const canonical = yield* canonicalize(fileSystem, path, cwd);
+      const reservation: Reservation = { cwd: canonical, kind };
+      return yield* reserve(state, path, reservation).pipe(
+        Effect.andThen(effect),
+        Effect.ensuring(release(state, reservation)),
+      );
+    });
 
 /** Exclusive over every overlapping workspace while checkpoint files are restored. */
 export const withCheckpointRestoreReservation = withReservation("restore");

@@ -224,10 +224,19 @@ export interface EnvironmentSupervisorOptions {
   >;
 }
 
-function retryDelayMs(failureCount: number, random: number): number {
-  const ceiling = Math.min(RETRY_MAX_DELAY_MS, RETRY_BASE_DELAY_MS * 2 ** (failureCount + 1));
+function retryDelayMs(
+  failureCount: number,
+  random: number,
+  baseMs = RETRY_BASE_DELAY_MS,
+  maxMs = RETRY_MAX_DELAY_MS,
+): number {
+  const ceiling = Math.min(maxMs, baseMs * 2 ** (failureCount + 1));
   return Math.round(ceiling / 2 + (ceiling / 2) * random);
 }
+
+/** @public Retry window for a hosted space recovering behind the same edge. */
+export const baskuleSpaceRetryDelayMs = (failureCount: number, random: number): number =>
+  retryDelayMs(failureCount, random, 200, 1_500);
 
 interface SilentRoute {
   readonly failures: number;
@@ -357,6 +366,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   | ConnectionWakeups.ConnectionWakeups
 > {
   const target = entry.target;
+  const retryDelay =
+    target._tag === "PrimaryConnectionTarget" && target.baskuleSpace
+      ? baskuleSpaceRetryDelayMs
+      : retryDelayMs;
   const usesRelay = connectionRoutes(entry).some(
     (route) => route.target._tag === "RelayConnectionTarget",
   );
@@ -1724,7 +1737,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
                 APPROVAL_PENDING_RETRY_DELAY_MS,
                 retryDelayMs(backoffFailures - 1, yield* Random.next),
               )
-            : retryDelayMs(backoffFailures - 1, yield* Random.next);
+            : retryDelay(backoffFailures - 1, yield* Random.next);
       pendingRetry = Option.map(attemptSpan, (previousAttempt) => ({
         previousAttempt,
         failureCount,

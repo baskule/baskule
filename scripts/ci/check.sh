@@ -25,7 +25,7 @@ case "$suite" in
   harness)
     run node scripts/lint.mjs
     run node scripts/feature-map.mjs
-    run node --test scripts/check-lock.test.mjs scripts/check-evidence.test.mjs scripts/release-plan.test.mjs scripts/celld.test.mjs scripts/lint.test.mjs scripts/stack.test.mjs scripts/worktree.test.mjs scripts/feature-map.test.mjs platform/dev/fake-llm/server.test.mjs
+    run node --test scripts/check-lock.test.mjs scripts/check-evidence.test.mjs scripts/release-plan.test.mjs scripts/lint.test.mjs scripts/stack.test.mjs scripts/worktree.test.mjs scripts/feature-map.test.mjs platform/dev/fake-llm/server.test.mjs
     run node --test e2e/secrets.test.mjs
     run node --test scripts/ci/llm.test.mjs
     run node --test scripts/ci/kubernetes.test.mjs
@@ -57,6 +57,10 @@ case "$suite" in
     cd ../shared
     # Match @effect/vitest's package-local Vite+ peer instead of the root installation.
     run pnpm exec vp "${test_args[@]}" --config ../../vite.config.ts --dir .
+    for package in provider-core provider-pi; do
+      cd "$ROOT/app/packages/$package"
+      run pnpm exec vp "${test_args[@]}" --config ../../vite.config.ts --dir .
+    done
     ;;
   desktop)
     run bash desktop/check.sh
@@ -72,8 +76,8 @@ case "$suite" in
     run "$tc" tsrs --noEmit
     ;;
   type-shared)
-    for package in client-runtime contracts shared; do
-      cd "$ROOT/app/packages/$package"
+    for workspace in apps/server packages/client-runtime packages/contracts packages/shared packages/provider-core packages/provider-pi; do
+      cd "$ROOT/app/$workspace"
       run "$tc" tsrs --noEmit
     done
     ;;

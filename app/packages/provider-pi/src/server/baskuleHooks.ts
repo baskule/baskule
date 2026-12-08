@@ -81,8 +81,7 @@ export const makeBaskuleHooks = Effect.fn("Pi.makeBaskuleHooks")(function* (
       }
       const name = attachment.name.replaceAll(/[/\\\0]/g, "_").replace(/^\.+/, "_") || "attachment";
       const destination = `${cwd.replace(/\/+$/, "")}/uploads/${encodeURIComponent(attachment.id).replaceAll(".", "%2E")}/${name}`;
-      const staged = yield* fileSystem.readFile(path).pipe(
-        Effect.flatMap((bytes) => fileSystem.writeFile(destination, bytes)),
+      const staged = yield* fileSystem.copyFile(path, destination).pipe(
         Effect.as(true),
         Effect.catch((cause) =>
           Effect.logWarning("Could not put a Pi attachment on the computer", { cause }).pipe(

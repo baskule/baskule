@@ -3,9 +3,12 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 [ -w "$HOME/.docker/buildx/activity/default" ] 2>/dev/null || export DOCKER_CONFIG=${DOCKER_CONFIG:-$HOME/.local/baskule/docker-cli}
-# Build the upstream browser service from the selected fork before packaging the computer.
-FORK=${BASKULE_T3_FORK:-$HERE/../app}
-mkdir -p "$HERE/browser"
-# From the repository root, so the bundle (and deploy/images.sh's key of it) is the same in every checkout.
-(cd "$HERE/.." && nice -n 10 node "$FORK/apps/server/src/baskule/browser/build.mjs" computer/browser/bridge.mjs)
+# deploy/images.sh hashes the browser bridge between building it and packaging the image.
+if [ "${1:-}" = --image-only ]; then
+  shift
+else
+  mkdir -p "$HERE/browser"
+  (cd "$HERE/.." && nice -n 10 node app/apps/server/src/baskule/browser/build.mjs computer/browser/bridge.mjs)
+  if [ "${1:-}" = --bridge-only ]; then exit 0; fi
+fi
 nice -n 10 "$HERE/../scripts/docker-build.sh" computer --network host -t "baskule-computer:${BASKULE_TAG:-local}" "$@" "$HERE"

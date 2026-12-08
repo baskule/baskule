@@ -1,21 +1,19 @@
-# platform/ — the Baskule celld app
+# platform/ — the Baskule workerd app
 
-One application deployed as two native celld Workers:
+Caddy serves static files in installations. The backend runs inside workerd. Native development uses workerd for the web files.
 
 | Part | Code |
 |---|---|
-| Worker `baskule-web` (static bundle and backend forwarding) | `src/web.ts`, `wrangler.web.json` |
-| Worker `baskule` (authorization and cell routing) | `src/worker.ts`, `wrangler.json` |
+| Native development web worker | `src/web.ts` |
+| Worker `baskule` (authorization and cell routing) | `src/worker.ts` |
 | `ControlCell` (singleton DO `control`: Better Auth + spaces, members, invitations, plugins and groups) | `src/control/` |
 | `SpaceCell` (one active DO per space: T3 + embedded Pi, shared SQLite client and alarms) | `src/space/`, `src/agent/` |
 | Shared contract, identity codec, 60 s recheck helper | `src/shared/` |
 | Fake LLM | `dev/fake-llm/server.mjs` |
 
-T3 requests enter the same SpaceCell through its private `/_baskule/agent/*` route before invoking the embedded
-runtime. This fresh request boundary keeps native I/O alive on stock celld; it does not allocate a second cell. The
-public Worker blocks these internal paths. See the [embedded runtime guide](src/agent/README.md).
+T3 passes Pi commands directly to the owning SpaceCell's embedded runtime. Each Pi process uses a private fetch callback for the space's MCP tools. [Embedded runtime](src/agent/README.md)
 
-The public Worker forwards application requests and WebSocket upgrades through its native `BACKEND` service binding. The backend owns both cell classes and keeps their existing storage identities. Each Worker is a self-contained bundle; the public bundle imports no cell or agent code.
+The backend owns both cell classes and assigns their cluster storage identities. Caddy in installations and the web worker in native development use the same backend route list. [Backend route list](src/shared/backend-paths.json)
 
 ## Commands (one feedback loop each)
 
@@ -26,26 +24,26 @@ From the repository root, `scripts/check` picks these for a diff (`scripts/check
 ```sh
 pnpm install --frozen-lockfile
 pnpm run build                 # dist/runtime/index.js + dist/web-worker/index.js + dist/web
-pnpm test                      # vitest: ControlCell, Worker security, recheck, SpaceCell lifecycle, agent runtime/migration
-pnpm run test:integration      # test/integration.sh: real celld dev on :47620, then stops
+pnpm test                      # vitest: ControlCell, Worker security, recheck, SpaceCell lifecycle, agent runtime
+pnpm run test:integration      # test/integration.sh: workerd on :47620, then stops
 node src/space/test/run.mjs   # SpaceCell runner: merged cell + fake computerd + fake LLM
 src/agent/test/run.sh         # embedded agent runner: real computerd + Docker backend
 ../scripts/check features     # real hosted app + fake model + real computers
 pnpm run typecheck
 ../scripts/stack up           # isolated real app; --profile light or rustfs
-../scripts/stack up --profile rustfs   # production-mode celld on shared dev RustFS
+../scripts/stack up --profile rustfs   # workerd on shared dev RustFS
 ../scripts/stack down         # stop this worktree; shared infrastructure remains
 node dev/fake-llm/server.mjs --port 47601
 ```
 
-`CELLD_BIN` overrides the celld binary. The default launcher builds and caches Baskule's patched runtime using Docker; its deployment CLI adds named-only service publication and local multi-service setup. See [runtime patches](../docs/celld-runtime-patch.md). The build takes
+The launcher uses the binary installed by `scripts/worktree setup`. `WORKERD_BIN` selects another binary. See [Workerd runtime](../docs/runtime.md). The build takes
 `BASKULE_WEB_DIR` (the web bundle to serve; default `web-placeholder/`) and
 `BASKULE_ENTRY`/`BASKULE_OUT` (used by the integration test). `/version.json` identifies the running version;
 the web client links to matching GitHub release assets instead of serving app installers from the platform.
 
 See [worktree stack profiles](../stack/README.md) for state, admin credentials, ports and teardown.
 
-## Vars (`wrangler.json` → `vars`; `.dev.vars` in dev)
+## Runtime environment
 
 | Var | Meaning |
 |---|---|
@@ -55,7 +53,7 @@ See [worktree stack profiles](../stack/README.md) for state, admin credentials, 
 | `AUTH_RATE_LIMIT` | `0` disables Better Auth rate limiting (tests only) |
 | `COMPUTERD_URL`, `COMPUTERD_TOKEN` | connection to computerd |
 
-celld has no secrets mechanism (#190): vars live in the bucket deployment. Generate them at deploy time, never commit them.
+The generated Cap’n Proto config binds these environment values only to the backend Worker.
 
 Organization and AI settings are administered through `/api/baskule/admin/settings` (GET/PATCH), stored in ControlCell.
 The public discovery document `/.well-known/baskule` names the installation and describes its enabled login
@@ -187,13 +185,12 @@ Constants and the codec: `src/shared/contract.ts`,
 ## Design notes
 
 - **Better Auth 1.7.12** (exact pin) with the Drizzle adapter on DO SQLite (`drizzle-orm/durable-sqlite` 0.45.4),
-  `transaction: false` (Drizzle's DO transactions are sync). Passwords: `@noble/hashes` scrypt in Better Auth's format
-  (`src/control/password.ts`), because celld lacks `node:crypto` scrypt. Plugins: `admin` (roles `admin` without
+  `transaction: false` (Drizzle's DO transactions are synchronous). Better Auth handles password hashing. Its plugins include the `admin` role without
   impersonate/set-password/set-email/update, and `member`) and `bearer` (`requireSignature`). No organization plugin: Baskule's own `organization` table; one org.
 - **Schema**: Better Auth tables generated by `auth generate` (`scripts/auth-gen/auth-cli.ts`) into
   `src/control/schema/auth.ts`; ours in `src/control/schema/app.ts`. Migrations: `pnpm run db:generate` (drizzle-kit,
-  `durable-sqlite` driver) into `src/control/migrations/`, plus the custom `0001_personal_space_triggers.sql`
-  (a personal space can only ever hold its owner; kind and owner are immutable). Applied in `blockConcurrencyWhile`.
+  `durable-sqlite` driver) into `src/control/migrations/`. `0000_init.sql` also creates the triggers that restrict
+  personal space membership to the owner and make the kind and owner immutable. Migrations run in `blockConcurrencyWhile`.
   On every Better Auth upgrade: regenerate the auth schema and diff.
 - **ControlCell is the single authority** for every `/s/*` request: one `getSession` + one indexed membership query
   per request/upgrade (no caching anywhere, so revocation is immediate). It is a singleton DO: all authorization goes
@@ -204,9 +201,6 @@ Constants and the codec: `src/shared/contract.ts`,
   (5 s timeout) before answering. The 60 s recheck covers expiry and lost pushes.
 - **Settings reloads**: plugin, group, membership, and account changes await their own space reloads. Unrelated public
   requests and internal SpaceCell callbacks do not wait for those reloads. Revocation keeps its separate barrier.
-- **[celld issue #258](https://github.com/denoland/celld/issues/258)**: ControlCell only makes outbound calls inside the request that causes them (no long-lived continuations),
-  so it needs no keepalive. On celld 0.6.3, aborting a cross-cell or same-cell fetch strands the callee at its next
-  await: bound waits with `withTimeout`, never an abort signal.
 - `src/dev/stub-cells.ts`: isolated echo SpaceCell for the Worker integration test (`test/integration/entry.ts`);
   a test fixture, not a production implementation.
 

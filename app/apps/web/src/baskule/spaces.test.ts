@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
+import { FetchHttpClient } from "effect/http";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { baskuleApi, type BaskuleMe } from "./api";
 import * as session from "./session";
@@ -16,6 +17,7 @@ import {
   orderEnvironmentsBySpace,
   primarySpaceEnvironmentId,
   spaceRegistration,
+  takeInitialSpaceDescriptor,
 } from "./spaces";
 
 const team = { id: "team", name: "Team", kind: "team", role: "member", base: "/s/team" } as const;
@@ -31,6 +33,27 @@ const previous = [
   { space: personal, environmentId: EnvironmentId.make("personal-env") },
 ];
 
+const me: BaskuleMe = {
+  authentication: { mode: "authenticated", password: true, providers: [] },
+  user: { id: "ada", name: "Ada", email: "ada@baskule.test", role: "member" },
+  organizationName: null,
+  spaces: [personal],
+  canCreateSpaces: false,
+  voiceInput: false,
+};
+
+function descriptor(environmentId: string) {
+  return Response.json({
+    environmentId,
+    label: environmentId,
+    platform: { os: "linux", arch: "x64" },
+    serverVersion: BASKULE_RELEASE.version,
+    minClient: BASKULE_RELEASE.minClient,
+    orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+    capabilities: { repositoryIdentity: true },
+  });
+}
+
 effectIt.effect(
   "recovers spaces after the initial session request fails without a page refresh",
   () =>
@@ -41,28 +64,16 @@ effectIt.effect(
         vi.unstubAllGlobals();
       });
       session.__setBaskuleMeForTests(null);
-      vi.stubGlobal("window", { location: { origin: "https://baskule.test", pathname: "/" } });
-      using watcher = vi.spyOn(session, "watchBaskuleSession").mockImplementation(() => undefined);
-      const me: BaskuleMe = {
-        authentication: { mode: "authenticated", password: true, providers: [] },
-        user: { id: "ada", name: "Ada", email: "ada@baskule.test", role: "member" },
-        organizationName: null,
-        spaces: [personal],
-        canCreateSpaces: false,
-        voiceInput: false,
-      };
-      using request = vi.spyOn(baskuleApi, "me").mockRejectedValue(new Error("offline"));
-      using fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-        Response.json({
-          environmentId: "personal-env",
-          label: "Personal",
-          platform: { os: "linux", arch: "x64" },
-          serverVersion: BASKULE_RELEASE.version,
-          minClient: BASKULE_RELEASE.minClient,
-          orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-          capabilities: { repositoryIdentity: true },
+      vi.stubGlobal(
+        "window",
+        Object.assign(new EventTarget(), {
+          location: { origin: "https://baskule.test", pathname: "/" },
         }),
       );
+      vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
+      using watcher = vi.spyOn(session, "watchBaskuleSession").mockImplementation(() => undefined);
+      using request = vi.spyOn(baskuleApi, "me").mockRejectedValue(new Error("offline"));
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(descriptor("personal-env"));
       const initial = yield* Deferred.make<void>();
       const recovered = yield* Effect.gen(function* () {
         const source = yield* PlatformConnectionSource.PlatformConnectionSource;
@@ -72,10 +83,13 @@ effectIt.effect(
           Stream.runCollect,
           Effect.forkScoped,
         );
-      }).pipe(Effect.provide(layerSpaceConnectionSource));
+      }).pipe(
+        Effect.provide(layerSpaceConnectionSource),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
       yield* Deferred.await(initial);
       request.mockClear().mockResolvedValue(me);
-      yield* TestClock.adjust("5 seconds");
+      yield* TestClock.adjust("400 millis");
       expect(request).toHaveBeenCalled();
       const registrations = yield* Fiber.join(recovered);
       expect(
@@ -84,6 +98,56 @@ effectIt.effect(
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(watcher).toHaveBeenCalledTimes(1);
     }),
+);
+
+effectIt.effect("publishes a reachable team while Personal is still waking up", () =>
+  Effect.gen(function* () {
+    using cleanup = new DisposableStack();
+    cleanup.defer(() => {
+      session.__setBaskuleMeForTests(null);
+      vi.unstubAllGlobals();
+    });
+    const sleeping = { ...personal, base: "/s/sleeping", id: "sleeping" };
+    session.__setBaskuleMeForTests({ ...me, spaces: [sleeping, team] });
+    vi.stubGlobal("window", { location: { origin: "https://baskule.test", pathname: "/" } });
+    using _watcher = vi.spyOn(session, "watchBaskuleSession").mockImplementation(() => undefined);
+    const personalResponse = Promise.withResolvers<Response>();
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation((input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url.includes("/s/sleeping/")
+        ? personalResponse.promise
+        : Promise.resolve(descriptor("team-env"));
+    });
+    yield* Effect.gen(function* () {
+      const source = yield* PlatformConnectionSource.PlatformConnectionSource;
+      const registered = yield* source.registrations.pipe(
+        Stream.filter((entries) => entries.length > 0),
+        Stream.tap((entries) =>
+          Effect.sync(() => {
+            if (entries.length !== 1) return;
+            const target = entries[0]!.target;
+            expect(target.environmentId).toBe("team-env");
+            expect(target._tag).toBe("PrimaryConnectionTarget");
+            if (target._tag === "PrimaryConnectionTarget") {
+              expect(takeInitialSpaceDescriptor(target)?.environmentId).toBe("team-env");
+              expect(takeInitialSpaceDescriptor(target)).toBeUndefined();
+            }
+            personalResponse.resolve(descriptor("sleeping-env"));
+          }),
+        ),
+        Stream.take(2),
+        Stream.runCollect,
+      );
+      expect(registered[1]?.map(({ target }) => target.environmentId)).toEqual([
+        "sleeping-env",
+        "team-env",
+      ]);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    }).pipe(
+      Effect.provide(layerSpaceConnectionSource),
+      Effect.provideService(FetchHttpClient.Fetch, fetch),
+    );
+  }),
 );
 
 describe("Run on space order", () => {

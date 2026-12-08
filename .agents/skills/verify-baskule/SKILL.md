@@ -37,5 +37,5 @@ Close browser contexts and tabs you opened. Run `scripts/stack down` for a stack
 - `scripts/check plan`: features whose paths match the diff.
 - `scripts/check feature:<name>`: feature journeys plus additional declared checks.
 - `scripts/check journey[:file-or-grep]`: direct journeys; configure profile with `JOURNEY_PROFILE` when needed.
-- `scripts/stack restart celld` / `scripts/stack restart computerd`: persistence checks on this instance only.
+- `scripts/stack restart workerd` / `scripts/stack restart computerd`: persistence checks on this instance only.
 - `scripts/stack logs <service>`: diagnose a failed condition.

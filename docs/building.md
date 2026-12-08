@@ -4,13 +4,13 @@ Development requires Linux x86-64; `scripts/worktree` enforces this requirement.
 
 ## Install prerequisites
 
-Install Git, Bash, Python 3, curl, tar, xz, checksum tools, and `flock`. Docker with Compose is required for image builds and development stacks; the native celld launcher also uses Docker to build its patched binary on first use. The current user must be able to use Docker. The optional local HTTPS proxy requires root, a globally installed `portless`, and `libnss3-tools` for browser certificate trust. Without root or Portless, `scripts/stack up` automatically uses direct loopback HTTP. Set `BASKULE_STACK_PROXY=0` or `1` to disable or require the proxy explicitly.
+Install Git, Bash, Python 3, curl, tar, xz, checksum tools, and `flock`. Docker with Compose is required for image builds and development stacks. The current user must be able to use Docker. The optional local HTTPS proxy requires root, a globally installed `portless`, and `libnss3-tools` for browser certificate trust. Without root or Portless, `scripts/stack up` automatically uses direct loopback HTTP. Set `BASKULE_STACK_PROXY=0` or `1` to disable or require the proxy explicitly.
 
 For the full upstream Git tests, use Git 2.46.1 or newer. Older Git versions spend excessive
 time preparing disabled trace output while converting large UTF-16 files; the released
 large-file merge check can time out. See the [Git 2.46.1 release notes](https://github.com/git/git/blob/v2.46.1/Documentation/RelNotes/2.46.1.txt).
 
-`scripts/worktree` installs checksum-verified Node 26.13.1, the pnpm version pinned in `package.json`, and celld 0.6.3. By default, setup uses `baskule` under `XDG_CACHE_HOME` or your home directory's `.cache`. An existing `.tools` link preserves its shared cache location. Set `BASKULE_SHARED` to select another writable directory. Run setup:
+`scripts/worktree` installs checksum-verified Node 26.13.1, the pnpm version pinned in `package.json`, and workerd v1.20261202.1. By default, setup uses `baskule` under `XDG_CACHE_HOME` or your home directory's `.cache`. An existing `.tools` link preserves its shared cache location. Set `BASKULE_SHARED` to select another writable directory. Run setup:
 
 ```sh
 scripts/worktree setup
@@ -33,14 +33,11 @@ scripts/worktree runtime
 
 Rerun this command after changes to `app/`. It skips unchanged inputs. Focused unit checks that do not import the runtime need no bundle build. See [Choose checks for a change](development-workflow.md) for local app startup and verification.
 
-The local celld launcher builds Baskule's pinned patched runtime with Docker on first use and caches its binary by build inputs. `CELLD_BIN` selects an explicit compatible executable. Setup also extracts the official celld 0.6.3 binary for standalone tooling; it cannot load Baskule's split modules.
-
-Container builds apply the [celld runtime patches](celld-runtime-patch.md).
-That guide also explains how to test the patched binary in a native worktree.
+The native launcher uses the checksum-verified binary from setup. Set `WORKERD_BIN` to test a different workerd build. The release image uses the same pinned runtime. See [Workerd runtime](runtime.md).
 
 ## Build server, web, and images
 
-Before `scripts/stack up --profile full` or `scripts/check agent`, `computerd`, or `features`, build the hosted web app, SpaceCell, platform bundle, and computer, celld, and computerd images:
+Before `scripts/stack up --profile full` or `scripts/check agent`, `computerd`, or `features`, build the hosted web app, SpaceCell, platform bundle, and computer, workerd, and computerd images:
 
 ```sh
 deploy/build.sh --no-deploy

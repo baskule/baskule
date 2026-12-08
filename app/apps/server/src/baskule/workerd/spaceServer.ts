@@ -2,7 +2,14 @@ import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 // @effect-diagnostics globalFetch:off globalDate:off -- workerd lifecycle callbacks use native platform I/O and timestamps.
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { BaskulePushHost, currentPushNotification } from "../push.ts";
-import { ProjectionStoreV2 } from "../../orchestration-v2/ProjectionStore.ts";
+import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import {
+  loadShellUnlessResumable,
+  loadSubscriberShellSnapshot,
+  projectIdentitiesDigest,
+} from "../../orchestration-v2/ShellStream.ts";
+import * as OrchestrationEventStore from "../../persistence/OrchestrationEventStore.ts";
 import { OrchestrationEffectWorkerV2 } from "../../orchestration-v2/EffectWorker.ts";
 import type { PushNotification } from "@t3tools/contracts/baskulePush";
 type BrowserSocket = WebSocket & { accept(): void };
@@ -16,7 +23,16 @@ import "./runtimeGlobals.ts";
 import { makeRuntimeScheduler } from "./runtimeScheduler.ts";
 
 import { BASKULE_PI_JOB_MESSAGE_PREFIX } from "@t3tools/contracts/baskule";
-import { CommandId, MessageId, ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  ExecutionEnvironmentDescriptor,
+  MessageId,
+  ORCHESTRATION_PROTOCOL_HEADER,
+  ORCHESTRATION_PROTOCOL_VERSION_TEXT,
+  OrchestrationV2ShellHttpSnapshot,
+  OrchestrationV2ShellResumable,
+  ThreadId,
+} from "@t3tools/contracts";
 import { PiMcpAppFetch } from "@t3tools/provider-pi/server";
 import { makePiSpawner } from "./piSpawner.ts";
 export { makePiSessionFiles } from "./piSessionFiles.ts";
@@ -34,6 +50,7 @@ import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import * as References from "effect/References";
 import * as Scope from "effect/Scope";
+import * as Schema from "effect/Schema";
 import * as Scheduler from "effect/Scheduler";
 import * as Stdio from "effect/Stdio";
 import * as Queue from "effect/Queue";
@@ -63,18 +80,19 @@ import * as ServerActivation from "../../serverActivation.ts";
 import * as ServerRuntimeStartup from "../../serverRuntimeStartup.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import { BASKULE_IDENTITY_HEADER, parseBaskuleIdentity } from "../identity.ts";
-import { registerAttachmentRoot } from "../attachmentFs.ts";
+import type { AttachmentFsSync } from "../attachmentFs.ts";
+import * as WorkspaceLeases from "../../workspace/workspaceLease.ts";
 import { HostFileSystem } from "../HostFileSystem.ts";
-import { InjectedSqlClient } from "../BaskulePersistence.ts";
+import { InjectedSqlClient, isCurrentInjectedSchema } from "../BaskulePersistence.ts";
 import * as McpDeferredRegistrations from "../mcpDeferredRegistrations.ts";
 import { BASKULE_POLICY, BaskuleRpcPolicy } from "../rpcPolicy.ts";
 import { makeComputerFs } from "./computerFs.ts";
 import * as DoSql from "./doSqlClient.ts";
-import { makeSpaceFileSystem } from "./fileSystem.ts";
+import { makeSpaceFileSystem, type SpaceAttachmentFiles } from "./fileSystem.ts";
 import { makeHostFileSystem } from "./hostFileSystem.ts";
 import { managedModelSelection, managedSettingsJson } from "./managedSettings.ts";
 import { classifyRoute } from "./routes.ts";
-import { handleUpgrade, keepAlive, makeTransport } from "./transport.ts";
+import { handleUpgrade, makeTransport } from "./transport.ts";
 
 /** Where the cell keeps T3's home, and where the space computer keeps chats. */
 /** T3's home of each space, `${SPACES_HOME}/<spaceId>`: unique per space within an isolate. */
@@ -83,13 +101,13 @@ export const SANDBOX_ROOT = "/sandbox";
 export const CHATS_ROOT = "/sandbox/space/chats";
 
 export interface SpaceServerConfig {
-  readonly onRelease?: (release: () => void) => () => void;
   readonly push?: {
     deliver: (notification: PushNotification, environmentId: string) => Promise<void>;
     changed: () => Promise<void>;
   };
   readonly spaceId: string;
   readonly storage: DoSql.DoSqlStorage;
+  readonly attachments: SpaceAttachmentFiles;
   /** Shared with embedded Pi: one SQLite connection must have one transaction gate. */
   readonly database?: DoSql.DoSqlClient;
   readonly agentFetch: (request: Request) => Promise<Response>;
@@ -105,8 +123,6 @@ export interface SpaceServerConfig {
   readonly waitUntil: (promise: Promise<unknown>) => void;
   /** The app's public origin (first of PUBLIC_ORIGINS), for absolute webhook URLs; else relative. */
   readonly publicOrigin?: string | undefined;
-  /** The cell's storage moved to another celld node: the host should dispose this server. */
-  readonly onStorageLost?: (() => void) | undefined;
 }
 
 export interface SpaceSocket {
@@ -167,6 +183,7 @@ const noTerminal = Layer.succeed(
 const serverConfigFor = (
   baseDir: string,
   logLevel: ServerConfig.ServerConfig["Service"]["logLevel"],
+  attachmentFs: AttachmentFsSync | undefined,
   traces: { readonly otlpTracesUrl: string | undefined; readonly spaceId: string },
 ) =>
   Layer.effect(
@@ -175,9 +192,15 @@ const serverConfigFor = (
       const paths = yield* ServerConfig.deriveServerPaths(baseDir, undefined, {
         baseDirIsExplicit: true,
       });
-      yield* ServerConfig.ensureServerDirectories(paths);
+      if (attachmentFs) {
+        yield* ServerConfig.ensureServerDirectories(paths, attachmentFs);
+      } else {
+        const files = yield* FileSystem.FileSystem;
+        yield* files.makeDirectory(paths.stateDir, { recursive: true });
+      }
       return ServerConfig.ServerConfig.of({
         ...paths,
+        ...(attachmentFs ? { attachmentFs } : {}),
         // With export on, every Info span also passes through the local trace file: keep it in the
         // cell's memory (/tmp) instead of its replicated SQLite.
         ...(traces.otlpTracesUrl ? { serverTracePath: "/tmp/server.trace.ndjson" } : {}),
@@ -220,35 +243,113 @@ const serverConfigFor = (
     }),
   );
 
-export const createSpaceSqlClient = async (
-  storageInput: DoSql.DoSqlStorage,
-  onStorageLost?: () => void,
-): Promise<DoSql.DoSqlClient> => {
-  // celld can hand an idle cell to another node while this runtime's fibers still run here
-  // ("no db for <cell>"): this copy then stops for good and the new owner boots its own.
-  let storageLost = false;
-  const storage: DoSql.DoSqlStorage = {
-    transaction: (closure) => storageInput.transaction(closure),
-    sql: {
-      get databaseSize() {
-        return storageInput.sql.databaseSize;
-      },
-      exec: (query, ...bindings) => {
-        try {
-          return storageInput.sql.exec(query, ...bindings);
-        } catch (error) {
-          if (!storageLost && /no db for/i.test(String(error))) {
-            storageLost = true;
-            queueMicrotask(() => onStorageLost?.());
-          }
-          throw error;
-        }
-      },
-    },
-  };
-  return Effect.runPromise(DoSql.make(storage), {
-    scheduler: new Scheduler.MixedScheduler("sync"),
+export const createSpaceSqlClient = (storage: DoSql.DoSqlStorage): Promise<DoSql.DoSqlClient> =>
+  Effect.runPromise(DoSql.make(storage), { scheduler: new Scheduler.MixedScheduler("sync") });
+
+const encodeDescriptor = Schema.encodeSync(Schema.toCodecJson(ExecutionEnvironmentDescriptor));
+const encodeShell = Schema.encodeSync(
+  Schema.toCodecJson(Schema.Union([OrchestrationV2ShellHttpSnapshot, OrchestrationV2ShellResumable])),
+);
+
+/** Reuse the same persisted environment ID and descriptor as the live server. */
+export const readSpaceDescriptor = async (
+  request: Request,
+  storage: DoSql.DoSqlStorage,
+  spaceId: string,
+): Promise<Response> => {
+  const baseDir = `${SPACES_HOME}/${spaceId}`;
+  const files = makeSpaceFileSystem({
+    storage,
+    baseDir,
+    sandboxRoot: SANDBOX_ROOT,
+    chatsRoot: CHATS_ROOT,
+    computer: undefined,
   });
+  const host = Layer.mergeAll(
+    Layer.succeed(FileSystem.FileSystem, files.fileSystem),
+    Layer.succeed(BaskuleRpcPolicy, BASKULE_POLICY),
+    Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, makePiSpawner(
+      async () => new Response(null, { status: 404 }),
+    )),
+    Path.layer,
+    NodeCrypto.layer,
+  );
+  const config = serverConfigFor(baseDir, "Warn", undefined, { otlpTracesUrl: undefined, spaceId });
+  const descriptor = await Effect.runPromise(
+    Effect.flatMap(ServerEnvironment.ServerEnvironment, (environment) => environment.getDescriptor).pipe(
+      Effect.provide(ServerEnvironment.layer.pipe(
+        Layer.provide(ServerSecretStore.layer),
+        Layer.provide(config),
+        Layer.provide(host),
+      )),
+    ),
+    { scheduler: new Scheduler.MixedScheduler("sync") },
+  );
+  return request.method === "HEAD"
+    ? new Response(null, { headers: { "content-type": "application/json" } })
+    : Response.json(encodeDescriptor(descriptor));
+};
+
+const shellReadLayers = Layer.mergeAll(
+  ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest)),
+  ProjectStore.layer,
+  OrchestrationEventStore.layer,
+);
+
+/** Return the committed shell while the live server is asleep or starting. */
+export const readSpaceShell = (
+  request: Request,
+  database: DoSql.DoSqlClient,
+): Promise<Response | undefined> => {
+  const query = new URL(request.url).searchParams;
+  if (
+    request.headers.get(ORCHESTRATION_PROTOCOL_HEADER) !== ORCHESTRATION_PROTOCOL_VERSION_TEXT ||
+    !parseBaskuleIdentity(request.headers.get(BASKULE_IDENTITY_HEADER)) ||
+    ["resumeFrom", "omitIdleSubagents", "omitOlderSettled"].some((key) => query.getAll(key).length > 1)
+  ) return Promise.resolve(undefined);
+
+  const sql = database.client;
+  const answer = Effect.gen(function* () {
+    const tables = yield* sql`SELECT name FROM sqlite_master WHERE type = 'table'
+      AND (name IN ('effect_sql_migrations', 'orchestration_events') OR name LIKE 'orchestration_v2_%') LIMIT 1`;
+    if (tables.length === 0) {
+      return Response.json(encodeShell({
+        schemaVersion: ProjectionStore.ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
+        snapshotSequence: 0,
+        projects: [],
+        threads: [],
+        archivedThreads: [],
+      }));
+    }
+    if (!(yield* isCurrentInjectedSchema())) return undefined;
+    const projection = yield* ProjectionStore.ProjectionStoreV2;
+    const projects = yield* ProjectStore.ProjectStoreV2;
+    const events = yield* OrchestrationEventStore.OrchestrationEventStore;
+    const resumeFrom = Number(query.get("resumeFrom") ?? Number.NaN);
+    const result = yield* loadShellUnlessResumable({
+      events,
+      resumeFrom: Number.isSafeInteger(resumeFrom) && resumeFrom >= 0 ? resumeFrom : undefined,
+      loadSnapshot: loadSubscriberShellSnapshot({
+        sql,
+        listShellIndex: projection.listActiveShellIndex(),
+        readThreads: (threadIds) =>
+          projection.readShellSnapshot({ location: "active", ...(threadIds && { threadIds }) }),
+        listProjects: projects.listShells(),
+        latestSequence: events.latestApplicationSequence,
+        options: {
+          omitIdleSubagents: query.get("omitIdleSubagents") === "1",
+          omitOlderSettled: query.get("omitOlderSettled") === "1",
+        },
+      }).pipe(Effect.map(({ snapshot }) => ({
+        ...snapshot,
+        projectIdentities: projectIdentitiesDigest(snapshot.projects),
+      }))),
+    });
+    return Response.json(encodeShell(result));
+  });
+  return Effect.runPromise(answer.pipe(
+    Effect.provide(shellReadLayers.pipe(Layer.provideMerge(Layer.succeed(SqlClient.SqlClient, sql)))),
+  ), { scheduler: new Scheduler.MixedScheduler("sync") });
 };
 
 const runtimeDependencies = layerRuntimeDependencies.pipe(
@@ -269,20 +370,8 @@ const listening = Layer.effectDiscard(
 
 export const createSpaceServer = async (config: SpaceServerConfig): Promise<SpaceServer> => {
   const startedAt = performance.now();
-  let released = false;
-  let unregisterAttachments = () => {};
-  let unregisterRelease = () => {};
-  const release = () => {
-    released = true;
-    try {
-      unregisterAttachments();
-    } finally {
-      unregisterRelease();
-    }
-  };
-  unregisterRelease = config.onRelease?.(release) ?? (() => {});
   const { client: sqlClient, stats: sqlStats } =
-    config.database ?? (await createSpaceSqlClient(config.storage, config.onStorageLost));
+    config.database ?? (await createSpaceSqlClient(config.storage));
   const sqlLayer = Layer.succeed(SqlClient.SqlClient, sqlClient);
 
   const computer =
@@ -294,13 +383,13 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
         })
       : undefined;
   const baseDir = `${SPACES_HOME}/${config.spaceId}`;
-  const attachmentsDir = `${baseDir}/userdata/attachments`;
   const files = makeSpaceFileSystem({
     storage: config.storage,
     baseDir,
     sandboxRoot: SANDBOX_ROOT,
     chatsRoot: CHATS_ROOT,
     computer,
+    attachments: config.attachments,
   });
 
   // Installation-managed files are read-only to members; retain identical contents across boots.
@@ -330,19 +419,8 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
     { scheduler: new Scheduler.MixedScheduler("sync") },
   );
 
-  if (released) throw new Error("Space cell is released");
   const fileSystemLayer = Layer.succeed(FileSystem.FileSystem, files.fileSystem);
   const hostFileSystem = makeHostFileSystem(files, baseDir, computer);
-  unregisterAttachments = registerAttachmentRoot(attachmentsDir, {
-    existsSync: (path) => files.homeSync.stat(path) !== undefined,
-    readdirSync: (path) => [...files.homeSync.list(path)],
-    statSync: (path) => {
-      const info = files.homeSync.stat(path);
-      if (!info) throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
-      return { mtimeMs: info.mtimeMs };
-    },
-    unlinkSync: (path) => files.homeSync.remove(path),
-  });
   const transport = makeTransport();
   const configProvider = ConfigProvider.fromEnvRecord({
     BASKULE: "1",
@@ -385,13 +463,17 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
     Layer.succeed(InjectedSqlClient, sqlLayer),
     Layer.succeed(BaskuleRpcPolicy, {
       ...BASKULE_POLICY,
-      modelSelection: managedModelSelection({ providerId: config.llmProviderId, model: config.llmModel }),
+      modelSelection: managedModelSelection({
+        providerId: config.llmProviderId,
+        model: config.llmModel,
+      }),
     }),
     // T3's MCP tools are described on the agent's first /mcp request, not at boot.
     McpDeferredRegistrations.layer,
     Layer.succeed(HostFileSystem, hostFileSystem),
     sqlLayer,
     fileSystemLayer,
+    WorkspaceLeases.layer,
     Path.layer,
     NodeCrypto.layer,
     Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, makePiSpawner(config.agentFetch)),
@@ -405,7 +487,7 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
     ConfigProvider.layer(configProvider),
     Layer.succeed(References.MinimumLogLevel, logLevel),
   );
-  const serverConfig = serverConfigFor(baseDir, logLevel, {
+  const serverConfig = serverConfigFor(baseDir, logLevel, files.attachmentFs, {
     otlpTracesUrl: config.otlpTracesUrl,
     spaceId: config.spaceId,
   }).pipe(Layer.provide(platform));
@@ -444,15 +526,11 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
     Layer.buildWithScope(app, scope).pipe(Effect.provide(Logger.layer([Logger.consolePretty()]))),
     { scheduler: new Scheduler.MixedScheduler("sync") },
   );
-  if (Exit.isFailure(built) || released) {
-    unregisterAttachments();
+  if (Exit.isFailure(built)) {
     await Effect.runPromise(Scope.close(scope, built), {
       scheduler: new Scheduler.MixedScheduler("sync"),
     });
-    release();
-    throw new Error(
-      `The space server failed to start: ${Exit.isFailure(built) ? String(built.cause).slice(0, 2000) : "cell released"}`,
-    );
+    throw new Error(`The space server failed to start: ${String(built.cause).slice(0, 2000)}`);
   }
   const context = built.value as Context.Context<never>;
   const captured = await transport.ready;
@@ -510,7 +588,6 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
         const local = pair[1];
         remote.accept();
         local.accept();
-        const releaseKeepAlive = keepAlive();
         const releaseHost = config.onSocketOpen?.() ?? (() => {});
         const entry: SpaceSocket = {
           userId: identity.userId,
@@ -526,7 +603,6 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
           if (closed) return;
           closed = true;
           sockets.delete(entry);
-          releaseKeepAlive();
           releaseHost();
           try {
             const code = event && ![1005, 1006, 1015].includes(event.code) ? event.code : 1000;
@@ -557,7 +633,18 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
           { status: decision.status },
         );
       }
-      if (!upgrade) return captured.handler(request);
+      if (!upgrade) {
+        const response = await captured.handler(request);
+        if (!response.headers.has("content-encoding")) return response;
+        // Effect already encoded the body. Workerd would otherwise compress it again.
+        const init: ResponseInit & { encodeBody: "manual" } = {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+          encodeBody: "manual",
+        };
+        return new Response(response.body, init);
+      }
       const identity = parseBaskuleIdentity(request.headers.get(BASKULE_IDENTITY_HEADER));
       return handleUpgrade(captured, request, {
         scope,
@@ -600,7 +687,7 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
     },
     isPushCurrent: async (eventId, threadId) => {
       const candidate = await run(
-        Effect.flatMap(ProjectionStoreV2, (store) =>
+        Effect.flatMap(ProjectionStore.ProjectionStoreV2, (store) =>
           currentPushNotification(ThreadId.make(threadId), store),
         ),
       );
@@ -638,12 +725,15 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
       ).map((r) => String(r[0]));
       for (const threadId of threads) {
         await run(
-          ThreadMessageIntake.dispatchCommand({
-            type: "thread.stop",
-            commandId: CommandId.make(`baskule-stop:${threadId}:${Date.now()}`),
-            threadId: ThreadId.make(threadId),
-            reason,
-          }, { managesProviders: false }).pipe(Effect.ignore),
+          ThreadMessageIntake.dispatchCommand(
+            {
+              type: "thread.stop",
+              commandId: CommandId.make(`baskule-stop:${threadId}:${Date.now()}`),
+              threadId: ThreadId.make(threadId),
+              reason,
+            },
+            { managesProviders: false },
+          ).pipe(Effect.ignore),
         );
       }
       return threads.length;
@@ -656,19 +746,28 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
       if (!thread) return;
       const id = BASKULE_PI_JOB_MESSAGE_PREFIX + job.id;
       const outcome = job.exit === 0 ? "completed" : "failed";
-      await run(ThreadMessageIntake.dispatchCommand({
-        type: "message.dispatch",
-        commandId: CommandId.make(id),
-        messageId: MessageId.make(id),
-        threadId: ThreadId.make(job.chatId),
-        text: `Background job ${job.id} exited with code ${job.exit}. Read its output with job_output.`,
-        notification: { source: { kind: "command" }, outcome, summary: `Background command ${outcome}` },
-        attachments: [],
-        dispatchMode: { type: "queue_after_active" },
-        createdBy: "agent",
-        creationSource: "server",
-        author: job.author,
-      }, { managesProviders: false }));
+      await run(
+        ThreadMessageIntake.dispatchCommand(
+          {
+            type: "message.dispatch",
+            commandId: CommandId.make(id),
+            messageId: MessageId.make(id),
+            threadId: ThreadId.make(job.chatId),
+            text: `Background job ${job.id} exited with code ${job.exit}. Read its output with job_output.`,
+            notification: {
+              source: { kind: "command" },
+              outcome,
+              summary: `Background command ${outcome}`,
+            },
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "agent",
+            creationSource: "server",
+            author: job.author,
+          },
+          { managesProviders: false },
+        ),
+      );
     },
     wakeDueSnoozes: async () => {
       const due = sql(
@@ -683,32 +782,30 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
           { type: "thread.unsnooze" as const, reason: "user" as const },
         ]) {
           await run(
-            ThreadMessageIntake.dispatchCommand({
-              ...command,
-              commandId: CommandId.make(`baskule-snooze-wake:${command.type}:${threadId}:${at}`),
-              threadId: ThreadId.make(threadId),
-            }, { managesProviders: false }).pipe(Effect.ignore),
+            ThreadMessageIntake.dispatchCommand(
+              {
+                ...command,
+                commandId: CommandId.make(`baskule-snooze-wake:${command.type}:${threadId}:${at}`),
+                threadId: ThreadId.make(threadId),
+              },
+              { managesProviders: false },
+            ).pipe(Effect.ignore),
           );
         }
       }
       return due.length;
     },
     dispose: async () => {
-      // celld's WebSocket.close accepts 1000 or application codes, not the reserved 1001.
       try {
-        try {
-          for (const socket of sockets) {
-            try {
-              socket.close(4000, "space restarting");
-            } catch {}
-          }
-        } finally {
-          await Effect.runPromise(Scope.close(scope, Exit.void), {
-            scheduler: new Scheduler.MixedScheduler("sync"),
-          });
+        for (const socket of sockets) {
+          try {
+            socket.close(1001, "space restarting");
+          } catch {}
         }
       } finally {
-        release();
+        await Effect.runPromise(Scope.close(scope, Exit.void), {
+          scheduler: new Scheduler.MixedScheduler("sync"),
+        });
       }
     },
   };

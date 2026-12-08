@@ -112,9 +112,9 @@ function profile(name) {
   p.shared ??= [];
   p.env ??= {};
   if (!Array.isArray(p.shared) || !p.env || typeof p.env !== "object" || Array.isArray(p.env)) throw new Error(`Invalid ${path}: shared must be an array and env an object.`);
-  if (!["dev", "rustfs"].includes(p.mode) || !p.services?.celld) throw new Error(`Invalid ${path}: mode must be dev or rustfs and services must include celld.`);
+  if (!["dev", "rustfs"].includes(p.mode) || !p.services?.workerd) throw new Error(`Invalid ${path}: mode must be dev or rustfs and services must include workerd.`);
   for (const [name, service] of Object.entries(p.services)) {
-    if (!/^[a-z][a-z0-9-]*$/.test(name) || (name !== "celld" && typeof service.command !== "string")) throw new Error(`Invalid service ${name} in ${path}.`);
+    if (!/^[a-z][a-z0-9-]*$/.test(name) || (name !== "workerd" && typeof service.command !== "string")) throw new Error(`Invalid service ${name} in ${path}.`);
   }
   for (const service of p.shared || []) if (!["rustfs"].includes(service)) throw new Error(`Unknown shared service ${service} in ${path}.`);
   return p;
@@ -136,10 +136,10 @@ export function environment(s) {
     COMPUTERD_TOKEN: s.computerdToken, COMPUTERD_PORT: String(s.ports.computerd), COMPUTERD_HOST: "127.0.0.1",
     COMPUTER_BACKEND: "docker", COMPUTER_NETWORK: `baskule-computers-${s.id}`,
     COMPUTER_GUARD_IMAGE: process.env.COMPUTER_GUARD_IMAGE || "baskule-computerd:local",
-    FAKE_LLM_KEY: "fake-llm-key", CELLD_ESBUILD: join(ROOT, "platform/node_modules/.bin/esbuild"),
-    ...(s.definition.mode === "dev" ? { CELLD_TTL_MS: process.env.CELLD_TTL_MS || "60000" } : {}),
-    CELLD_IDLE_EVICT_S: process.env.CELLD_IDLE_EVICT_S ?? "900",
-    CELLD_OTEL: "0", DO_NOT_TRACK: "1", CELLD_FETCH_TIMEOUT_S: "3600", CELLD_V8_HEAP_LIMIT_MB: "1024",
+    FAKE_LLM_KEY: "fake-llm-key", WORKERD_CLUSTER_BUCKET: "", WORKERD_CLUSTER_KEY_FILE: "",
+    SETUP_TOKEN: s.setupToken, AUTH_SECRET: s.authSecret,
+    PUBLIC_ORIGINS: `${s.urls.front},${s.urls.loopback}`,
+    COMPUTERD_URL: s.ports.computerd ? `http://127.0.0.1:${s.ports.computerd}` : "",
     AWS_ACCESS_KEY_ID: "baskule-dev", AWS_SECRET_ACCESS_KEY: "baskule-dev-only-secret", AWS_REGION: "us-east-1",
   };
   const pending = { ...s.definition.env, ...s.overrides };
@@ -177,7 +177,7 @@ function registry() {
 async function stopService(s, name) {
   const p = s.processes[name];
   if (!p) return;
-  // celld dev's listener has its own process group. Capture descendants and verify PID start times.
+  // Verify PID start times before stopping a process group.
   const members = [...descendants(p), ...(p.children || []).filter(alive)];
   for (const m of members) {
     if (!owned(m, s.worktree)) throw new Error(`Refusing to stop ${name}: process ${m.pid} ownership changed.`);
@@ -241,7 +241,7 @@ async function sharedServices(s) {
         const running = spawnSync("docker", ["inspect", "-f", "{{.State.Running}}", "baskule-dev-rustfs"], { encoding: "utf8" });
         if (running.stdout?.trim() !== "true") {
           if (running.status === 0) run("docker", ["start", "baskule-dev-rustfs"]);
-          else run("docker", ["run", "-d", "--name", "baskule-dev-rustfs", "-p", "127.0.0.1:47490:9000", "-v", "baskule-dev-rustfs:/data", "-e", "RUSTFS_ADDRESS=0.0.0.0:9000", "-e", "RUSTFS_CONSOLE_ENABLE=false", "-e", "RUSTFS_ACCESS_KEY=baskule-dev", "-e", "RUSTFS_SECRET_KEY=baskule-dev-only-secret", "rustfs/rustfs:latest", "/data"]);
+          else run("docker", ["run", "-d", "--name", "baskule-dev-rustfs", "-p", "127.0.0.1:47490:9000", "-v", "baskule-dev-rustfs:/data", "-e", "RUSTFS_ADDRESS=0.0.0.0:9000", "-e", "RUSTFS_CONSOLE_ENABLE=false", "-e", "RUSTFS_ACCESS_KEY=baskule-dev", "-e", "RUSTFS_SECRET_KEY=baskule-dev-only-secret", "rustfs/rustfs@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b", "/data"]);
         }
         await until("shared RustFS", () => probe("http://127.0.0.1:47490/health/ready"));
         run("node", ["platform/dev/s3-mkbucket.mjs", "http://127.0.0.1:47490", "baskule-dev"], { env: environment(s), stdio: ["ignore", 2, 2] });
@@ -273,23 +273,6 @@ function webKey(env) {
   }
   return hash.digest("hex");
 }
-export function stackWorkerConfigs(s, env, backend, web) {
-  backend = structuredClone(backend);
-  web = structuredClone(web);
-  backend.name = `baskule-dev-${s.id}`;
-  backend.main = "runtime/index.js";
-  Object.assign(backend.vars, {
-    PUBLIC_ORIGINS: `${s.urls.front},${s.urls.loopback}`, SETUP_TOKEN: s.setupToken,
-    AUTH_SECRET: s.authSecret, COMPUTERD_URL: s.ports.computerd ? `http://127.0.0.1:${s.ports.computerd}` : "http://127.0.0.1:1",
-    COMPUTERD_TOKEN: s.computerdToken, ...Object.fromEntries(Object.keys({ ...s.definition.env, ...s.overrides }).map((key) => [key, env[key]])),
-  });
-  web.name = `baskule-web-${s.id}`;
-  web.main = "web-worker/index.js";
-  web.assets.directory = "web";
-  web.services = [{ binding: "BACKEND", service: backend.name }];
-  web.vars = { ...web.vars, BASKULE_BACKEND_CONFIG_SHA256: createHash("sha256").update(JSON.stringify(backend)).digest("hex") };
-  return { backend, web };
-}
 async function build(s) {
   run(join(ROOT, "scripts/worktree"), ["setup"], { env: { ...process.env, CI: "1" }, stdio: ["ignore", 2, 2] });
   const env = environment(s);
@@ -309,29 +292,31 @@ async function build(s) {
       } finally { closeSync(fd); rmSync(temp, { recursive: true, force: true }); }
     } else notice(`Reusing hosted web client ${key.slice(0, 12)}`);
     run("node", ["scripts/build.mjs"], { cwd: join(ROOT, "platform"), env: { ...env, BASKULE_OUT: join(RUN, "app"), BASKULE_WEB_DIR: cached }, stdio: ["ignore", 2, 2] });
-    const configs = stackWorkerConfigs(s, env, load(join(ROOT, "platform/wrangler.json")), load(join(ROOT, "platform/wrangler.web.json")));
-    save(join(RUN, "app/backend/wrangler.json"), configs.backend);
-    rmSync(join(RUN, "app/backend/runtime"), { recursive: true, force: true });
-    renameSync(join(RUN, "app/runtime"), join(RUN, "app/backend/runtime"));
-    save(join(RUN, "app/wrangler.web.json"), configs.web);
     s.webBuildKey = key;
     utimesSync(cached, new Date(), new Date());
   } finally { release(); }
 }
-export function celldRecipe(s, execute = run) {
-  const cmd = join(ROOT, "scripts/celld.sh");
-  if (s.definition.mode === "dev") return { command: cmd, args: ["dev", "wrangler.web.json", "--service", "backend/wrangler.json", "--port", String(s.ports.celld), "--no-watch", "--logs"], cwd: join(RUN, "app") };
-  const env = environment(s);
-  const bucket = `s3://baskule-dev/${s.bucketPrefix}`;
-  execute(cmd, ["deploy", join(RUN, "app/backend/wrangler.json"), "--named-only", "--bucket", bucket, "--endpoint", "http://127.0.0.1:47490"], { env, stdio: ["ignore", 2, 2] });
-  execute(cmd, ["deploy", join(RUN, "app/wrangler.web.json"), "--bucket", bucket, "--endpoint", "http://127.0.0.1:47490"], { env, stdio: ["ignore", 2, 2] });
-  mkdirSync(join(RUN, "node"), { recursive: true });
-  return { command: cmd, args: ["--bucket", bucket, "--endpoint", "http://127.0.0.1:47490", "--listen", `127.0.0.1:${s.ports.celld}`, "--internal-listen", `127.0.0.1:${s.ports.internal}`, "--advertise", `127.0.0.1:${s.ports.internal}`], cwd: join(RUN, "app"), env: { CELLD_WATCH: join(RUN, "node"), CELLD_NODE: `baskule-dev-${s.id}` } };
+export function workerdRecipe(s) {
+  const cwd = join(RUN, "app");
+  const directory = join(RUN, "worker-state");
+  const args = ["serve", "--experimental", "config.capnp",
+    "--socket-addr", `http=127.0.0.1:${s.ports.workerd}`, "--directory-path", `do-storage=${directory}`];
+  const env = {};
+  if (s.definition.mode === "rustfs") {
+    args.push("--cluster-addr", `127.0.0.1:${s.ports.internal}`);
+    Object.assign(env, {
+      WORKERD_CLUSTER_KEY: s.authSecret,
+      WORKERD_CLUSTER_BUCKET: `s3://baskule-dev/${s.bucketPrefix}`,
+      AWS_ENDPOINT_URL: "http://127.0.0.1:47490",
+    });
+  }
+  return { command: join(ROOT, "scripts/workerd.sh"), args, cwd, directory, env };
 }
 async function startService(s, name) {
   const env = environment(s);
-  const recipe = name === "celld" ? { ...s.definition.services[name], ...celldRecipe(s) } : s.definition.services[name];
+  const recipe = name === "workerd" ? { ...s.definition.services[name], ...workerdRecipe(s) } : s.definition.services[name];
   const r = interpolate(recipe, env);
+  if (r.directory) mkdirSync(r.directory, { recursive: true });
   const fd = openSync(s.logs[name], "a", 0o600);
   let child;
   try {
@@ -394,7 +379,7 @@ function purgeBucket(s) {
 async function down(s, purge = false) {
   s.phase = "stopping"; s.launcher = identity(process.pid); persist(s);
   // Stop cell alarms before stopping computers, so a scheduled task cannot wake one during teardown.
-  await stopService(s, "celld"); persist(s);
+  await stopService(s, "workerd"); persist(s);
   for (const name of Object.keys(s.processes).reverse()) { await stopService(s, name); persist(s); }
   await cleanupComputers(s, purge);
   removeAlias(s);
@@ -442,7 +427,7 @@ async function doctor(s) {
     const health = interpolate(s.definition.services[name].health, environment(s));
     if (health) checks.push({ name: `${name} health`, ok: await probe(health).catch(() => false) });
   }
-  if (s.ports.internal) checks.push({ name: `celld internal port ${s.ports.internal}`, ok: portOwner(s.ports.internal, s.processes.celld) });
+  if (s.ports.internal) checks.push({ name: `workerd internal port ${s.ports.internal}`, ok: portOwner(s.ports.internal, s.processes.workerd) });
   // curl uses the host CA store; Node callers can use ~/.portless/ca.pem with NODE_EXTRA_CA_CERTS.
   const front = spawnSync("curl", ["--fail", "--silent", "--show-error", "--max-time", "10", s.urls.front], { encoding: "utf8" });
   checks.push({ name: "front serves hosted web client", ok: front.status === 0 && front.stdout === readFileSync(join(RUN, "app/web/index.html"), "utf8") });
@@ -489,7 +474,7 @@ async function up() {
   const names = [...Object.keys(definition.services), ...(definition.mode === "rustfs" ? ["internal"] : [])];
   for (const name of names) { do { ports[name] = await freePort(); } while (Object.entries(ports).some(([k, p]) => k !== name && p === ports[name])); }
   const s = { id, worktree: ROOT, branch, profile: selected, definition, overrides: settings, ports,
-    alias, aliasRegistered: false, urls: { front: proxy ? `https://${alias}.localhost` : `http://127.0.0.1:${ports.celld}`, loopback: `http://127.0.0.1:${ports.celld}` },
+    alias, aliasRegistered: false, urls: { front: proxy ? `https://${alias}.localhost` : `http://127.0.0.1:${ports.workerd}`, loopback: `http://127.0.0.1:${ports.workerd}` },
     admin: old && !args.includes("--clean") ? old.admin : { email: `admin@${id}.test`, password: randomBytes(24).toString("base64url") },
     setupToken: old?.setupToken || randomBytes(32).toString("hex"),
     authSecret: old?.authSecret || randomBytes(32).toString("hex"), computerdToken: old?.computerdToken || randomBytes(24).toString("hex"),
@@ -512,7 +497,7 @@ async function up() {
     for (const name of Object.keys(definition.services)) await startService(s, name);
     if (ports["fake-llm"] || environment(s).LLM_BASE_URL) await seed(s);
     if (proxy) {
-      run("portless", ["alias", s.alias, String(ports.celld)], { stdio: ["ignore", 2, 2] });
+      run("portless", ["alias", s.alias, String(ports.workerd)], { stdio: ["ignore", 2, 2] });
       s.aliasRegistered = true;
     }
     s.phase = "running"; persist(s);
@@ -578,7 +563,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const log = existsSync(s.logs[name]) ? readFileSync(s.logs[name], "utf8") : "";
         print({ service: name, path: s.logs[name], log }, log); break;
       }
-      case "reload": { const s = state(); await changeRunning(s, async () => { await build(s); await stopService(s, "celld"); await startService(s, "celld"); }); print(s, s.urls.front); break; }
+      case "reload": { const s = state(); await changeRunning(s, async () => { await build(s); await stopService(s, "workerd"); await startService(s, "workerd"); }); print(s, s.urls.front); break; }
       case "restart": {
         const s = state(), name = args.find((a) => !a.startsWith("--"));
         if (!s.definition.services[name]) throw new Error(`Choose a service: ${Object.keys(s.definition.services).join(", ")}`);

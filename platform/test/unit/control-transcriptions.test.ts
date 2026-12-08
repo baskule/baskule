@@ -176,7 +176,7 @@ describe("transcriptions", () => {
     const upstream = vi.fn<typeof fetch>(async (url, init) => {
       expect(url).toBe("https://transcribe.example.test/v1/audio/transcriptions");
       expect(init?.method).toBe("POST");
-      expect(init?.redirect).toBe("error");
+      expect(init?.redirect).toBe("manual");
       expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${key}`);
       expect(init?.signal).toBeInstanceOf(AbortSignal);
       const form = await new Request(url, init).formData();
