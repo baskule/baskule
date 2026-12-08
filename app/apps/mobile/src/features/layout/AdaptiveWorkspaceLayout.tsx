@@ -1,3 +1,4 @@
+import { AndroidHomeFabLayout } from "../home/AndroidHomeFab";
 import { useGT } from "gt-react-native";
 import { startBaskuleNewChat } from "../threads/baskule-new-chat";
 import { BASKULE_FLAGS } from "../../baskule/flags";
@@ -78,7 +79,7 @@ import {
 } from "../keyboard/hardwareKeyboardCommands";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { useEnabledNavigationTabs } from "./workspace/navigation-tabs";
-import { FLOATING_TABS, floatingTabsMetrics } from "./workspace/floating-workspace-tabs";
+import { floatingTabsMetrics } from "./workspace/floating-workspace-tabs";
 import {
   AndroidWorkspaceNavigation,
   FloatingWorkspaceTabs,
@@ -121,9 +122,11 @@ import { useAndroidWorkspaceRoot } from "./workspace/AndroidWorkspaceTabsProvide
 import { dispatchRootStackReset, rootStackState } from "../../lib/root-stack-reset";
 import {
   currentWorkspaceSelections,
+  markWorkspaceThreadReopened,
   workspaceSelectionCheck,
 } from "./workspace/workspace-selection-store";
 import {
+  threadReopenedByTab,
   workspaceTabColumns,
   workspaceTabNavigationState,
 } from "./workspace/workspace-tab-navigation";
@@ -550,8 +553,9 @@ function AdaptiveWorkspaceLayoutContent(
   };
   /**
    * The one way to open a workspace tab: replaces the workspace with the tab's list and, when the
-   * window has columns, the page it last showed, keeping any sheet on top. An overlay sidebar
-   * stays open over that page.
+   * window has columns, the page it last showed, keeping any sheet on top. Without columns, iOS
+   * Chats opened from another tab returns to its chat. An overlay sidebar stays open over that
+   * page.
    */
   const openWorkspaceTab = (
     tab: WorkspaceTab | "settings",
@@ -559,17 +563,28 @@ function AdaptiveWorkspaceLayoutContent(
   ) => {
     const state = rootStackState(navigation);
     if (!state) return;
-    const { workspace, overlays } = workspaceRoutesOf(state.routes.slice(0, state.index + 1));
+    const { workspace: routes, overlays } = workspaceRoutesOf(
+      state.routes.slice(0, state.index + 1),
+    );
     const next = workspaceTabNavigationState(
-      { ...state, routes: workspace },
+      { ...state, routes },
       tab,
       currentWorkspaceSelections(),
       {
         columns: workspaceTabColumns(Platform.OS, tab, options?.columns ?? layout.usesSplitView),
+        // Chats that is already selected opens on its list, like any selected tab pressed again.
+        fromAnotherTab:
+          Platform.OS === "ios" &&
+          (workspace?.isTabActive("threads") !== true ||
+            routes.some((route) => route.name === "Settings")),
         check: workspaceSelectionCheck,
         overlays,
       },
     );
+    if (tab === "threads") {
+      const reopened = threadReopenedByTab(routes, next.routes, currentWorkspaceSelections());
+      if (reopened !== "unchanged") markWorkspaceThreadReopened(reopened);
+    }
     if (layout.variant === "medium") {
       const opened = next.routes.at(-1 - overlays.length)?.key ?? null;
       setOverlaySidebar((current) => ({ ...current, visible: true, keepOpenFor: opened }));
@@ -589,6 +604,8 @@ function AdaptiveWorkspaceLayoutContent(
         type: "select",
         tab: "threads",
       });
+      // A chat the user selects is theirs, also when the app had reopened that same chat.
+      if (detail.name === "Thread") markWorkspaceThreadReopened(undefined);
       startOpeningDetail(detail);
       navigation.dispatch(selectWorkspaceDetail(detail));
     });
@@ -1113,26 +1130,26 @@ function AdaptiveWorkspaceLayoutContent(
               {/* Compact Settings keeps the bottom navigation under all of its pages. */}
               <SafeAreaInsetsContext
                 value={
-                  floatingTabsEnabled &&
-                  (compactAndroidSettings || (layout.usesSplitView && workspacePage))
-                    ? {
-                        ...safeAreaInsets,
-                        bottom:
-                          safeAreaInsets.bottom +
-                          FLOATING_TABS.bottom +
-                          FLOATING_TABS.edge +
-                          floatingTabs.height,
-                      }
-                    : compactAndroidSettings
-                      ? { ...safeAreaInsets, bottom: 0 }
-                      : safeAreaInsets
+                  compactAndroidSettings && !floatingTabsEnabled
+                    ? { ...safeAreaInsets, bottom: 0 }
+                    : safeAreaInsets
                 }
               >
-                <View className="flex-1">
-                  <PaneContext value="content">
-                    <SettingsWorkspaceLayout>{children}</SettingsWorkspaceLayout>
-                  </PaneContext>
-                </View>
+                <AndroidHomeFabLayout
+                  disabled={!(compactAndroidSettings || (layout.usesSplitView && workspacePage))}
+                  sidebar={layout.usesSplitView}
+                  paneWidth={layout.usesSplitView ? (layout.listPaneWidth ?? undefined) : undefined}
+                  reserveSafeAreaBottom={
+                    compactAndroidSettings || (layout.usesSplitView && workspacePage)
+                  }
+                  onStartNewTask={handleStartNewTask}
+                >
+                  <View className="flex-1">
+                    <PaneContext value="content">
+                      <SettingsWorkspaceLayout>{children}</SettingsWorkspaceLayout>
+                    </PaneContext>
+                  </View>
+                </AndroidHomeFabLayout>
               </SafeAreaInsetsContext>
               {floatingTabsEnabled &&
               (compactAndroidSettings || (layout.usesSplitView && workspacePage)) ? (

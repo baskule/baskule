@@ -6,7 +6,7 @@ test("team chat streams author-stamped messages and catches up after every devic
   try {
     await signIn(page, people.alice, stack);
     await signIn(phone, people.bob, stack);
-    const id = await startChat(page, "Long report [[fake:long 80]] [[fake:delay 100]]", people.teamName);
+    const id = await startChat(page, "Long report [[fake:long 300]] [[fake:delay 100]]", people.teamName);
     await expect(assistant(page)).toContainText("word1", { timeout: 60_000 });
     await sidebar(page);
     await expect(page.getByTestId("baskule-space-heading").filter({ hasText: people.teamName })).toBeVisible();
@@ -36,7 +36,7 @@ test("team chat streams author-stamped messages and catches up after every devic
       await signIn(p, people.bob, stack);
       await sidebar(p);
       await row(p, id).click();
-      await expect(assistant(p)).toContainText("word80");
+      await expect(assistant(p)).toContainText("word300");
       await expect(assistant(p)).toContainText("word1 ");
       await sendMessage(p, "Next? [[fake:text About a week.]]");
       await expect(assistant(p)).toContainText("About a week.", { timeout: 60_000 });

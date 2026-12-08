@@ -10,6 +10,8 @@ import {
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import { AsyncResult, type Atom } from "effect/reactivity";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { threadOutboxRetryDelayMs, type QueuedThreadMessage } from "./thread-outbox-model";
 
@@ -25,6 +27,11 @@ const state = vi.hoisted(() => ({
   runtime: vi.fn(),
   interaction: vi.fn(),
   prepare: vi.fn(),
+  removeStoredMessage: vi.fn(async () => {}),
+  pendingTaskAlert:
+    vi.fn<
+      (title: string, message: string, buttons: { text: string; onPress?: () => void }[]) => void
+    >(),
   // Delivery runs commands as Effects; tests steer them with the settled results the mocks return.
   command: (Effect: typeof import("effect/Effect"), settle: (input: unknown) => unknown) => ({
     label: "command",
@@ -61,6 +68,8 @@ const state = vi.hoisted(() => ({
   },
 }));
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
+vi.mock("../components/ui/Dialog", () => ({ alert: state.pendingTaskAlert }));
+vi.mock("./shell", () => ({ environmentShell: {} }));
 vi.mock("./session", async () => {
   const { Atom } = await import("effect/reactivity");
   const { appAtomRegistry } = await import("./atom-registry");
@@ -127,7 +136,7 @@ vi.mock("./thread-outbox", async () => {
     storage: {
       load: async () => ({ messages: [], errors: [] }),
       write: async () => {},
-      remove: async () => {},
+      remove: state.removeStoredMessage,
     },
   });
   return {
@@ -139,18 +148,10 @@ vi.mock("./thread-outbox", async () => {
       state.manager.update(message, revision),
   };
 });
-vi.mock("./thread-outbox-removal", () => ({
-  removeThreadOutboxMessage: (message: QueuedThreadMessage, revision?: number) =>
-    state.manager.remove(message, revision),
-}));
-vi.mock("./use-thread-outbox", async () => {
+vi.mock("./use-thread-outbox", async (importOriginal) => {
   const { Atom } = await import("effect/reactivity");
   return {
-    editingQueuedMessageIdsAtom: Atom.make({}).pipe(Atom.keepAlive),
-    dispatchingQueuedMessageIdsAtom: Atom.make<Readonly<Record<MessageId, true>>>({}).pipe(
-      Atom.keepAlive,
-    ),
-    retryingQueuedMessageIdsAtom: Atom.make({}).pipe(Atom.keepAlive),
+    ...(await importOriginal<typeof import("./use-thread-outbox")>()),
     threadOutboxShellStatusesAtom: Atom.make(new Map([["secondary", "live"]])),
   };
 });
@@ -160,12 +161,15 @@ vi.mock("./use-composer-drafts", async () => {
     composerDraftsAtom: Atom.make({}),
     removeDeliveredCloudQueuedMessage: async () => {},
     appendComposerDraftAttachments: vi.fn(),
+    clearComposerDraft: vi.fn(),
+    clearComposerDraftContent: vi.fn(),
     flushComposerDrafts: vi.fn(async () => {}),
     getComposerDraftSnapshot: vi.fn(() => ({ text: state.draftText, attachments: [] })),
     mergeComposerDraftContent: vi.fn(async (_key: string, input: { text: string }) => {
       state.draftText += `\n${input.text}`;
     }),
     replaceComposerDraftAttachments: vi.fn(),
+    scheduleUnusedComposerAttachmentCleanup: vi.fn(),
     setFreshSessionPending: vi.fn(),
     undoComposerDraftMerge: vi.fn(),
     updateComposerDraftSettings: vi.fn(),
@@ -173,7 +177,9 @@ vi.mock("./use-composer-drafts", async () => {
   };
 });
 
+import { usePendingTaskListActions } from "../features/home/usePendingTaskListActions";
 import { appAtomRegistry } from "./atom-registry";
+import { buildPendingNewTasks } from "./pending-new-tasks-model";
 import { pendingThreadCreationOutcomesAtom } from "./pending-thread-creation";
 import { environmentSession } from "./session";
 import { dispatchingQueuedMessageIdsAtom, editingQueuedMessageIdsAtom } from "./use-thread-outbox";
@@ -235,6 +241,7 @@ beforeEach(() => {
   appAtomRegistry.set(state.manager.queuedMessagesByThreadKeyAtom, {});
   appAtomRegistry.set(dispatchingQueuedMessageIdsAtom, {});
   appAtomRegistry.set(editingQueuedMessageIdsAtom, {});
+  appAtomRegistry.set(pendingThreadCreationOutcomesAtom, {});
   for (const command of [state.start, state.metadata, state.runtime, state.interaction]) {
     command.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   }

@@ -1,3 +1,6 @@
+import { consumeInitialAppURL } from "./lib/appLinking";
+import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
+import { AppState } from "react-native";
 import { clearSentImageHandoffs } from "./lib/sentImageHandoff";
 
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
@@ -56,7 +59,7 @@ import { appAtomRegistry } from "./state/atom-registry";
 import { environmentCatalog } from "./connection/catalog";
 import { prewarmDpopProofKeyPair } from "./features/cloud/dpop";
 import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
-import { environmentThreadShells, threadEnvironment } from "./state/threads";
+import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
 import { isConnectAppLink, shouldHandleAppLink, restoreDraftLinkState } from "./lib/appLinking";
@@ -95,6 +98,7 @@ import {
 import {
   hydrateWorkspaceSelections,
   launchWorkspaceURL,
+  markWorkspaceThreadReopened,
   recordWorkspaceSelections,
   settingsLinkPage,
 } from "./features/layout/workspace/workspace-selection-store";
@@ -162,15 +166,25 @@ const appLinking = {
   ],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),
-  getInitialURL: async () => (await Linking.getInitialURL()) ?? (await launchWorkspaceURL()),
+  getInitialURL: async () =>
+    (await consumeInitialAppURL({
+      getInitialURL: () => Linking.getInitialURL(),
+      clearInitialURL: () => Linking.clearInitialURL(),
+      consumeNativeLaunchIntent: () => consumeAndroidLaunchIntent("url"),
+      cloudConfigured: hasCloudPublicConfig(),
+      isAndroid: Platform.OS === "android",
+    })) ?? (await launchWorkspaceURL()),
   getActionFromState: (
     state: Parameters<typeof getActionFromState>[0],
     options: Parameters<typeof getActionFromState>[1],
   ): ReturnType<typeof getActionFromState> => {
     const current = rootNavigationRef.isReady() ? rootNavigationRef.getRootState() : undefined;
+    const selection = workspaceDetailLinkAction(state);
+    // A link to a chat is a choice of that chat, also when the app had reopened that same chat.
+    if (selection?.payload.detail.name === "Thread") markWorkspaceThreadReopened(undefined);
     return (
       // Our router handles the selection; React Navigation's type only lists its own actions.
-      (workspaceDetailLinkAction(state) as ReturnType<typeof getActionFromState>) ??
+      (selection as ReturnType<typeof getActionFromState>) ??
       pairingFormLinkAction(state, current) ??
       settingsLinkAction(state, current) ??
       getActionFromState(state, options)
@@ -213,12 +227,25 @@ function handleNavigationReady(): void {
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
+/** Counts returns from the background, not Control Center or the app switcher. */
+function installForegroundReturns(): () => void {
+  let backgrounded = AppState.currentState === "background";
+  const subscription = AppState.addEventListener("change", (state) => {
+    if (state === "background") backgrounded = true;
+    if (state !== "active" || !backgrounded) return;
+    backgrounded = false;
+    appAtomRegistry.update(foregroundReturnsAtom, (count) => count + 1);
+  });
+  return () => subscription.remove();
+}
+
 const appServiceDisposers = [
   // Building the connection runtime connects every saved environment. Starting here rather than at
   // the first screen read lets the handshakes, several round trips on a slow network, overlap the
   // first render instead of following it.
   appAtomRegistry.mount(environmentCatalog.catalogValueAtom),
   installUiRuntimeMemoryWarningGc(),
+  installForegroundReturns(),
   subscribeComposerDraftModelReconciliation({
     registry: appAtomRegistry,
     threadShellAtom: environmentThreadShells.threadShellAtom,

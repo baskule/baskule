@@ -17,7 +17,7 @@ PNPM_STORE=${BASKULE_PNPM_STORE:-$SHARED/cache/pnpm-store}
 export npm_config_cache=${npm_config_cache:-$SHARED/cache/npm}
 # Node and pnpm versions live in scripts/env.sh; each version gets its own directory so
 # checkouts on an older pin keep working while the shared tools are upgraded.
-eval "$(grep -E '^BASKULE_(NODE|PNPM)=' "$ROOT/scripts/env.sh")"
+eval "$(grep -E '^BASKULE_(NODE|PNPM|PNPM_SHA256|PNPM_LINUX_X64_SHA256)=' "$ROOT/scripts/env.sh")"
 NODE=$BASKULE_NODE
 NODE_VERSION=${NODE#node-}; NODE_VERSION=${NODE_VERSION%-linux-x64}
 PNPM_VERSION=${BASKULE_PNPM#pnpm-}
@@ -69,7 +69,16 @@ host_init() {
     export PATH="$TOOLS/$NODE/bin:$PATH"
     "$ROOT/scripts/install-workerd.sh" "$TOOLS/bin/workerd"
     if [[ ! -x $TOOLS/$BASKULE_PNPM/node_modules/.bin/pnpm ]]; then
-      npm install --prefix "$TOOLS/$BASKULE_PNPM" --prefer-offline --no-audit --no-fund "pnpm@$PNPM_VERSION"
+      TEMP=$(mktemp -d "$TOOLS/.pnpm-install.XXXXXX")
+      trap 'rm -rf "$TEMP"' EXIT
+      pnpm_wrapper=$TEMP/$BASKULE_PNPM.tgz
+      pnpm_native=$TEMP/exe.linux-x64-$PNPM_VERSION.tgz
+      curl -fsSL --retry 3 --retry-all-errors "https://registry.npmjs.org/pnpm/-/$BASKULE_PNPM.tgz" -o "$pnpm_wrapper"
+      curl -fsSL --retry 3 --retry-all-errors "https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-$PNPM_VERSION.tgz" -o "$pnpm_native"
+      printf '%s  %s\n' "$BASKULE_PNPM_SHA256" "$pnpm_wrapper" \
+        "$BASKULE_PNPM_LINUX_X64_SHA256" "$pnpm_native" | sha256sum -c
+      npm install --prefix "$TOOLS/$BASKULE_PNPM" --omit=optional --ignore-scripts --no-save --no-audit --no-fund \
+        "$pnpm_wrapper" "$pnpm_native"
     fi
   ) 9>"$TOOLS/.host-init.lock"
 }

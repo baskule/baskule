@@ -24,8 +24,9 @@ function readTops(list: HTMLElement) {
   const tops = new Map<HTMLElement, number>();
   // A list without layout, such as the closed mobile drawer kept mounted, has no positions yet.
   if (list.getClientRects().length === 0) return tops;
+  const listTop = list.getBoundingClientRect().top;
   for (const child of list.children) {
-    if (child instanceof HTMLElement) tops.set(child, child.offsetTop);
+    if (child instanceof HTMLElement) tops.set(child, listTop + child.offsetTop);
   }
   return tops;
 }

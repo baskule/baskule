@@ -20,6 +20,7 @@ import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { type AnimationEvent } from "react";
 import { cn } from "../lib/utils";
 import { revealThreadTerminal } from "../lib/revealThreadTerminal";
+import { preloadThreadTerminalDrawer } from "./PersistentThreadTerminals";
 
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 
@@ -102,6 +103,8 @@ export function ThreadTerminalStatusButton({
             "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sm outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             status?.colorClass,
           )}
+          onPointerEnter={preloadThreadTerminalDrawer}
+          onFocus={preloadThreadTerminalDrawer}
           onPointerDown={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}
           onClick={(event) => {

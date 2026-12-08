@@ -5277,7 +5277,6 @@
   "9e0bfb0117e752dd": "L’URL dell’ambiente non è valido.",
   "78b74c9039fcde9a": "Puoi modificare solo gli ambienti salvati con token bearer.",
   "3aebd53b885b54da": "La credenziale bearer salvata non è disponibile.",
-  "91944040850cf263": "L’etichetta dell’ambiente non può essere vuota.",
   "b621c5f18bf15dbe": [
     "Aggiorna manualmente T3 Code su ",
     [
@@ -5321,7 +5320,6 @@
     ", già salvato. Aggiungilo come percorso dalle impostazioni di quell’ambiente."
   ],
   "dbd54874f8c4c135": "L’ordine dei percorsi deve includere ogni percorso salvato una sola volta.",
-  "29c315e16c5b92cc": "Gli ambienti T3 Connect non possono essere rinominati qui.",
   "35ae3cbd471897be": [
     "Il profilo di connessione ",
     [
@@ -6325,6 +6323,12 @@
       "last"
     ]
   ],
+  "9cbfb8fc9be6b579": [
+    "Monitoraggio delle pull request ",
+    [
+      "references"
+    ]
+  ],
   "6c9cb181dee397d3": [
     "In attesa · ",
     [
@@ -6736,7 +6740,6 @@
   "89e943b7b71b1bef": "Questa connessione non ha accesso alla diagnostica e all’utilizzo.",
   "9f57a1daf0a75a15": "Storia della sessione e firma",
   "a8c1a1e41c6653b5": "Database di utilizzo e chiave di Go",
-  "a3bf51268bc1a6eb": "Storia della conversazione",
   "38d3b175ee996092": "Utilizzo dell'account da Cursor",
   "991b6ef93df44316": "Storia della sessione",
   "ffe2543835965fb9": [
@@ -9766,7 +9769,6 @@
   "cf063d4a1ffd5c6e": "Il commento rende il messaggio troppo lungo per l’invio. Accorcialo per salvare e chiudere.",
   "359a378d204fef31": "Sviluppo",
   "5d4dcc8a1fbee6bf": "Anteprima",
-  "11d80d67a8861a8c": "Beta",
   "72204cfcf2944f48": "Controlla dal telefono i tuoi ambienti di sviluppo attivi",
   "1c95bcd3ade009e0": "Baskule, discussioni",
   "fef8fba3d31d6e90": [
@@ -9890,6 +9892,10 @@
   "f24e1d71b62d1ed7": "Azioni multimediali",
   "646ebaacca16926c": "Riprova video",
   "9fb98cdaf4b1fde3": "Caricamento del video",
+  "206e7ded56e57bd0": "Salvato in Foto",
+  "c8e72948aaef7156": "Salvato",
+  "3d7f0127e2fee356": "Salvataggio in corso…",
+  "d7607321ec3bd1a8": "Salva",
   "ea076b9ec2c7dd1b": [
     "Video non disponibile. ",
     [
@@ -10084,6 +10090,8 @@
     ],
     " allegati per messaggio."
   ],
+  "b3e9819921187846": "Impossibile aprire la fotocamera.",
+  "9d66c6d090b00f0d": "L’accesso alla fotocamera per questa app è stato negato. Apri Impostazioni per consentirlo.",
   "669bcd01847bdf30": "Impossibile aprire la libreria foto.",
   "ae8491fba28c9fc7": "Qui non puoi allegare video.",
   "7e6a42242727cb0a": [
@@ -10393,6 +10401,7 @@
     ]
   ],
   "9ca21d8f7622f31a": "Allegati non pronti",
+  "42e35a6d1296e101": "Troppi allegati",
   "e8e508394f9ae7ab": "Attendi il completamento dei caricamenti o riprova quelli non riusciti.",
   "477da4673de3dc5d": "Troppi elementi nel contesto",
   "b8e9427dcf37abec": "Rimuovi parte del contesto dalla bozza e riprova.",
@@ -10428,7 +10437,6 @@
   "023ea5007bca3f66": "Attendere modifiche di progetto da finire prima di salvare.",
   "452f59906fb9d03b": "Aggiungi un messaggio",
   "bbc3826324ee9807": "Un messaggio in coda non può essere vuoto.",
-  "42e35a6d1296e101": "Troppi allegati",
   "f080d6e3b4b5fd44": [
     "Rimuovi gli allegati in eccesso fino a un massimo di ",
     [
@@ -11019,6 +11027,18 @@
     " da questo dispositivo"
   ],
   "6e83fbbb615c4c51": "Tieni premuto per rimuovere da questo dispositivo",
+  "5ad6230195833b32": [
+    "Sblocca ",
+    [
+      "environment"
+    ]
+  ],
+  "d386d27d93fd803a": [
+    "Fissa ",
+    [
+      "environment"
+    ]
+  ],
   "607d719bf7cd6933": [
     "Attiva ",
     [
@@ -11077,8 +11097,6 @@
     ],
     ". I dettagli del tunnel si aggiornano automaticamente."
   ],
-  "4511b9ef8154582f": "Etichetta",
-  "85ef3a0deeaf2ece": "Il mio MacBook",
   "ab72d114d0d156a9": "Salva",
   "e5d7d7bfda837f88": "Riconnetti l’ambiente",
   "c799e4f42463451c": "Rimuovi ambiente",
@@ -11092,7 +11110,6 @@
     ]
   ],
   "8250168b4848d840": "Serve l’accesso alla fotocamera",
-  "9d66c6d090b00f0d": "L’accesso alla fotocamera per questa app è stato negato. Apri Impostazioni per consentirlo.",
   "82d9625338708d43": "Apri Impostazioni",
   "01b45ad6a6f25940": "Codice QR non valido",
   "67fd501fd7aa6a46": "Il codice QR scansionato non è stato riconosciuto.",
@@ -11134,6 +11151,8 @@
   "5aecefdf7630f733": "Tocca per scansionare",
   "230a7de3117292db": "Oppure usa il relay gestito",
   "5883004554464d02": "Chiudi ambienti",
+  "3f48a92617b7e6ce": "Fissate",
+  "f505b62311ba6476": "Altri ambienti",
   "8d43a9845a4ebde2": [
     "In attesa che ",
     [
@@ -11375,7 +11394,7 @@
   "0db4c2630cd8e7d9": "Preparazione dell’anteprima...",
   "4999654db9f660b2": "Torna al documento",
   "5957c075ecbc3906": "Anteprima non riuscita",
-  "c93f1b3dfbe58a92": "File troppo grande per essere esplorato qui",
+  "ff043b6f11a3c75e": "Questo file è troppo grande per l’anteprima.",
   "ea130b171ebcb8cd": "Download annullato",
   "bde787813659d239": "Il file ZIP non è stato scaricato. Riprova per visualizzarne i file.",
   "b401dc3c2f7e61bb": "Impossibile scaricare questo ZIP",
@@ -11427,13 +11446,7 @@
     " con questa connessione."
   ],
   "38c6c6f018794713": "Download dello ZIP in corso per elencarne i file.",
-  "c1d2d725cc63205d": [
-    "Puoi sfogliare file fino a ",
-    [
-      "size"
-    ],
-    ". Salva lo ZIP per aprirlo in un’altra app."
-  ],
+  "20bcb51b72f81d18": "Carica comunque",
   "d54c1e5dcbd19298": "Filtra i file nello ZIP",
   "1b3dad9b33723237": [
     [
@@ -11741,6 +11754,69 @@
   "b80b9f86f2172c46": "Tutti i progetti",
   "52df2c66071357de": "Filtra discussioni per progetto",
   "e0b74d6b4e32d3af": "Reimposta i filtri delle discussioni",
+  "48be2e3b88eaa9d1": "Seleziona",
+  "80573729671bc914": "Annulla selezione",
+  "eef86042b35e9374": "Seleziona chat",
+  "2e7823c3a1ea0564": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " chat conclusa"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " chat concluse"
+        ]
+      }
+    ]
+  ],
+  "665b0fefb5dad10b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " chat rimandata"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " chat rimandate"
+        ]
+      }
+    ]
+  ],
+  "30592e2c1fb19357": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " chat sbloccata"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " chat sbloccate"
+        ]
+      }
+    ]
+  ],
   "b4ccae094c938f64": "Discussione gestita",
   "a8fc51f0b2663813": "Discussione in pausa",
   "01d4c303ea0528cd": "Discussione rimossa dai preferiti",
@@ -11800,9 +11876,9 @@
     "” verrà eliminata definitivamente, inclusa la cronologia del terminale."
   ],
   "b380e2b9067dce82": "Elimina",
+  "d1d4186f433d5161": "Impossibile annullare la sospensione temporanea",
   "62665fcc9d0035d5": "Impossibile annullare il fissaggio",
   "462b43405ff77a6b": "Impossibile annullare la chiusura",
-  "d1d4186f433d5161": "Impossibile annullare la sospensione temporanea",
   "94a3b12ed12fc440": "Impossibile posticipare la discussione.",
   "094a9abda77d1989": "Impossibile annullare l'azione sulla discussione",
   "1afc6188772d29dd": "Impossibile posticipare la discussione",
@@ -11831,6 +11907,272 @@
   "97be0bc26acbaf9b": "Impossibile spostare la discussione",
   "81e765a9d8205e0d": "Il server di questo ambiente non supporta il riordino di queste discussioni. Aggiorna il server per riordinarle.",
   "a43197fc01c3931b": "Impossibile spostare la discussione.",
+  "f47d10ffa0b3695e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossibile concludere ",
+          [
+            "count"
+          ],
+          " chat"
+        ],
+        "other": [
+          "Impossibile concludere ",
+          [
+            "count"
+          ],
+          " chat"
+        ]
+      }
+    ]
+  ],
+  "039627a71a320b43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossibile riaprire ",
+          [
+            "count"
+          ],
+          " chat"
+        ],
+        "other": [
+          "Impossibile riaprire ",
+          [
+            "count"
+          ],
+          " chat"
+        ]
+      }
+    ]
+  ],
+  "0d201fedf15c35be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossibile rimandare ",
+          [
+            "count"
+          ],
+          " chat"
+        ],
+        "other": [
+          "Impossibile rimandare ",
+          [
+            "count"
+          ],
+          " chat"
+        ]
+      }
+    ]
+  ],
+  "767a48d6d8f93ee5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossibile riattivare ",
+          [
+            "count"
+          ],
+          " chat"
+        ],
+        "other": [
+          "Impossibile riattivare ",
+          [
+            "count"
+          ],
+          " chat"
+        ]
+      }
+    ]
+  ],
+  "589c51f650ba0b4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossibile fissare ",
+          [
+            "count"
+          ],
+          " chat"
+        ],
+        "other": [
+          "Impossibile fissare ",
+          [
+            "count"
+          ],
+          " chat"
+        ]
+      }
+    ]
+  ],
+  "0ed2ab439be022b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossibile sbloccare ",
+          [
+            "count"
+          ],
+          " chat"
+        ],
+        "other": [
+          "Impossibile sbloccare ",
+          [
+            "count"
+          ],
+          " chat"
+        ]
+      }
+    ]
+  ],
+  "a7d31a790bc73175": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossibile rigenerare ",
+          [
+            "count"
+          ],
+          " titolo"
+        ],
+        "other": [
+          "Impossibile rigenerare ",
+          [
+            "count"
+          ],
+          " titoli"
+        ]
+      }
+    ]
+  ],
+  "892bb98d33e1ccf2": "Non è stato possibile contrassegnare la chat come non letta.",
+  "4c0c891c91aca1dd": "Impossibile contrassegnare la chat come non letta",
+  "a34a4a636f193311": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossibile contrassegnare ",
+          [
+            "count"
+          ],
+          " chat come non letta"
+        ],
+        "other": [
+          "Impossibile contrassegnare ",
+          [
+            "count"
+          ],
+          " chat come non lette"
+        ]
+      }
+    ]
+  ],
+  "34967004640915a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossibile archiviare ",
+          [
+            "count"
+          ],
+          " chat"
+        ],
+        "other": [
+          "Impossibile archiviare ",
+          [
+            "count"
+          ],
+          " chat"
+        ]
+      }
+    ]
+  ],
+  "67b15904fced4288": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Eliminare ",
+          [
+            "count"
+          ],
+          " chat?"
+        ],
+        "other": [
+          "Eliminare ",
+          [
+            "count"
+          ],
+          " chat?"
+        ]
+      }
+    ]
+  ],
+  "46d17a7af9b7dd41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Questa chat (",
+          [
+            "count"
+          ],
+          ") verrà eliminata definitivamente, cronologia del terminale inclusa."
+        ],
+        "other": [
+          "Queste ",
+          [
+            "count"
+          ],
+          " chat verranno eliminate definitivamente, cronologia del terminale inclusa."
+        ]
+      }
+    ]
+  ],
+  "5fb8231d1d42c797": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Impossibile eliminare ",
+          [
+            "count"
+          ],
+          " chat"
+        ],
+        "other": [
+          "Impossibile eliminare ",
+          [
+            "count"
+          ],
+          " chat"
+        ]
+      }
+    ]
+  ],
   "ec7b0cdfbad3781b": "Ultime ricerche recenti",
   "864ca44018ff0359": "Cancella la cronologia di ricerca",
   "255cee0e782b345c": "Nuova discussione in…",
@@ -12566,6 +12908,8 @@
     "."
   ],
   "4b600395ccdec9fc": "Connessione",
+  "58781dc210c29b9b": "Fissa",
+  "7e5ae6b7615b70f6": "Gli ambienti fissati compaiono per primi nell’elenco di selezione.",
   "3506f333d9e42368": "Questa connessione non è autorizzata a gestire l'ambiente.",
   "a15257510a1a91f5": "È tutto aggiornato.",
   "cc6d88f9820517a8": "Aggiorna l'app desktop su questo computer.",
@@ -12627,6 +12971,9 @@
   "e36ec1053d6d6d48": "Indirizza",
   "4f45df35356752d3": "Il tuo messaggio raggiunge subito l'agente e modifica ciò su cui sta lavorando.",
   "c6b68b5251170cac": "Mentre l’agente è in esecuzione",
+  "5963543c7c6a2c47": "Feedback",
+  "b5db608b982cf547": "Vibrazione durante le risposte",
+  "83b0225b2d79b155": "Vibra mentre arrivano le risposte.",
   "009cca2f3dd7fb4d": "Discussione",
   "c44d11fba59128ae": [
     "Premere a lungo il pulsante di invio per utilizzare l'altra opzione per un singolo messaggio. ",
@@ -13075,7 +13422,6 @@
   "c5e83111413c49b7": "Minuti tra un'esecuzione e l'altra",
   "c1f15438a2629bc7": "Attivato",
   "6fd2a4b4beb6fdc4": "Attività attivata",
-  "3d7f0127e2fee356": "Salvataggio in corso…",
   "bfea440b9c1f4c9d": "Salva modifiche",
   "732147fca729ea83": "Crea attività",
   "97bbd19475dc182c": [
@@ -13362,6 +13708,9 @@
       "item"
     ]
   ],
+  "6274c9c302ffafc6": "Barra laterale",
+  "ccc1e5c173b087a2": "Barra laterale semplice (raggruppa per progetto)",
+  "305873990baf4738": "Raggruppa le chat della barra laterale in cartelle di progetto. Le chat fissate restano in alto. Le chat rimandate e concluse restano sotto le cartelle.",
   "eaa192350a5a77de": "Checkout rapido dei worktree",
   "852caba091be79ab": "Su Mac, clona i nuovi worktree da un checkout nella cache della directory dati di T3 Code, evitando di riscrivere ogni file. Se non è possibile, usa il checkout normale di Git. Disattivando l’opzione, la cache viene eliminata.",
   "053874d81eaeaa89": "Limiti di utilizzo",
@@ -13373,7 +13722,6 @@
   "2cbe9321e5d8acd4": "Chiudi automaticamente le discussioni inattive",
   "330452831840724c": "In tutti gli ambienti",
   "5c596848e31e0797": "Applica le impostazioni predefinite di chiusura automatica",
-  "6274c9c302ffafc6": "Barra laterale",
   "557a6e22489fb58d": "Sezione In corso",
   "bd96d1be6b0a3e4e": "Nuove discussioni",
   "9b342b6e545956b2": "Usa l’ultimo progetto",
@@ -13766,6 +14114,10 @@
   "b20b211e83d282ce": "coda",
   "70e10e8240b25752": "indirizzare",
   "29af836a9813fd87": "mentre l’agente è in esecuzione",
+  "d10ff70f121a7296": "feedback aptico",
+  "b81bb062c27f461b": "vibrazione durante le risposte",
+  "a1c25237e923958d": "vibrazione",
+  "0a118e17be80ac33": "vibra",
   "56dd442cf27bf0b9": "archivia",
   "298e2b4f7b736140": "archiviate",
   "7ad97e99a67c320a": "ripristina",
@@ -13783,6 +14135,9 @@
   "e1bf0806ee9ffbe2": "sottomoduli",
   "8256c42ae74786f2": "parti dal remoto",
   "6200e29a6517a89e": "beta",
+  "d8869422c5aa73ba": "barra laterale semplice",
+  "389e6062b31e2e28": "raggruppa per progetto",
+  "d9de4536f5f3e2f0": "cartelle di progetto",
   "ff10e831e3611536": "checkout rapido del worktree",
   "1760c55a7a195c2c": "cache di clonazione",
   "fcac476519a8afec": "feedback degli agenti",
@@ -13957,6 +14312,10 @@
   "a931b140eb11a189": "Uscito",
   "3dd825618f648e2b": "Errore",
   "d541200967925ba0": "Non avviato",
+  "9ce481a7fc9fd402": "Avvia un’altra shell per questa discussione",
+  "36e611becc48c0fc": "Nessuno script di progetto",
+  "e4cc0c9d2dab4b7a": "Questo progetto non ha ancora script salvati",
+  "e656320ba55dca04": "Terminale",
   "a78c8455ab1af621": "Impossibile inviare la decisione di approvazione.",
   "9230d94c079eb365": [
     "Approvazione da ",
@@ -13967,6 +14326,7 @@
   ],
   "43c5fbd02c6f330a": "Mostra meno",
   "918cd5477d0c0e9b": "Mostra il messaggio completo",
+  "56ef974c72b05473": "Scatta una foto",
   "9291d0f6e8eeb956": "Libreria foto",
   "bff221736dc3a885": "Scegli file",
   "cfa7bb72203c70a8": "Aggiungi allegato",
@@ -14150,6 +14510,18 @@
       "v": "V"
     },
     " app"
+  ],
+  "3b4b7b3a42fdd919": [
+    "Sblocca ",
+    [
+      "title"
+    ]
+  ],
+  "d026e4c5624bd14c": [
+    "Fissa ",
+    [
+      "title"
+    ]
   ],
   "49c9b8a07b7e7cf2": [
     "Nascondi i dettagli della connessione per ",
@@ -14858,10 +15230,6 @@
       }
     ]
   ],
-  "e656320ba55dca04": "Terminale",
-  "36e611becc48c0fc": "Nessuno script di progetto",
-  "e4cc0c9d2dab4b7a": "Questo progetto non ha ancora script salvati",
-  "9ce481a7fc9fd402": "Avvia un’altra shell per questa discussione",
   "8731715f1dd2fde8": "HEAD scollegato",
   "a788b88c997a29aa": "Git non disponibile",
   "776aa8e1314f266d": "Questo spazio di lavoro non è un repository Git.",
@@ -14878,6 +15246,8 @@
   "40676cb9dd979252": "Altro",
   "2a91e070e09c10f2": "Commit, branch, repository",
   "0bd50ddaa62021e1": "Commit, file, branch",
+  "2a2fa55f8a6965af": "Obiettivo",
+  "a49ef781dc54ea85": "Copia obiettivo",
   "c5385a5c132bc69a": "Interrompere la condivisione?",
   "cbd275d81dc7eb35": "L'ospite perderà l'accesso e il link smetterà di funzionare.",
   "cf022fee5e77cd2f": "Interrompi la condivisione",
@@ -14954,6 +15324,105 @@
   "8f9d7e25b9257659": "Riprova audio",
   "7304ce075cc49112": "Riproduci audio",
   "470e06009bb38fb8": "Non disponibile · tocca Riproduci per riprovare",
+  "9b51a3499fc09585": "Personalizzato…",
+  "feb74aaaa671c005": "L'orario di sospensione temporanea è passato. Scegli un altro orario.",
+  "4155b76a259950e4": [
+    "Concludi (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "6b3182e820b112bf": [
+    "Riapri (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "9880288bddc83b5a": [
+    "Archivia (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "d49a2e7210b8429e": "Archivia",
+  "09c559484f1464e3": [
+    "Rimanda (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "ac0e7f48d9a9bd7e": "Metti in pausa",
+  "28fac855eaafbc19": [
+    "Riattiva (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "9a51a5f0242574c1": "Riattiva",
+  "cf2eb95127c7b368": [
+    "Fissa (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "b94750dcbef2bb4d": [
+    "Sblocca (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "d5c00487eb087c4c": [
+    "Rigenera titoli (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "d16419640330f989": "Rigenera titoli",
+  "0dd9c50df357f591": [
+    "Contrassegna come non lette (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "9d28d58651b90271": "Contrassegna come non letta",
+  "fc5b2a4b55f5fcc0": [
+    "Elimina (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "52bae2226f9ab016": "Elimina",
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " selezionate"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " selezionate"
+        ]
+      }
+    ]
+  ],
+  "6f083128b9828423": "Deseleziona tutto",
   "b3aaece85b792759": "Immagine Markdown",
   "9fe86c1eda93d28b": [
     "Immagine non disponibile. ",
@@ -15299,6 +15768,7 @@
     ]
   ],
   "17b875b68b15c9d7": "Vai alla fine",
+  "8a4854e7c82b6069": "Mostra l’obiettivo e l’utilizzo",
   "0670e7f30dbecd48": "In attesa di approvazione del dispositivo",
   "54749e4dbf685fcb": "Riconnessione in corso…",
   "20973d6691a119af": "Nuovo tentativo di connessione…",
@@ -15401,9 +15871,7 @@
   "9a8534c8e2ca9b28": "Limitato",
   "52faf41995975ee3": "Fatto",
   "ceaaa8a697aee9fd": "Obiettivo",
-  "52bae2226f9ab016": "Elimina",
   "b4ed06cfd051c3f4": "Riattiva la discussione",
-  "d49a2e7210b8429e": "Archivia",
   "d5b0e09ba936e07b": "In corso",
   "d6b473a058bd2034": [
     [
@@ -15474,6 +15942,30 @@
   "e7de49df44a55333": "Scarta",
   "4eee0e126aaba815": "Ignora la notifica Woke",
   "3b5b5a99c61ce092": "Riattivata",
+  "84efc629c189806a": [
+    [
+      "project"
+    ],
+    ", richiede la tua attenzione"
+  ],
+  "0b27c2ea7684e0ce": [
+    [
+      "project"
+    ],
+    ", non riuscito"
+  ],
+  "14f5d6a341385b4b": [
+    [
+      "project"
+    ],
+    ", completato"
+  ],
+  "330909a8f9f827e3": [
+    [
+      "project"
+    ],
+    ", in corso"
+  ],
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -15496,6 +15988,7 @@
       }
     ]
   ],
+  "a23adc330fb9a3a3": "Mostra meno",
   "2901319785f41e37": [
     "Scarta ",
     [
@@ -15506,19 +15999,15 @@
   "6ca37631ec036fbf": "Ouvre le brouillon dans le nouveau compositeur de tâches. Balayez vers la gauche pour le supprimer.",
   "2e185af8a72e4ed3": "Envoi dès que l’environnement se reconnecte. Ouvre la tâche pour la modifier. Balayez vers la gauche pour la supprimer.",
   "acc03b4574ee55a1": "Pending",
-  "9b51a3499fc09585": "Personalizzato…",
   "44cce1ae2a0c6181": "Disponi le discussioni…",
   "662e3aee2fab6995": "Comportamento di chiusura automatica",
   "b342eb56e62beedd": "Segui le impostazioni",
   "14d96e3d6fdce978": "Mai",
   "675a7f43fe2f3eea": "Rinomina",
-  "9d28d58651b90271": "Contrassegna come non letta",
   "be9c6f9e4e9bd781": "Converti in progetto",
   "646a8bc95b317f8c": "Copia discussione",
   "90b4f7b247511d54": "Copia ID discussione",
-  "ac0e7f48d9a9bd7e": "Metti in pausa",
   "76381aba1fa60acd": "Prova a copiare di nuovo questa discussione.",
-  "feb74aaaa671c005": "L'orario di sospensione temporanea è passato. Scegli un altro orario.",
   "b824dc7196e552ef": [
     "Archivia ",
     [
@@ -15533,7 +16022,6 @@
       "title"
     ]
   ],
-  "9a51a5f0242574c1": "Riattiva",
   "5d62b7e79f946033": "Apre la discussione. Scorri a sinistra per riattivarla.",
   "3f8eed427c97803b": "Apre la discussione. Scorri a sinistra per riattivarla o gestire la pausa.",
   "a7795d3f8e482c38": [
@@ -15560,6 +16048,8 @@
     ]
   ],
   "898d04352debc06e": "Ouvre la discussion",
+  "aee6ee218f9a6d73": "Deseleziona questa conversazione.",
+  "7e2ae05570ad9a39": "Seleziona questa conversazione.",
   "a94f4f487f873c7c": "Bozza",
   "79e1c2414afe8ab5": "Invia alla riconnessione",
   "b0ee53f27b5d15c8": [
@@ -15591,6 +16081,7 @@
   "ae34c537dfc5679e": "Agente gestito dal provider",
   "3c857a9759c68dc6": "Rigenerazione…",
   "a63790d180d14271": "Rigenera il titolo",
+  "cebc83d08a9ca1ac": "La sortie n’est plus disponible.",
   "dcdf040dcbb09692": "Riprova a preparare l'area di lavoro",
   "ef739f0494c3851b": [
     "Aprire il filo ",
@@ -15617,7 +16108,6 @@
   ],
   "7d74a624fd65f8a2": "Tieni premuto per copiare.",
   "8657b4fbc05cc08e": "Verifica l’account Google",
-  "cebc83d08a9ca1ac": "La sortie n’est plus disponible.",
   "5bc8a1e94c73fec7": [
     [
       "preview"
@@ -16447,7 +16937,6 @@
   "cc6d02876c26af67": "Annulla commit",
   "ee97d9388a5da031": "Messaggio di commit",
   "dd905a924a0fe461": "Descrivi le modifiche…",
-  "6f083128b9828423": "Deseleziona tutto",
   "cfcc3d020c77e1bb": "Seleziona tutto",
   "17ba2250d62892e7": "Esegui il commit su un nuovo branch",
   "7842a9e016fbdf50": "Ti trovi sul branch predefinito. Puoi creare un nuovo branch durante il commit.",

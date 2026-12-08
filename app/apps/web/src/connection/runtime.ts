@@ -1,4 +1,6 @@
-import { Connection } from "@t3tools/client-runtime/connection";
+import { isLocalEnvironmentDisabled } from "../localEnvironment";
+import { Connection, type ConnectionTarget } from "@t3tools/client-runtime/connection";
+import type { ServerConfigSubscriptionOptions } from "@t3tools/client-runtime/state/server";
 import { ShellSnapshotLoader } from "@t3tools/client-runtime/state/shell";
 import {
   BoundedThreadSnapshotLoader,
@@ -16,14 +18,35 @@ import { takeInitialSpaceShell } from "../baskule/spaces";
 import * as Runtime from "../lib/runtime";
 import * as BackgroundActivityReporter from "../lib/backgroundActivityReporter";
 import * as ConnectionPlatform from "./platform";
+
+/** Only the local machine's environment feeds theme palettes; skip remote theme streams unless local is off and host lookup runs asynchronously. */
+export function shouldSubscribeEnvironmentThemes(target: ConnectionTarget): boolean {
+  return target._tag === "PrimaryConnectionTarget" || isLocalEnvironmentDisabled();
+}
+
+export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
+  keybindingsOverridesOnly: true,
+  sparseSettings: true,
+  environmentThemes: shouldSubscribeEnvironmentThemes,
+  hostPressure: true,
+  usageLimitsCommand: true,
+  providerCatalogsOnDemand: true,
+  providerCatalogDigests: true,
+  providerStatusDeltas: true,
+  modelCapabilityProfiles: true,
+} satisfies ServerConfigSubscriptionOptions;
+
 const layerProvidedConnectionPlatform = ConnectionPlatform.layer.pipe(Layer.provide(Runtime.layer));
 
 const layerSnapshotLoader = Layer.mergeAll(
   BoundedThreadSnapshotLoader.layer,
   baskule.hosted
     ? ShellSnapshotLoader.layerWithStartupSnapshot(({ target, httpAuthorization }, options) =>
-        target._tag === "PrimaryConnectionTarget" && target.baskuleSpace &&
-        httpAuthorization === null && options?.omitIdleSubagents === true && !options.omitOlderSettled
+        target._tag === "PrimaryConnectionTarget" &&
+        target.baskuleSpace &&
+        httpAuthorization === null &&
+        options?.omitIdleSubagents === true &&
+        !options.omitOlderSettled
           ? takeInitialSpaceShell(target)
           : undefined,
       )

@@ -544,39 +544,53 @@ export function useThreadActions() {
             }),
           )
         : undefined;
-    // Deleting a thread also deletes its side chats, which share its worktree.
+    const environmentConfig = appAtomRegistry
+      .get(environmentServerConfigsAtom)
+      .get(threadRef.environmentId);
+    const family =
+      environmentConfig?.shellThreadFamilies === true && thread.worktreePath !== null
+        ? await loadThreadFamily({
+            environmentId: threadRef.environmentId,
+            input: { threadId: threadRef.threadId },
+          })
+        : null;
+    const entries = family?._tag === "Success" ? [...threads, ...family.value.threads] : threads;
     const removedIds = new Set<ThreadId>(deletedIds);
-    for (const entry of threads) {
-      if (entry.lineage.sideChat === true && entry.lineage.parentThreadId === threadRef.threadId) {
-        removedIds.add(entry.id);
+    const visited = new Set<ThreadId>([threadRef.threadId, ...removedIds]);
+    // Mirror Orchestrator.liveDeletionCascadeIds: side chats and subagents cascade.
+    for (const parentId of visited) {
+      for (const { id, lineage } of entries) {
+        if (lineage.parentThreadId !== parentId) continue;
+        if (lineage.sideChat === true || lineage.relationshipToParent === "subagent") {
+          visited.add(id);
+          removedIds.add(id);
+        }
       }
     }
     const survivingThreads = threads.filter(
       (entry) => entry.id === threadRef.threadId || !removedIds.has(entry.id),
     );
-    const environmentConfig = appAtomRegistry
-      .get(environmentServerConfigsAtom)
-      .get(threadRef.environmentId);
-    let orphanedWorktreePath = getOrphanedWorktreePathForThread(
-      survivingThreads,
-      threadRef.threadId,
-    );
-    // A shell that leaves idle subagent children out cannot prove nobody else uses the worktree,
-    // so the server's list decides. A failed read keeps the worktree.
-    if (orphanedWorktreePath !== null && environmentConfig?.shellThreadFamilies === true) {
+    const findOrphanedWorktreePath = async (
+      candidates: ReadonlyArray<Pick<typeof thread, "id" | "worktreePath">>,
+    ) => {
+      const worktreePath = getOrphanedWorktreePathForThread(candidates, threadRef.threadId);
+      // A shell that leaves idle subagent children out cannot prove nobody else uses the
+      // worktree, so the server's list decides. A failed read keeps the worktree.
+      if (worktreePath === null || environmentConfig?.shellThreadFamilies !== true) {
+        return worktreePath;
+      }
       const occupants = await loadWorktreeThreadIds({
         environmentId: threadRef.environmentId,
-        input: { worktreePath: orphanedWorktreePath },
+        input: { worktreePath },
       });
-      if (
-        occupants._tag !== "Success" ||
-        occupants.value.threadIds.some(
+      return occupants._tag === "Success" &&
+        !occupants.value.threadIds.some(
           (threadId) => threadId !== threadRef.threadId && !removedIds.has(threadId),
         )
-      ) {
-        orphanedWorktreePath = null;
-      }
-    }
+        ? worktreePath
+        : null;
+    };
+    const orphanedWorktreePath = await findOrphanedWorktreePath(survivingThreads);
     const displayWorktreePath = orphanedWorktreePath
       ? formatWorktreePathForDisplay(orphanedWorktreePath)
       : null;
@@ -688,6 +702,19 @@ export function useThreadActions() {
     }
 
     if (!shouldDeleteWorktree || !orphanedWorktreePath || !threadProject) {
+      return deleteResult;
+    }
+    // Another thread may have joined the worktree while the confirmation was open.
+    const stillOrphaned = await findOrphanedWorktreePath([
+      { id: threadRef.threadId, worktreePath: orphanedWorktreePath },
+      ...readEnvironmentThreadRefs(threadRef.environmentId).flatMap((ref) => {
+        const shell = readThreadShell(ref);
+        return shell === null || shell.id === threadRef.threadId || removedIds.has(shell.id)
+          ? []
+          : [shell];
+      }),
+    ]);
+    if (stillOrphaned === null) {
       return deleteResult;
     }
 

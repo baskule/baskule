@@ -17,19 +17,19 @@ function fixture(t) {
   for (const name of ["worktree", "env.sh", "source-hash.py"]) cpSync(`scripts/${name}`, join(root, "scripts", name));
   writeFileSync(join(root, "scripts/install-workerd.sh"), '#!/bin/sh\ntest -n "$1"\n', { mode: 0o755 });
   mkdirSync(join(root, "app"));
-  writeFileSync(join(root, "package.json"), '{"packageManager":"pnpm@12.14.0"}');
+  writeFileSync(join(root, "package.json"), '{"packageManager":"pnpm@12.26.0"}');
   writeFileSync(join(root, "app/package.json"), '{}');
   run("git", ["init", "-q"]);
   run("git", ["add", "."]);
   run("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "fixture"]);
   mkdirSync(join(tools, "bin"), { recursive: true });
-  mkdirSync(join(tools, "node-v26.13.1-linux-x64/bin"), { recursive: true });
-  mkdirSync(join(tools, "pnpm-12.14.0/node_modules/.bin"), { recursive: true });
-  mkdirSync(join(tools, "pnpm-12.14.0/node_modules/pnpm"));
-  writeFileSync(join(tools, "pnpm-12.14.0/node_modules/pnpm/package.json"), '{"version":"12.14.0"}');
+  mkdirSync(join(tools, "node-v26.14.0-linux-x64/bin"), { recursive: true });
+  mkdirSync(join(tools, "pnpm-12.26.0/node_modules/.bin"), { recursive: true });
+  mkdirSync(join(tools, "pnpm-12.26.0/node_modules/pnpm"));
+  writeFileSync(join(tools, "pnpm-12.26.0/node_modules/pnpm/package.json"), '{"version":"12.26.0"}');
   writeFileSync(join(tools, "bin/curl"), '#!/bin/sh\necho "unexpected tool download" >&2\nexit 1\n', { mode: 0o755 });
-  symlinkSync(process.execPath, join(tools, "node-v26.13.1-linux-x64/bin/node"));
-  writeFileSync(join(tools, "pnpm-12.14.0/node_modules/.bin/pnpm"), `#!/usr/bin/env node
+  symlinkSync(process.execPath, join(tools, "node-v26.14.0-linux-x64/bin/node"));
+  writeFileSync(join(tools, "pnpm-12.26.0/node_modules/.bin/pnpm"), `#!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

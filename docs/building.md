@@ -10,7 +10,7 @@ For the full upstream Git tests, use Git 2.46.1 or newer. Older Git versions spe
 time preparing disabled trace output while converting large UTF-16 files; the released
 large-file merge check can time out. See the [Git 2.46.1 release notes](https://github.com/git/git/blob/v2.46.1/Documentation/RelNotes/2.46.1.txt).
 
-`scripts/worktree` installs checksum-verified Node 26.13.1, the pnpm version pinned in `package.json`, and workerd v1.20261202.1. By default, setup uses `baskule` under `XDG_CACHE_HOME` or your home directory's `.cache`. An existing `.tools` link preserves its shared cache location. Set `BASKULE_SHARED` to select another writable directory. Run setup:
+`scripts/worktree` installs checksum-verified Node 26.14.0, the pnpm version pinned in `package.json`, and workerd v1.20261202.1. By default, setup uses `baskule` under `XDG_CACHE_HOME` or your home directory's `.cache`. An existing `.tools` link preserves its shared cache location. Set `BASKULE_SHARED` to select another writable directory. Run setup:
 
 ```sh
 scripts/worktree setup

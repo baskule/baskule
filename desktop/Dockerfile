@@ -1,6 +1,6 @@
 # Native desktop toolchain.
 # Contains no deploy tooling, credentials, Docker socket, or live-stack configuration.
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS node
+FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS node
 FROM ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     ca-certificates curl git build-essential python3 pkg-config libsecret-1-dev libwayland-dev \
@@ -11,5 +11,5 @@ COPY --from=node /usr/local /usr/local
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH \
     T3CODE_TELEMETRY_ENABLED=false CARGO_BUILD_JOBS=2
 RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain 1.95.0 \
-    && npm install --global --ignore-scripts pnpm@12.14.0
+    && npm install --global --ignore-scripts pnpm@12.26.0
 WORKDIR /workspace

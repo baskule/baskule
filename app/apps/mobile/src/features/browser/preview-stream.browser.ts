@@ -102,7 +102,7 @@ export function start(configuration: PreviewStreamConfiguration) {
   let viewport: PreviewStreamViewport | null = null;
   let size: { width: number; height: number } | null = null;
   let cap: { width: number; height: number } | null = null;
-  let client: PreviewStreamClient | null = null;
+  let client: Pick<PreviewStreamClient, "send" | "stop"> | null = null;
   let control: PreviewStreamControl | null = null;
   let resizeTimer: ReturnType<typeof setTimeout> | null = null;
   let wheelFrame: number | null = null;
@@ -176,7 +176,7 @@ export function start(configuration: PreviewStreamConfiguration) {
     painter = createPreviewFramePainter(canvas, () => {
       if (samePreviewBinding(binding, socketBinding)) painted();
     });
-    const next: PreviewStreamClient = {
+    const next: Pick<PreviewStreamClient, "send" | "stop"> = {
       send: (message) => {
         if (stopped || !samePreviewBinding(binding, socketBinding)) return false;
         post({

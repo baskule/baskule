@@ -407,9 +407,7 @@ describe("provider enabled defaults", () => {
   it("keeps Pi disabled until a configured instance opts in", () => {
     const pi = ProviderDriverKind.make("pi");
     expect(resolveProviderInstanceEnabled({ driver: pi, config: {} })).toBe(false);
-    expect(resolveProviderInstanceEnabled({ driver: pi, enabled: true, config: {} })).toBe(
-      true,
-    );
+    expect(resolveProviderInstanceEnabled({ driver: pi, enabled: true, config: {} })).toBe(true);
     expect(
       resolveProviderInstanceEnabled({
         driver: pi,
@@ -417,9 +415,7 @@ describe("provider enabled defaults", () => {
         config: { enabled: false },
       }),
     ).toBe(false);
-    expect(resolveProviderInstanceEnabled({ driver: pi, config: { enabled: true } })).toBe(
-      true,
-    );
+    expect(resolveProviderInstanceEnabled({ driver: pi, config: { enabled: true } })).toBe(true);
   });
 
   it("enables an unknown driver unless it is explicitly disabled", () => {
@@ -511,9 +507,9 @@ describe("ServerSettingsPatch.providerInstances", () => {
       },
     });
     expect(replacement.providerInstances).toBeDefined();
-    expect(
-      replacement.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.driver,
-    ).toBe("pi");
+    expect(replacement.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.driver).toBe(
+      "pi",
+    );
   });
 
   it("preserves a fork-defined driver entry through patch decoding", () => {
@@ -550,17 +546,13 @@ describe("ServerSettingsPatch string normalization", () => {
     expect(patch.addProjectBaseDirectory).toBe("~/Development");
     expect(patch.textGenerationModelSelection?.model).toBe("gpt-5.4-mini");
     expect(patch.observability?.otlpTracesUrl).toBe("http://localhost:4318/v1/traces");
-    expect(patch.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.driver).toBe(
-      "pi",
+    expect(patch.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.driver).toBe("pi");
+    expect(patch.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.displayName).toBe(
+      "Pi Personal",
     );
-    expect(
-      patch.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.displayName,
-    ).toBe("Pi Personal");
-    expect(patch.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.config).toEqual(
-      {
-        serverUrl: "  http://personal:4096  ",
-      },
-    );
+    expect(patch.providerInstances?.[ProviderInstanceId.make("pi_personal")]?.config).toEqual({
+      serverUrl: "  http://personal:4096  ",
+    });
   });
 
   it("trims encoded server settings values before validation", () => {

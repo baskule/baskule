@@ -120,6 +120,14 @@ function relayProtectedError(error: RelayProtectedError): ConnectionAttemptError
         traceId,
         hop: "relay",
       });
+      return new ConnectionTransientError({
+        reason: "relay-unavailable",
+        detail,
+        i18nMessage,
+        traceId,
+        hop: "relay",
+        httpStatus: 429,
+      });
     case "RelayEnvironmentEndpointTimedOutError":
       return new ConnectionTransientError({
         reason: "timeout",

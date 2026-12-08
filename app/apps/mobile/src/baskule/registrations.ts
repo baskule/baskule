@@ -24,7 +24,12 @@ export function spaceRegistration(input: {
   const connectionId = spaceConnectionId(input.serverUrl, input.space.id);
   const environmentId = EnvironmentId.make(input.environmentId);
   return new BearerConnectionRegistration({
-    target: new BearerConnectionTarget({ environmentId, label: input.space.name, connectionId }),
+    target: new BearerConnectionTarget({
+      environmentId,
+      label: input.space.name,
+      connectionId,
+      baskuleSpace: true,
+    }),
     profile: new BearerConnectionProfile({
       connectionId,
       environmentId,

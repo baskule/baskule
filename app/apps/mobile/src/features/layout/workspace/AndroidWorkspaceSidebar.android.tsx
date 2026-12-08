@@ -22,20 +22,16 @@ export function AndroidWorkspaceSidebar() {
     (useAndroidWorkspaceRoot()?.settingsOpen ?? false) || selectedTab === "usage";
   if (enabled.length === 0) return <WorkspaceNoTabs />;
   return (
-    <WorkspaceAppBarScope>
-      <WorkspaceTabPanes
-        tabs={NAVIGATION_TAB_ORDER}
-        selected={selectedTab}
-        renderTab={(tab) =>
-          tab === "threads" ? (
-            <AndroidHomeFabLayout sidebar disabled={coveredByPage} onStartNewTask={startNewTask}>
-              <WorkspaceThreadSidebar />
-            </AndroidHomeFabLayout>
-          ) : (
-            <View className="flex-1 bg-screen" />
-          )
-        }
-      />
-    </WorkspaceAppBarScope>
+    <AndroidHomeFabLayout sidebar disabled={coveredByPage} onStartNewTask={startNewTask}>
+      <WorkspaceAppBarScope>
+        <WorkspaceTabPanes
+          tabs={NAVIGATION_TAB_ORDER}
+          selected={selectedTab}
+          renderTab={(tab) =>
+            tab === "threads" ? <WorkspaceThreadSidebar /> : <View className="flex-1 bg-screen" />
+          }
+        />
+      </WorkspaceAppBarScope>
+    </AndroidHomeFabLayout>
   );
 }

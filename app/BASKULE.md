@@ -5,8 +5,8 @@ Keep `LICENSE` and third-party notices. [Source provenance](../source-provenance
 records the upstream source and licenses. The root [build guide](../docs/building.md)
 and [development workflow](../docs/development-workflow.md) cover the complete repository.
 
-Upstream base: T3 Code `v0.1.14` (`c0eed7328db2609e5a535be704e90638aef1c111`).
-Update this line with each upstream update.
+Upstream base: T3 Code `v0.1.15` (`4a68c84103da3859d8b363a009216590b1b795ed`).
+The [stable release](https://github.com/pingdotgg/t3code/releases/tag/v0.1.15) was published on December 8, 2026.
 
 ## Build and run
 
@@ -147,6 +147,10 @@ Authorship is stamped at the RPC boundary. `BASKULE_SCRATCH_ROOT` selects chat f
 `BASKULE_WEBHOOK_BASE` selects the webhook path. Word streaming is enabled in Baskule mode;
 `BASKULE_STREAMING=paragraph` selects upstream paragraph streaming.
 
+The upstream compact shell and settings streams are negotiated per client. Compact shell rows and
+patches carry the platform author. Clients that omit the new options still receive the full
+protocol-2 payload. Hosted environment labels continue to identify the active space.
+
 Web product flags live in `apps/web/src/baskule/flags.ts`. `VITE_BASKULE_UI=0` disables the
 Baskule UI switches in the retained client code; it does not restore excluded features.
 `VITE_BASKULE_HOSTED=1` enables platform login and one environment per space at `/s/<id>/`.
@@ -161,6 +165,8 @@ This keeps the Baskule 0.6.0 queue contract so those turns can be resumed or can
 independently.
 
 Voice input uses upstream's shared recording session, dictation controls, and browser PCM capture.
+The operator-owned transcription route controls voice access and credentials.
+Baskule excludes upstream speech playback and hosted speech-provider setup.
 The hosted web client uses the browser's default microphone and sends finished recordings to
 `/api/baskule/transcriptions` when the account has voice input. A recording finishes in the draft
 where it started. Baskule removes upstream's web voice settings and transcription setup UI.
@@ -228,9 +234,9 @@ journey after changes. The startup/retention design is tracked in
 
 ### Migration boundary
 
-The T3 migration head in Baskule is **130**. The manifest skips 065 (Codex), 070–072
+The T3 migration head in Baskule is **133**. The manifest skips 065 (Codex), 070–072
 (linked environments), 097, 103 and 109 (issue trackers), 108 (agent feedback),
-110, 113–115 and 117–119 (workflows), 120 (linked environments), 121 (agent feedback), and 122, 123 and 125 (workflows). Preserve recorded IDs and omissions.
+110, 113–115 and 117–119 (workflows), 120 (linked environments), 121 (agent feedback), and 122, 123, 125 and 131 (workflows). Preserve recorded IDs and omissions.
 A future implementation of an excluded feature must add any required schema
 above the then-current head. The migrator skips lower IDs even when absent from
 the ledger. Do not add empty migrations or reuse a recorded ID.
@@ -239,9 +245,9 @@ Migrations 104–107, 111, 112 and 116 add project and task-folder metadata,
 indexes for turn and history reads, worktree layout approval storage, and fork
 history membership. Migration 124 indexes existing PR references. Migrations 126–130 preserve
 pending scheduled outcomes, index scheduled prompts and restart continuations, persist pending
-settle scripts, and clean the message search index.
+settle scripts, and clean the message search index. Migration 132 drops the unused command-receipt sequence index. Migration 133 strips unserved tool-output image bytes from projections and events while keeping their file references.
 The [release compatibility manifest](packages/contracts/release-compatibility.json)
-sets the minimum supported client and server versions to 0.7.0. The first workerd release
+sets the minimum supported client and server versions to 0.6.0. The first workerd release
 starts with empty storage. See the [deployment steps](../docs/runtime.md) for existing installations.
 
 The retention worker physically purges previously deleted chats. Take an installation backup before upgrading to preserve the previous layout and any deleted chat data the retention worker has yet to purge.
