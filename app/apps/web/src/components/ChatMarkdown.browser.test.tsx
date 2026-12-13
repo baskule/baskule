@@ -1,5 +1,6 @@
 import { page } from "vite-plus/test/browser";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { splitMarkdown } from "@t3tools/shared/markdownChunks";
 import { AsyncResult } from "effect/reactivity";
 import { type ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -153,6 +154,7 @@ vi.mock(import("../hooks/useSettings"), async (original) => {
 });
 
 import ChatMarkdown from "./ChatMarkdown";
+import { ChunkedMarkdown } from "./files/ChunkedMarkdown";
 import {
   chatMarkdownClipboardPayload,
   serializeRenderedMarkdownFragment,
@@ -199,6 +201,29 @@ it("loads a host image through the page's own route when there is no environment
   expect(new Set(hostImageUrl.mock.calls.map(([path]) => path))).toEqual(
     new Set(["/work/my shot.png"]),
   );
+});
+
+it("treats a thread link on the app's own origin as a thread, not a web page", async () => {
+  setup();
+  const origin = window.location.origin;
+  const otherPort = new URL(origin);
+  otherPort.port = String(Number(otherPort.port || 80) + 1);
+  await using screen = await render(
+    <ChatMarkdown
+      cwd={undefined}
+      text={[
+        "- [Hosted](https://app.t3.codes/threads/env-1/thread-1)",
+        `- [Short](${origin}/env-1/thread-1)`,
+        `- [Canonical](${origin}/threads/env-1/thread-1)`,
+        `- [Elsewhere](${otherPort.origin}/threads/env-1/thread-1)`,
+      ].join("\n")}
+    />,
+  );
+  await expect.element(screen.getByText("Elsewhere")).toBeVisible();
+  const webLinks = [...screen.container.querySelectorAll("a[target=_blank]")].map(
+    (anchor) => anchor.textContent,
+  );
+  expect(webLinks).toEqual(["Elsewhere"]);
 });
 
 it("reuses the parse of a remounted message that has stable extensions", async () => {
@@ -257,6 +282,33 @@ describe("Markdown fence previews", () => {
       await expect.element(showPreview).toBeVisible();
     },
   );
+});
+
+describe("ChatMarkdown code block language", () => {
+  it("labels a gitignore fence as gitignore while it highlights as ini", async () => {
+    setup();
+    await using screen = await render(
+      <ChatMarkdown cwd="/tmp/project" text={"```gitignore\n# deps\nnode_modules/\n```"} />,
+    );
+
+    await expect.element(screen.getByText("gitignore", { exact: true })).toBeVisible();
+    expect(screen.container.querySelector("[aria-label='Language: ini']")).toBeNull();
+    expect(screen.container.querySelector("[data-language]")?.getAttribute("data-language")).toBe(
+      "gitignore",
+    );
+    // Plain-text fallback paints every token one colour; ini colours the comment apart.
+    await expect
+      .poll(
+        () =>
+          new Set(
+            Array.from(
+              screen.container.querySelectorAll<HTMLElement>(".chat-markdown-shiki span[style]"),
+              (span) => span.style.color,
+            ).filter(Boolean),
+          ).size,
+      )
+      .toBeGreaterThan(1);
+  });
 });
 
 describe("ChatMarkdown favicon privacy", () => {
@@ -399,6 +451,10 @@ describe("ChatMarkdown workspace file opens", () => {
       cwd: "/repo-a",
       threadRef: scratchThread,
     });
+    // A text label is the link itself, with no file chip after it.
+    expect([...screen.container.querySelectorAll("a")].map((a) => a.textContent)).toEqual([
+      "State",
+    ]);
     await act(async () => screen.container.querySelector("a")!.click());
 
     await vi.waitFor(() =>
@@ -490,11 +546,13 @@ describe("ChatMarkdown headings", () => {
     ).toHaveLength(2);
     await expect.element(screen.getByRole("note")).not.toHaveTextContent("After");
   });
+});
 
-  it("never gives two headings the same id, even when a suffix matches another heading", async () => {
+describe("ChatMarkdown model mentions", () => {
+  it("renders a model mention in a table cell as a chip, as in a paragraph", async () => {
     setup();
     await using screen = await renderText(
-      "Use model:codex/gpt-6.1 here.\n\n| Delegate | Score |\n| --- | --- |\n| model:codex/gpt-6.1 | 9.5/10 |",
+      "Use model:pi/gpt-6.1 here.\n\n| Delegate | Score |\n| --- | --- |\n| model:pi/gpt-6.1 | 9.5/10 |",
       { environmentId: EnvironmentId.make("models") },
     );
 
@@ -502,7 +560,7 @@ describe("ChatMarkdown headings", () => {
     const cell = screen.container.querySelector("td")!;
     expect(buttonsLabelled(paragraph, "Model GPT-6.1. Show details")).toHaveLength(1);
     expect(buttonsLabelled(cell, "Model GPT-6.1. Show details")).toHaveLength(1);
-    expect(cell.textContent).not.toContain("model:codex/gpt-6.1");
+    expect(cell.textContent).not.toContain("model:pi/gpt-6.1");
   });
 });
 
@@ -582,6 +640,131 @@ describe("ChatMarkdown inline code selection", () => {
 });
 
 describe("ChatMarkdown copy", () => {
+  it("round-trips footnote references and rich definitions", async () => {
+    setup();
+    const source = [
+      "# Title[^a]",
+      "",
+      "1. [More](https://example.com/)[^a]",
+      "",
+      "| Item |",
+      "| --- |",
+      "| Cell[^my-note] |",
+      "",
+      "[^a]: First paragraph.",
+      "",
+      "    Second paragraph.",
+      "",
+      "    - List item.",
+      "",
+      "    > Quote.",
+      "",
+      "    ```text",
+      "    sample()",
+      "    ```",
+      "",
+      "[^my-note]: Other note.",
+    ].join("\n");
+    await using screen = await renderText(source);
+    const footnotes = screen.container.querySelector("section[data-footnotes]")!;
+    await vi.waitFor(() =>
+      expect(footnotes.querySelector("pre:not([aria-hidden])")?.textContent).toContain("sample()"),
+    );
+    const range = document.createRange();
+    range.selectNodeContents(screen.container);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const copied = chatMarkdownClipboardPayload(selection)?.text;
+    expect(copied).toBe(source.replaceAll("[^a]", "[^1]").replaceAll("[^my-note]", "[^2]"));
+    await using pasted = await renderText(copied!);
+    await vi.waitFor(() =>
+      expect(
+        pasted.container.querySelector("section pre:not([aria-hidden])")?.textContent,
+      ).toContain("sample()"),
+    );
+    expect(pasted.container.querySelector("section[data-footnotes]")?.textContent).toBe(
+      footnotes.textContent,
+    );
+  });
+
+  it.each([
+    ["<ul><li>Parent<ul><li>Child</li></ul></li></ul>", "- Parent\n  - Child"],
+    ["<ul><li>Intro<p>Details</p></li></ul>", "- Intro\n\n  Details"],
+    ["<ul><li>Note<blockquote>Quoted</blockquote></li></ul>", "- Note\n  > Quoted"],
+    ["<ul><li>Intro<h3>Title</h3></li></ul>", "- Intro\n  ### Title"],
+  ])("copies compact raw HTML %s with each block on its own line", async (source, copy) => {
+    setup();
+    // Raw HTML as a Markdown file preview renders it: compact tags with no line breaks.
+    await using screen = await renderText(source);
+    expect(screen.container.querySelector("li li, li p, li blockquote, li h3")).not.toBeNull();
+    const range = document.createRange();
+    range.selectNodeContents(screen.container);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    expect(chatMarkdownClipboardPayload(selection)?.text).toBe(copy);
+  });
+
+  it.each([
+    ["<blockquote>Lead<ul><li>Item</li></ul></blockquote>", "> Lead\n>\n> - Item"],
+    ["<blockquote>Lead<p>Details</p></blockquote>", "> Lead\n>\n> Details"],
+    ["<blockquote>Lead<h3>Title</h3></blockquote>", "> Lead\n>\n> ### Title"],
+  ])("copies compact raw HTML quote %s with each block on its own line", async (source, copy) => {
+    setup();
+    await using screen = await renderText(source);
+    expect(
+      screen.container.querySelector("blockquote ul, blockquote p, blockquote h3"),
+    ).not.toBeNull();
+    const range = document.createRange();
+    range.selectNodeContents(screen.container);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    expect(chatMarkdownClipboardPayload(selection)?.text).toBe(copy);
+  });
+
+  it("copies matching footnote labels from separate rendered file chunks", async () => {
+    setup();
+    const markdown = splitMarkdown(
+      `Claim[^1].\n\n<!-- ${"x".repeat(4096)} -->\n\nAgain[^note].\n\n[^1]: First.\n[^note]: Second.`,
+    );
+    expect(markdown.chunks.length).toBeGreaterThan(1);
+    await using screen = await render(
+      <div className="flex h-[600px] flex-col">
+        <ChunkedMarkdown
+          {...markdown}
+          cwd="/tmp/project"
+          relativePath="notes.md"
+          threadRef={{ environmentId: EnvironmentId.make("test"), threadId: ThreadId.make("test") }}
+          workspaceMutationId={null}
+        />
+      </div>,
+    );
+    const root = screen.container;
+    const ref = 'a[data-footnote-ref][href="#user-content-fn-2"]';
+    await vi.waitFor(() => expect(root.querySelector(ref)?.textContent).toBe("2"));
+    const anchor = root.querySelector(ref)!;
+    const note = root.querySelector(
+      'section[data-footnotes] li[id="user-content-user-content-fn-2"]',
+    )!;
+    expect(copiedMarkdown(anchor.closest("p")!.parentElement!)).toBe("Again[^2].");
+
+    const range = document.createRange();
+    const selection = window.getSelection()!;
+    range.selectNodeContents(anchor.firstChild!);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const clipboardData = new DataTransfer();
+    anchor.dispatchEvent(new ClipboardEvent("copy", { bubbles: true, clipboardData }));
+    expect(clipboardData.getData("text/plain")).toBe("[^2]");
+
+    range.selectNode(note);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    expect(chatMarkdownClipboardPayload(selection)?.text).toBe("[^2]: Second.");
+  });
+
   it("copies part of inline code without prose escapes", async () => {
     setup();
     await using screen = await renderText("Read `items[0]*_x` and a*b*c.");
@@ -593,6 +776,128 @@ describe("ChatMarkdown copy", () => {
     selection.removeAllRanges();
     selection.addRange(range);
     expect(chatMarkdownClipboardPayload(selection)?.text).toBe("items[0]*_");
+  });
+
+  it("copies an image's literal character references as text", async () => {
+    setup();
+    await using screen = await renderText(
+      'See ![Q&amp;amp;A](missing.png "Use &amp;copy; here") now.',
+    );
+    const paragraph = screen.container.querySelector("p")!;
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const text = chatMarkdownClipboardPayload(selection)?.text;
+    expect(text).toBe('See ![Q\\&amp;A](missing.png "Use \\&copy; here") now.');
+    // Pasted back, the image reads as it did.
+    await using pasted = await renderText(text!);
+    expect(pasted.container.querySelector("p")!.textContent).toBe(paragraph.textContent);
+  });
+
+  const PIXEL =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+  function copiedMarkdown(container: HTMLElement): string | undefined {
+    const paragraph = container.querySelector("p")!;
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return chatMarkdownClipboardPayload(selection)?.text;
+  }
+
+  const imageSourceCases: ReadonlyArray<{
+    readonly label: string;
+    readonly markdown: string;
+    readonly copy: string;
+    readonly pastedCopy?: string;
+    readonly target?: string;
+    readonly theme?: "dark";
+  }> = [
+    {
+      label: "a literal character reference in a file name",
+      markdown: "See ![Shot](Q&amp;amp;A.png) now.",
+      copy: "![Shot](Q&amp;amp;A.png)",
+      target: "/tmp/project/Q&amp;A.png",
+    },
+    {
+      label: "an ordinary query ampersand in a URL",
+      markdown: "See ![Shot](https://example.com/a.png?a=1&b=2) now.",
+      copy: "![Shot](https://example.com/a.png?a=1&b=2)",
+    },
+    {
+      label: "a drive path with a space and parentheses",
+      markdown: String.raw`See ![Shot](<C:\My (Shots)\a.png>) now.`,
+      copy: String.raw`![Shot](<C:\My%20(Shots)\a.png>)`,
+      target: "C:/My (Shots)/a.png",
+    },
+    {
+      label: "a non-drive backslash in a theme image",
+      theme: "dark",
+      markdown: String.raw`See <picture><source media="(prefers-color-scheme: dark)" srcset="dir\.t3\shot.png"><img src="fallback.png" alt="Shot"></picture> now.`,
+      copy: String.raw`![Shot](dir\\.t3\\shot.png)`,
+      pastedCopy: "![Shot](dir%5C.t3%5Cshot.png)",
+      target: String.raw`/tmp/project/dir\.t3\shot.png`,
+    },
+  ];
+
+  it.each(imageSourceCases)(
+    "copies $label so the pasted image keeps its source",
+    async ({ markdown, copy, pastedCopy = copy, target, theme }) => {
+      setup();
+      if (theme !== undefined) appearance.value = theme;
+      const hostImageUrl = vi.fn((_path: string) => PIXEL);
+      const renderImageMessage = (text: string) =>
+        render(
+          <HostImageUrlContext value={hostImageUrl}>
+            <ChatMarkdown cwd="/tmp/project" text={text} />
+          </HostImageUrlContext>,
+        );
+      const copyAttribute = (container: HTMLElement) =>
+        container.querySelector("[data-markdown-copy]")?.getAttribute("data-markdown-copy");
+
+      await using screen = await renderImageMessage(markdown);
+      expect(copyAttribute(screen.container)).toBe(copy);
+      expect(copiedMarkdown(screen.container)).toBe(`See ${copy} now.`);
+
+      // Pasted back, the image still points at the same file.
+      await using pasted = await renderImageMessage(`See ${copy} now.`);
+      expect(copyAttribute(pasted.container)).toBe(pastedCopy);
+      expect(copiedMarkdown(pasted.container)).toBe(`See ${pastedCopy} now.`);
+      expect(new Set(hostImageUrl.mock.calls.map(([path]) => path))).toEqual(
+        target === undefined ? new Set() : new Set([target]),
+      );
+    },
+  );
+
+  it.each([
+    "See ![a\\*b\\*c](missing.png) now.",
+    "See ![the \\`config\\` file](missing.png) now.",
+    "See ![x \\~\\~old\\~\\~ y](missing.png) now.",
+    "See ![\\_draft\\_ shot](missing.png) now.",
+    String.raw`See ![C:\Users\alice\shot_1.png](missing.png) now.`,
+    "See ![\\<https://example.com\\> and \\<dev@example.com\\>](missing.png) now.",
+    'See <img src="missing.png" alt="&amp;#10; one&#10;&#10;# two"> now.',
+    'See <img src="missing.png" alt="Shot" title="one&#13;&#10;&#13;&#10;two"> now.',
+    'See ![Shot](<> "my caption") now.',
+    "See ![costs \\$a\\$ or \\$b\\$](missing.png) now.",
+  ])("copies an image's literal Markdown as text: %s", async (source) => {
+    setup();
+    settingsOverrides.mathRenderingEnabled = true;
+    await using screen = await renderText(source);
+    const paragraph = screen.container.querySelector("p")!;
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const text = chatMarkdownClipboardPayload(selection)?.text;
+    // Pasted back, the image reads as it did.
+    await using pasted = await renderText(text!);
+    expect(pasted.container.querySelector("p")!.textContent).toBe(paragraph.textContent);
   });
 
   it.each([
@@ -668,14 +973,14 @@ describe("ChatMarkdown copy", () => {
       label: "the full table",
       from: "Name",
       to: "20",
-      text: "| Name | Role | Score |\n| --- | :---: | ---: |\n| Alice | Engineer | 10 |\n| Bob | Designer | 20 |",
+      text: "| Name | Role | Score |\n| :--- | :---: | ---: |\n| Alice | Engineer | 10 |\n| Bob | Designer | 20 |",
       cells: 9,
     },
     {
       label: "cells in one row",
       from: "Alice",
       to: "Engineer",
-      text: "| Alice | Engineer |\n| --- | :---: |",
+      text: "| Alice | Engineer |\n| :--- | :---: |",
       cells: 2,
     },
     {
@@ -683,7 +988,7 @@ describe("ChatMarkdown copy", () => {
       from: "Name",
       to: "Alice",
       skipTo: true,
-      text: "| Name | Role | Score |\n| --- | :---: | ---: |",
+      text: "| Name | Role | Score |\n| :--- | :---: | ---: |",
       cells: 3,
     },
     {
@@ -706,7 +1011,7 @@ describe("ChatMarkdown copy", () => {
       label: "cells from a middle column into the next row",
       from: "Engineer",
       to: "20",
-      text: "|  | Engineer | 10 |\n| --- | :---: | ---: |\n| Bob | Designer | 20 |",
+      text: "|  | Engineer | 10 |\n| :--- | :---: | ---: |\n| Bob | Designer | 20 |",
       cells: 6,
     },
     {
@@ -838,6 +1143,26 @@ describe("ChatMarkdown copy of file link labels", () => {
       return n.value ?? (n.children ?? []).map(label).join("");
     };
     expect(label(link)).toBe(url);
+  });
+
+  it("copies a destination with an unmatched parenthesis that parses back to the file", async () => {
+    setup();
+    const url = "file:///home/me/a(b/page.tsx";
+    await using screen = await renderText(`See <${url}> here`, {
+      className: "user-message-markdown",
+      lineBreaks: true,
+      parseRawHtml: false,
+      extensions: { userMessage: true, leadingWhitespace: true },
+    });
+    const copy = screen.container
+      .querySelector("[data-markdown-copy]")
+      ?.getAttribute("data-markdown-copy");
+    type Node = { tagName?: string; properties?: { href?: unknown }; children?: Node[] };
+    const hrefs = (node: Node): unknown[] =>
+      node.tagName === "a" ? [node.properties?.href] : (node.children ?? []).flatMap(hrefs);
+    expect(hrefs(markdownTree(copy ?? "", { singleTilde: false }) as Node)).toEqual([
+      "/home/me/a(b/page.tsx",
+    ]);
   });
 });
 

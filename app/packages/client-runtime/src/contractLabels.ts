@@ -165,17 +165,13 @@ function managedCapabilityDeniedMessage(
     case "connect":
       return resolve(msg`${{ organization }}'s policy does not allow T3 Connect.`);
     case "webhookTasks":
-      return resolve(
-        msg`${{ organization }}'s policy does not allow webhook tasks.`,
-      );
+      return resolve(msg`${{ organization }}'s policy does not allow webhook tasks.`);
     case "worktreeLayoutCommands":
       return resolve(
         msg`${{ organization }}’s policy does not allow project worktree layout commands.`,
       );
     case "browserCookieImport":
-      return resolve(
-        msg`${{ organization }}'s policy does not allow importing browser cookies.`,
-      );
+      return resolve(msg`${{ organization }}'s policy does not allow importing browser cookies.`);
   }
 }
 
@@ -190,6 +186,10 @@ export function managedCapabilityDenial(
     ? managedCapabilityDeniedMessage(summary.organization, capability, resolve)
     : undefined;
 }
+
+export const backgroundCompactionDescription = msg(
+  "Prepare context while the agent works, so compacting it pauses the agent only briefly.",
+);
 
 const BROWSER_IMPORT_FAILURE_MESSAGES: Record<BrowserImportFailureReason, string> = {
   notInstalled: msg("Not installed on this machine."),

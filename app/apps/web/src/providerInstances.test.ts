@@ -374,9 +374,9 @@ describe("getDefaultProviderInstanceModel", () => {
       }),
     ];
 
-    expect(
-      getDefaultProviderInstanceModel(providers, ProviderInstanceId.make("pi_team")),
-    ).toBe("claude-opus-4-8");
+    expect(getDefaultProviderInstanceModel(providers, ProviderInstanceId.make("pi_team"))).toBe(
+      "claude-opus-4-8",
+    );
   });
 });
 
@@ -395,12 +395,11 @@ describe("resolveDefaultProviderModelSelection", () => {
       }),
     ];
 
-      expect(resolveDefaultProviderModelSelection(providers, null)).toEqual({
-        instanceId,
-        model: modelSlug,
-      });
-    },
-  );
+    expect(resolveDefaultProviderModelSelection(providers, null)).toEqual({
+      instanceId,
+      model: modelSlug,
+    });
+  });
 
   it("preserves a valid stored selection including its options", () => {
     const providers = [

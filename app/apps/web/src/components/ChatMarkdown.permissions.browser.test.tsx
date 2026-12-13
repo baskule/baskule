@@ -8,7 +8,6 @@ import {
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
 import { useRightPanelStore } from "../rightPanelStore";
@@ -67,7 +66,6 @@ vi.mock(import("../state/server"), async (original) => {
 });
 vi.mock(import("../state/entities"), async (original) => ({
   ...(await original()),
-
   useProjects: (() => [{ id: projectId, environmentId: threadRef.environmentId }]) as never,
 }));
 vi.mock(import("../remoteOpen"), async (original) => ({
@@ -87,6 +85,7 @@ vi.mock(import("../localApi"), async (original) => ({
       shell: { openExternal: state.openExternal },
     }) as never,
 }));
+vi.mock(import("./files/useFileDownload"), () => ({ useFileDownload: () => state.download }));
 
 import ChatMarkdown from "./ChatMarkdown";
 
@@ -173,4 +172,26 @@ it("removes host actions after revocation while keeping file preview and copying
   await act(async () => screen.anchor().click());
   expect(state.openFile).toHaveBeenCalledWith(threadRef, "docs/readme.md", undefined);
   expect(state.openEditor).not.toHaveBeenCalled();
+});
+
+it("copies a file link path over plain http, which has no async clipboard", async () => {
+  using _setup = setup();
+  await using screen = await renderMarkdown("[Readme](docs/readme.md)");
+  const original = Object.getOwnPropertyDescriptor(Navigator.prototype, "clipboard");
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  const copied: string[] = [];
+  const execCommand = vi.spyOn(document, "execCommand").mockImplementation(() => {
+    copied.push((document.activeElement as HTMLTextAreaElement).value);
+    return true;
+  });
+  try {
+    state.choose.mockResolvedValue("copy-full");
+    await screen.openContextMenu();
+    await vi.waitFor(() => expect(copied).toEqual(["/work/docs/readme.md"]));
+    expect(execCommand).toHaveBeenCalledWith("copy");
+  } finally {
+    execCommand.mockRestore();
+    Reflect.deleteProperty(navigator, "clipboard");
+    if (original) Object.defineProperty(Navigator.prototype, "clipboard", original);
+  }
 });

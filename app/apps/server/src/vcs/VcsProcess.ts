@@ -39,6 +39,8 @@ export interface VcsProcessInput {
   readonly maxOutputBytes?: number;
   readonly outputMode?: ProcessRunner.ProcessRunInput["outputMode"];
   readonly appendTruncationMarker?: boolean;
+  /** Calls that share a key run at most `limit` at a time. */
+  readonly concurrency?: { readonly key: string; readonly limit: number };
 }
 
 export interface VcsProcessOutput {
@@ -232,6 +234,16 @@ export const make = Effect.gen(function* () {
   const vcsProcesses = yield* Semaphore.make(VCS_PROCESS_CONCURRENCY);
   const nonGitProcesses = yield* Semaphore.make(NON_GIT_PROCESS_CONCURRENCY);
   const backgroundProcesses = yield* Semaphore.make(NON_GIT_PROCESS_CONCURRENCY - 1);
+  const keyedProcesses = new Map<string, Semaphore.Semaphore>();
+  const keyedPermit = (concurrency: NonNullable<VcsProcessInput["concurrency"]>) => {
+    let semaphore = keyedProcesses.get(concurrency.key);
+    if (semaphore === undefined) {
+      semaphore = Semaphore.makeUnsafe(concurrency.limit);
+      keyedProcesses.set(concurrency.key, semaphore);
+    }
+    return semaphore.withPermits(1);
+  };
+
   const spawn = Effect.fn("VcsProcess.spawn")(function* (
     input: VcsProcessInput,
     baseError: VcsProcessErrorContext,
@@ -411,10 +423,11 @@ export const make = Effect.gen(function* () {
       );
     }
     const shared = input.command === "git" ? bounded : nonGitProcesses.withPermits(1)(bounded);
+    const keyed = input.concurrency === undefined ? shared : keyedPermit(input.concurrency)(shared);
     // Taken first, so a background call still waiting holds no permit another call needs.
     return yield* input.command !== "git" && (yield* Background)
-      ? backgroundProcesses.withPermits(1)(shared)
-      : shared;
+      ? backgroundProcesses.withPermits(1)(keyed)
+      : keyed;
   });
 
   return VcsProcess.of({ run });

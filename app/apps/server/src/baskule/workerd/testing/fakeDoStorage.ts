@@ -1,6 +1,5 @@
 // baskule: an in-memory stand-in for Durable Object `ctx.storage` (SQL + transaction + alarm),
 // on node:sqlite, with the limits DO SQLite enforces in workerd v1.20261202.1 (see doSqlClient.ts).
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeSqlite from "node:sqlite";
 
 import { MAX_BOUND_PARAMETERS, MAX_COMPOUND_TERMS, type DoSqlCursor } from "../doSqlClient.ts";

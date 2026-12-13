@@ -1029,9 +1029,11 @@ function DeviceIntegrationControls({
             {...searchableSetting("device-platform-support")}
             description={
               connectedEnvironments.length > 1
-                ? gt`Status for ${{ value1: connectedEnvironments.find(
-                        (environment) => environment.environmentId === environmentId,
-                      )?.label }}. Select an environment to inspect its simulator support.`
+                ? gt`Status for ${{
+                    value1: connectedEnvironments.find(
+                      (environment) => environment.environmentId === environmentId,
+                    )?.label,
+                  }}. Select an environment to inspect its simulator support.`
                 : undefined
             }
             status={

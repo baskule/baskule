@@ -20,6 +20,7 @@ import * as Stream from "effect/Stream";
 import { FetchHttpClient } from "effect/http";
 import { useSyncExternalStore } from "react";
 
+import { closeThreadPopoutsOutside } from "../threadPopoutStore";
 import type { BaskuleMe, BaskuleSpace } from "./api";
 import { spaceBaseUrl } from "./api";
 import { takeStartupSpace } from "./startup";
@@ -206,6 +207,16 @@ const buildRegistrations = (me: BaskuleMe | null) =>
         return;
       }
 
+      // Every space with an open chat has a known environment, so what is not listed here was left.
+      closeThreadPopoutsOutside(
+        new Set(
+          spaces.flatMap((space) => {
+            const environmentId = environmentIdBySpace.get(space.id);
+            return environmentId === undefined ? [] : [environmentId];
+          }),
+        ),
+      );
+
       const origin = window.location.origin;
       const socketOrigin = window.desktopBridge?.getBaskuleServer?.() ?? origin;
       // Leave room for app requests while several cold spaces are starting.
@@ -234,12 +245,15 @@ const buildRegistrations = (me: BaskuleMe | null) =>
           const startup = takeStartupSpace(space.id);
           const earlyDescriptor = startup
             ? yield* Effect.promise(() => startup.descriptor).pipe(
-                Effect.flatMap(Schema.decodeUnknownEffect(Schema.toCodecJson(ExecutionEnvironmentDescriptor))),
+                Effect.flatMap(
+                  Schema.decodeUnknownEffect(Schema.toCodecJson(ExecutionEnvironmentDescriptor)),
+                ),
                 Effect.orElseSucceed(() => undefined),
               )
             : undefined;
           const descriptor = earlyDescriptor ?? (yield* resolveDescriptor(origin, space, slots));
-          const shell = earlyDescriptor && startup ? yield* Effect.promise(() => startup.shell) : undefined;
+          const shell =
+            earlyDescriptor && startup ? yield* Effect.promise(() => startup.shell) : undefined;
           environmentIdBySpace.set(space.id, descriptor.environmentId);
           emit(descriptor, shell);
         }),

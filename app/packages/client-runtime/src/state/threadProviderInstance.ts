@@ -1,7 +1,4 @@
-import {
-  type EnvironmentId,
-  type ProviderDriverKind,
-} from "@t3tools/contracts";
+import { type EnvironmentId, type ProviderDriverKind } from "@t3tools/contracts";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 import {

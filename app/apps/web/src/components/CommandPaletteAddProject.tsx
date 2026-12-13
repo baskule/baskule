@@ -8,7 +8,6 @@ import { Button } from "./ui/button";
 import { Kbd, KbdGroup } from "./ui/kbd";
 import { PickerRowContent } from "./ui/picker-row-content";
 
-
 /** The input's trailing submit button for the add-project, clone, and new-project flows. */
 export function CommandPaletteSubmitButton(props: {
   readonly id: string;

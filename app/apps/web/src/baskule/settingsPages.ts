@@ -7,6 +7,7 @@ import {
   ArchiveIcon,
   BlocksIcon,
   ChartNoAxesColumnIcon,
+  FlaskConicalIcon,
   KeyRoundIcon,
   LanguagesIcon,
   MonitorDownIcon,
@@ -14,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { isElectron } from "../env";
 import type { BaskuleMe } from "./api";
 import { BASKULE_HOSTED } from "./flags";
 
@@ -25,6 +27,7 @@ export type BaskuleSettingsPath =
   | "/settings/desktop"
   | "/settings/password"
   | "/settings/general"
+  | "/settings/labs"
   | "/settings/archived";
 
 export interface BaskuleSettingsSection {
@@ -35,6 +38,8 @@ export interface BaskuleSettingsSection {
   readonly icon: LucideIcon;
   /** Needs the hosted multi-user build. */
   readonly hosted?: boolean;
+  /** Needs the desktop app. */
+  readonly desktop?: boolean;
   /** Listed only for people it applies to; the page itself still opens. */
   readonly listed?: (me: BaskuleMe) => boolean;
 }
@@ -94,6 +99,13 @@ const SECTIONS: ReadonlyArray<BaskuleSettingsSection> = [
     icon: LanguagesIcon,
   },
   {
+    path: "/settings/labs",
+    label: msg("Labs"),
+    description: msg("Features still settling in."),
+    icon: FlaskConicalIcon,
+    desktop: true, // Thread windows are the only option a person can set here.
+  },
+  {
     path: "/settings/archived",
     label: msg("Archived chats"),
     description: msg("Chats you archived. Unarchive one to bring it back to the sidebar."),
@@ -101,7 +113,9 @@ const SECTIONS: ReadonlyArray<BaskuleSettingsSection> = [
   },
 ];
 
-const AVAILABLE = SECTIONS.filter((section) => BASKULE_HOSTED || !section.hosted);
+const AVAILABLE = SECTIONS.filter(
+  (section) => (BASKULE_HOSTED || !section.hosted) && (isElectron || !section.desktop),
+);
 
 export function isBaskuleSettingsPage(pathname: string): boolean {
   return AVAILABLE.some((section) => section.path === pathname);

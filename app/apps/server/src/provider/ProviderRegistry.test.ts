@@ -686,6 +686,48 @@ it.layer(
       );
     });
 
+    it("keeps a cached select default when a model reports the same choices without one", () => {
+      const thoughtLevel = (currentValue?: string) => ({
+        id: "thought_level",
+        label: "Thinking Level",
+        type: "select" as const,
+        options: [
+          { id: "low", label: "low" },
+          { id: "high", label: "high" },
+        ],
+        ...(currentValue ? { currentValue } : {}),
+      });
+      const provider = (currentValue?: string) =>
+        ({
+          instanceId: ProviderInstanceId.make("tertiary"),
+          driver: ProviderDriverKind.make("tertiary"),
+          status: "ready",
+          enabled: true,
+          installed: true,
+          auth: { status: "authenticated" },
+          checkedAt: "2026-12-08T00:00:00.000Z",
+          version: "1.0.0",
+          models: [
+            {
+              slug: "model-b",
+              name: "Model B",
+              isCustom: false,
+              capabilities: createModelCapabilities({
+                optionDescriptors: [thoughtLevel(currentValue)],
+              }),
+            },
+          ],
+          slashCommands: [],
+          skills: [],
+        }) satisfies ServerProvider;
+
+      const merged = ProviderRegistry.mergeProviderSnapshot(provider("high"), provider());
+
+      assert.deepStrictEqual(merged.models[0]?.capabilities?.optionDescriptors, [
+        thoughtLevel("high"),
+      ]);
+    });
+
     it("does not bring back models the installed CLI is too old to run", () => {
       const pendingProvider = {
         instanceId: ProviderInstanceId.make("tertiary"),
@@ -953,7 +995,10 @@ it.layer(
         emptyCatalogProvider,
       );
       assert.deepStrictEqual(mergedEmptyCatalog.models, [...previousProvider.models]);
-      const unauthenticated = { ...emptyCatalogProvider, auth: { status: "unauthenticated" } } as const;
+      const unauthenticated = {
+        ...emptyCatalogProvider,
+        auth: { status: "unauthenticated" },
+      } as const;
       assert.deepStrictEqual(
         ProviderRegistry.mergeProviderSnapshot(previousProvider, unauthenticated).models,
         [],
@@ -2666,10 +2711,7 @@ it.layer(
         }),
       } satisfies ServerSettingsModule.ServerSettingsService["Service"];
       const dependencies = yield* Layer.build(
-        Layer.mergeAll(
-          SqlitePersistence.layerMemory,
-          ServerSecretStore.layer,
-        ).pipe(
+        Layer.mergeAll(SqlitePersistence.layerMemory, ServerSecretStore.layer).pipe(
           Layer.provideMerge(
             Layer.succeed(ServerSettingsModule.ServerSettingsService, serverSettings),
           ),

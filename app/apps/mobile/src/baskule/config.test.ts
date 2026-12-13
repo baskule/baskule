@@ -52,7 +52,9 @@ describe("parseConnectTarget", () => {
       code: "abc",
     });
     expect(
-      parseConnectTarget("baskule-dev://connect?server=https%3A%2F%2Fbaskule.example%3A8443&code=xyz"),
+      parseConnectTarget(
+        "baskule-dev://connect?server=https%3A%2F%2Fbaskule.example%3A8443&code=xyz",
+      ),
     ).toEqual({ kind: "code", serverUrl: "https://baskule.example:8443", code: "xyz" });
     expect(parseConnectTarget("https://baskule.example/invite#token=t0k")).toEqual({
       kind: "invitation",

@@ -1,5 +1,5 @@
 import { AudioPreview } from "../files/AudioPreview";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { RegistryContext } from "@effect/atom-react";
 import {
   CheckpointId,
@@ -29,6 +29,7 @@ import {
 } from "react";
 import * as DateTime from "effect/DateTime";
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import "~/index.css";
@@ -241,7 +242,13 @@ function v2Item(type: string, fields: Record<string, unknown>) {
   } as never;
 }
 
+// baskule: tool calls are hidden by default; these tests cover how the rows look when shown.
+function showToolCalls() {
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, toolCallVisibility: "showAll" });
+}
+
 async function renderElement(element: ReactElement, options: { router?: false } = {}) {
+  showToolCalls();
   const container = document.createElement("div");
   container.style.cssText = "height: 1200px; width: 900px; display: flex; flex-direction: column;";
   const screen = await render(element, { container, ...options });
@@ -335,70 +342,57 @@ it("opens Edit on the first destination prompt and only offers a conversation re
 });
 
 describe("MessagesTimeline work rows", () => {
-  it.each([
-    { targetEnvironment: ENVIRONMENT_ID, href: `/${ENVIRONMENT_ID}/older-thread`, refresh: true },
-    {
-      targetEnvironment: "linked-machine",
-      href: `/linked/${ENVIRONMENT_ID}/linked-machine/older-thread`,
-      refresh: false,
-    },
-  ])(
-    "links a thread read using its recorded title and environment",
-    async ({ targetEnvironment, href, refresh }) => {
-      setup();
-      const titles = Atom.make<AsyncResult.AsyncResult<Record<ThreadId, string>, never>>(
-        AsyncResult.initial(),
-      );
-      const registry = AtomRegistry.make();
-      using _registry = { [Symbol.dispose]: () => registry.dispose() };
-      environmentQuery.titles = titles;
-      environmentQuery.titleEnvironments = [];
-      onTestFinished(() => {
-        environmentQuery.titles = null;
-      });
-      const projectedItem = v2Item("dynamic_tool", {
-        runId: null,
-        toolName: "mcp__t3-code__t3_thread_read",
-        input: { threadId: "older-thread" },
-        output: {
-          thread: {
-            threadId: "older-thread",
-            title: "Recorded title",
-            link: `[Recorded title](t3-thread://v2/${targetEnvironment}/older-thread)`,
-          },
+  it("links a thread read using its recorded title and environment", async () => {
+    const href = `/${ENVIRONMENT_ID}/older-thread`;
+    setup();
+    const titles = Atom.make<AsyncResult.AsyncResult<Record<ThreadId, string>, never>>(
+      AsyncResult.initial(),
+    );
+    const registry = AtomRegistry.make();
+    using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    environmentQuery.titles = titles;
+    environmentQuery.titleEnvironments = [];
+    onTestFinished(() => {
+      environmentQuery.titles = null;
+    });
+    const projectedItem = v2Item("dynamic_tool", {
+      runId: null,
+      toolName: "mcp__t3-code__t3_thread_read",
+      input: { threadId: "older-thread" },
+      output: {
+        thread: {
+          threadId: "older-thread",
+          title: "Recorded title",
+          link: `[Recorded title](t3-thread://v2/${ENVIRONMENT_ID}/older-thread)`,
         },
-        outputOmitted: true,
-        updatedAt: DateTime.makeUnsafe(CREATED_AT),
-      });
-      const entries = deriveTimelineEntriesFromVisibleTurnItems({
-        visibleTurnItems: [projectedItem],
-        optimisticMessages: [],
-      });
-      const props = baseProps();
-      await using screen = await renderElement(
-        <RegistryContext value={registry}>
-          <MessagesTimeline {...props} timelineEntries={entries} />
-        </RegistryContext>,
-      );
-      await expect
-        .element(screen.getByRole("link", { name: "Recorded title" }))
-        .toHaveAttribute("href", href);
-      if (refresh) {
-        expect(new Set(environmentQuery.titleEnvironments)).toEqual(new Set([targetEnvironment]));
-        await act(() =>
-          registry.set(
-            titles,
-            AsyncResult.success({ [ThreadId.make("older-thread")]: "Current title" }),
-          ),
-        );
-        await expect
-          .element(screen.getByRole("link", { name: "Current title" }))
-          .toHaveAttribute("href", href);
-      } else {
-        expect(environmentQuery.titleEnvironments).toEqual([]);
-      }
-    },
-  );
+      },
+      outputOmitted: true,
+      updatedAt: DateTime.makeUnsafe(CREATED_AT),
+    });
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [projectedItem],
+      optimisticMessages: [],
+    });
+    const props = baseProps();
+    await using screen = await renderElement(
+      <RegistryContext value={registry}>
+        <MessagesTimeline {...props} timelineEntries={entries} />
+      </RegistryContext>,
+    );
+    await expect
+      .element(screen.getByRole("link", { name: "Recorded title" }))
+      .toHaveAttribute("href", href);
+    expect(new Set(environmentQuery.titleEnvironments)).toEqual(new Set([ENVIRONMENT_ID]));
+    await act(() =>
+      registry.set(
+        titles,
+        AsyncResult.success({ [ThreadId.make("older-thread")]: "Current title" }),
+      ),
+    );
+    await expect
+      .element(screen.getByRole("link", { name: "Current title" }))
+      .toHaveAttribute("href", href);
+  });
 
   it("keeps following a streaming turn after a heading is expanded at the bottom", async () => {
     const props = { ...baseProps(), isWorking: true };
@@ -414,6 +408,7 @@ describe("MessagesTimeline work rows", () => {
       work("work-step", { runId, label: "Ran check", tone: "tool" }),
       message("Done", { role: "assistant", runId }, "final"),
     ];
+    showToolCalls();
     await using screen = await render(<MessagesTimeline {...props} timelineEntries={entries} />, {
       container,
     });
@@ -470,7 +465,11 @@ describe("MessagesTimeline work rows", () => {
       const tasks = [
         task("original", "interrupted", "Old interrupted progress"),
         task("continued", "completed", "Final implementation report"),
-        task("follow-up", "completed", "Follow-up explanation"),
+        task(
+          "follow-up",
+          "completed",
+          "## Follow-up\n**Result:** `#` starts a comment in <Config>",
+        ),
       ];
       using _threadAtom = vi.spyOn(environmentThreadDetails, "threadAtom").mockReturnValue(
         Atom.make({
@@ -499,7 +498,8 @@ describe("MessagesTimeline work rows", () => {
       );
       if (source === "delegated") {
         expect(screen.text()).toContain("Final implementation report");
-        expect(screen.text()).toContain("Follow-up explanation");
+        // A result is Markdown: the row shows its text, and text that is not syntax stays.
+        expect(screen.text()).toContain("Follow-up Result: # starts a comment in <Config>");
         expect(screen.text()).not.toContain("Old interrupted progress");
         await click(screen.buttons("Open Simplify delivery")[0]!);
         // A subagent's card says how it was clicked, so it opens beside the thread or in its place.
@@ -512,6 +512,50 @@ describe("MessagesTimeline work rows", () => {
       }
     },
   );
+
+  it("keeps a subagent group's disclosure per thread when a fork shares its rows", async () => {
+    setup();
+    using _threadAtom = vi
+      .spyOn(environmentThreadDetails, "threadAtom")
+      .mockReturnValue(Atom.make({ projection: { subagents: [] } }) as never);
+    const subagent = (id: string) =>
+      ({
+        id,
+        kind: "event",
+        createdAt: CREATED_AT,
+        projectedItem: v2Item("subagent", {
+          id,
+          status: "running",
+          subagentId: id,
+          origin: "app_owned",
+          driver: "pi",
+          providerInstanceId: "pi",
+          childThreadId: `${id}-thread`,
+          prompt: `Inspect ${id}`,
+          result: null,
+        }),
+      }) as Entry;
+    const props = baseProps();
+    const parent = props.routeThreadKey;
+    const fork = `${parent}-fork`;
+    const timeline = (routeThreadKey: string) => (
+      <MessagesTimeline
+        {...props}
+        routeThreadKey={routeThreadKey}
+        timelineEntries={[subagent("child-a"), subagent("child-b")]}
+      />
+    );
+    await using screen = await renderElement(timeline(parent));
+    const group = screen.getByRole("button", { name: "2 subagents" });
+    await group.click();
+    await expect.element(group).toHaveAttribute("aria-expanded", "true");
+
+    await screen.rerender(timeline(fork));
+    await expect.element(group).toHaveAttribute("aria-expanded", "false");
+
+    await screen.rerender(timeline(parent));
+    await expect.element(group).toHaveAttribute("aria-expanded", "true");
+  });
 
   it("wraps fetched file reads and highlights more lines as they scroll into view", async () => {
     setup();
@@ -1190,6 +1234,66 @@ describe("MessagesTimeline citations", () => {
       .element(screen.getByRole("button", { name: "Scroll to end" }))
       .not.toBeInTheDocument();
   });
+
+  it("shows Scroll to end after a text selection drag scrolls the timeline up", async () => {
+    setup();
+    const routeThreadKey = `environment-local:thread-select-${Math.random().toString(36).slice(2)}`;
+    const entries = Array.from({ length: 16 }, (_, index) => [
+      message(`Question ${index}`, {}, `select-user-${index}`),
+      message(`Answer ${index} `.repeat(40), { role: "assistant" }, `select-assistant-${index}`),
+    ]).flat();
+    await using screen = await renderElement(
+      <CitationFollowTimeline
+        entries={entries}
+        routeThreadKey={routeThreadKey}
+        citationRequest={null}
+      />,
+    );
+    const viewport = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+    const distanceFromEnd = () =>
+      viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+    await vi.waitFor(() => {
+      expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight * 3);
+      expect(distanceFromEnd()).toBeLessThanOrEqual(2);
+    });
+    const lastAnswer = screen.container.querySelector<HTMLElement>(
+      '[data-timeline-row-id="entry-select-assistant-15"]',
+    )!;
+    const answerBox = lastAnswer.getBoundingClientRect();
+    const box = viewport.getBoundingClientRect();
+    const x = Math.round(answerBox.left + 60);
+    const startY = Math.round(Math.min(answerBox.bottom, box.bottom) - 30);
+    const mouse = (
+      type: "mousePressed" | "mouseMoved" | "mouseReleased",
+      y: number,
+      buttons: number,
+    ) =>
+      cdp().send("Input.dispatchMouseEvent", {
+        type,
+        x,
+        y,
+        button: "left",
+        buttons,
+        clickCount: 1,
+      });
+    await mouse("mousePressed", startY, 1);
+    await mouse("mouseMoved", startY - 20, 1);
+    // Holding the drag above the viewport makes the browser scroll the selection into history.
+    let step = 0;
+    await vi.waitFor(
+      async () => {
+        step += 1;
+        await mouse("mouseMoved", Math.max(1, Math.round(box.top) - 30 - (step % 2)), 1);
+        expect(distanceFromEnd()).toBeGreaterThan(viewport.clientHeight * 2);
+      },
+      { timeout: 5_000, interval: 50 },
+    );
+    await mouse("mouseReleased", Math.max(1, Math.round(box.top) - 30), 0);
+    expect(distanceFromEnd()).toBeGreaterThan(viewport.clientHeight);
+    expect(String(getSelection()).length).toBeGreaterThan(0);
+
+    await expect.element(screen.getByRole("button", { name: "Scroll to end" })).toBeVisible();
+  });
 });
 
 describe("MessagesTimeline automation prompts", () => {
@@ -1214,7 +1318,6 @@ describe("MessagesTimeline automation prompts", () => {
 });
 
 const SENDER_THREAD_ID = ThreadId.make("thread-sender");
-const AGENT_MESSAGE = "Review finished\n\nThe migration drops the index before backfilling it.";
 
 describe("MessagesTimeline agent messages", () => {
   it("reveals a find match inside a folded agent message", async () => {
@@ -1237,6 +1340,10 @@ describe("MessagesTimeline agent messages", () => {
     expect(range.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       body.getBoundingClientRect().bottom,
     );
+    // The find ::highlight rules match only under this marker.
+    expect(
+      range.startContainer.parentElement?.closest("[data-thread-find-highlights]"),
+    ).not.toBeNull();
   });
 });
 

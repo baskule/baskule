@@ -139,7 +139,7 @@ export interface Download {
   readonly version: string;
 }
 
-// @effect-diagnostics-next-line extendsNativeError:off -- This Promise/React API error is converted at Effect callers, and native clients inspect its HTTP status.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- This Promise/React API error is converted at Effect callers, and native clients inspect its HTTP status.
 export class BaskuleApiError extends Error {
   readonly status: number;
   readonly code: string | null;
@@ -280,20 +280,24 @@ export async function request<T>(
   let response: Response;
   try {
     const initial = method === "GET" ? takeStartupMe(path) : undefined;
-    response = (await initial) ?? await fetch(path, {
-      method,
-      ...(signal ? { signal } : {}),
-      credentials: "same-origin",
-      headers:
-        body === undefined
-          ? { accept: "application/json" }
-          : {
-              accept: "application/json",
-              "content-type":
-                body instanceof Blob ? body.type || "application/octet-stream" : "application/json",
-            },
-      ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }),
-    });
+    response =
+      (await initial) ??
+      (await fetch(path, {
+        method,
+        ...(signal ? { signal } : {}),
+        credentials: "same-origin",
+        headers:
+          body === undefined
+            ? { accept: "application/json" }
+            : {
+                accept: "application/json",
+                "content-type":
+                  body instanceof Blob
+                    ? body.type || "application/octet-stream"
+                    : "application/json",
+              },
+        ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }),
+      }));
   } catch {
     signal?.throwIfAborted();
     throw new BaskuleApiError(

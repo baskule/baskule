@@ -56,7 +56,9 @@ export function getBaskuleVoiceTranscriber(): VoiceTranscriber | null {
             if (file.size > BASKULE_TRANSCRIPTION_MAX_BYTES) {
               throw new VoiceTranscriptionError({
                 code: "transcription-failed",
-                message: resolveMessage(msg("The recording is too large. Try a shorter recording.")),
+                message: resolveMessage(
+                  msg("The recording is too large. Try a shorter recording."),
+                ),
               });
             }
             const audio = await file.arrayBuffer();
@@ -64,7 +66,9 @@ export function getBaskuleVoiceTranscriber(): VoiceTranscriber | null {
             if (audio.byteLength === 0 || audio.byteLength > BASKULE_TRANSCRIPTION_MAX_BYTES) {
               throw new VoiceTranscriptionError({
                 code: "transcription-failed",
-                message: resolveMessage(msg("The recording is empty or too large. Try recording again.")),
+                message: resolveMessage(
+                  msg("The recording is empty or too large. Try recording again."),
+                ),
               });
             }
             const response = await fetch(`${captured.serverUrl}/api/baskule/transcriptions`, {
@@ -84,7 +88,11 @@ export function getBaskuleVoiceTranscriber(): VoiceTranscriber | null {
                 code: "transcription-failed",
                 message:
                   response.status === 429
-                    ? resolveMessage(msg("Voice input is busy or your usage limit has been reached. Try again later."))
+                    ? resolveMessage(
+                        msg(
+                          "Voice input is busy or your usage limit has been reached. Try again later.",
+                        ),
+                      )
                     : response.status === 404
                       ? resolveMessage(msg("Voice input has been disabled on this server."))
                       : resolveMessage(msg("Could not transcribe the recording. Try again.")),
@@ -98,7 +106,9 @@ export function getBaskuleVoiceTranscriber(): VoiceTranscriber | null {
             if (isVoiceTranscriptionError(error)) throw error;
             throw new VoiceTranscriptionError({
               code: "transcription-failed",
-              message: resolveMessage(msg("Could not transcribe the recording. Check your connection and try again.")),
+              message: resolveMessage(
+                msg("Could not transcribe the recording. Check your connection and try again."),
+              ),
               cause: error,
             });
           } finally {

@@ -257,7 +257,10 @@ export function start(configuration: PreviewStreamConfiguration) {
     const height = Math.round((interactive ? next.height : side) * ratio);
     if (cap && cap.width >= width && cap.height >= height) return;
     cap = { width: Math.max(width, cap?.width ?? 0), height: Math.max(height, cap?.height ?? 0) };
-    connect();
+    // Reconnecting makes this a new viewer and drops the control it holds, so the native client
+    // changes the open connection and asks for a reconnect only when the server cannot.
+    if (client) post({ type: "frameCap", binding, ...cap });
+    else connect();
   };
   const observer = new ResizeObserver(() => {
     if (resizeTimer !== null) clearTimeout(resizeTimer);

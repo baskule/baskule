@@ -12,6 +12,7 @@ import {
 import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
+  PROVIDER_DISPLAY_NAMES,
   type ProviderAuthResponse,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -22,6 +23,7 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { m } from "../../i18n/messages";
 
+import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
@@ -216,7 +218,8 @@ function ProviderAccount({
       />
     );
   }
-  const name = provider.displayName ?? provider.driver;
+  const providerName = PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver;
+  const name = provider.displayName ?? providerName;
   const email = signedIn && !active && provider.enabled ? provider.auth.email?.trim() : undefined;
   const methods = state?.methods ?? [];
   // The status line says why a provider that is missing or turned off can't sign in.
@@ -404,7 +407,17 @@ function ProviderAccount({
             : "min-h-16 flex-row items-center gap-3 px-4 py-3"
         }
       >
-        <ProviderAccountSummary key={email} name={name} status={status} email={email} />
+        <View className="min-w-0 shrink grow flex-row items-center gap-3">
+          <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={22} />
+          <ProviderAccountSummary
+            key={email}
+            name={name}
+            status={
+              name === providerName ? status : [providerName, status].filter(Boolean).join(" · ")
+            }
+            email={email}
+          />
+        </View>
         {trailing}
       </View>
       {interaction?.type === "deviceCode" ||

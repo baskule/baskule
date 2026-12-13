@@ -55,6 +55,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ArrowLeftIcon,
+  BotIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -92,7 +93,6 @@ import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
-
 import { namedClipboardTarget, writeTextToClipboard } from "../hooks/useCopyToClipboard";
 import { moveDraftToProject } from "../lib/moveDraftToProject";
 import {
@@ -128,7 +128,14 @@ import {
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "../state/environments";
-import { useProjects, useVisibleThreadShells, waitForProject } from "../state/entities";
+import {
+  useDescendantSubagentShells,
+  useProjects,
+  useQuietThreadProjection,
+  useVisibleThreadShells,
+  waitForProject,
+} from "../state/entities";
+import { hasAnyThreadSubagents } from "@t3tools/client-runtime/state/thread-subagents";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
 import {
   appendBrowsePathSegment,
@@ -150,7 +157,6 @@ import {
   useCommandPalettePopupMount,
   useCommandPaletteStore,
 } from "../commandPaletteStore";
-
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -520,6 +526,12 @@ function OpenCommandPaletteDialog(props: {
   );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const providersByEnvironment = useEnvironmentProviders();
+  const activeThreadRefForSubagents = activeThread
+    ? scopeThreadRef(activeThread.environmentId, activeThread.id)
+    : null;
+  const activeThreadProjection =
+    useQuietThreadProjection(activeThreadRefForSubagents)?.projection ?? null;
+  const activeDescendantSubagentShells = useDescendantSubagentShells(activeThreadRefForSubagents);
   const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
   const currentView = viewStack.at(-1)?.view ?? null;
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
@@ -591,6 +603,13 @@ function OpenCommandPaletteDialog(props: {
     }
     return true;
   };
+  const openProjectNewThread = (projectRef: ScopedProjectRef) => {
+    const group =
+      addProjectDraftId === null
+        ? undefined
+        : useComposerDraftStore.getState().getDraftSession(addProjectDraftId)?.group;
+    return group ? handleNewThread(projectRef, { group }) : handleNewThread(projectRef);
+  };
   const openSyncedProject = async (
     projectRef: ScopedProjectRef,
     project: EnvironmentProject | null,
@@ -599,7 +618,7 @@ function OpenCommandPaletteDialog(props: {
     if (!projectOpen.isCurrent()) return;
     if (project !== null && (await moveDraftToAddedProject(project, projectOpen.pathname))) return;
     if (router.latestLocation.pathname === projectOpen.pathname) {
-      await handleNewThread(projectRef);
+      await openProjectNewThread(projectRef);
     }
   };
   const openAddedProject = async (
@@ -1455,6 +1474,28 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  if (activeThread != null) {
+    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    const hasSubagents =
+      activeThread.pendingBackgroundTasks.some((task) => task.kind === "subagent") ||
+      (activeThread.runningSubagentCount ?? 0) > 0 ||
+      hasAnyThreadSubagents({
+        currentThreadId: activeThread.id,
+        projection: activeThreadProjection,
+        shells: activeDescendantSubagentShells,
+      });
+    actionItems.push({
+      kind: "action",
+      value: "action:open-thread-subagents",
+      searchTerms: ["subagents", "agents", "lineage", "delegated", "children", "panel"],
+      title: gt`Show subagents`,
+      disabled: !hasSubagents,
+      icon: <BotIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useRightPanelStore.getState().open(threadRef, "subagents");
+      },
+    });
+  }
   if (activeThread !== null && canShareActiveThreadWithGuest) {
     const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
     actionItems.push({
@@ -1893,7 +1934,7 @@ function OpenCommandPaletteDialog(props: {
         });
       } else {
         const navigationResult = await settlePromise(() =>
-          handleNewThread(scopeProjectRef(existing.environmentId, existing.id)),
+          openProjectNewThread(scopeProjectRef(existing.environmentId, existing.id)),
         );
         if (navigationResult._tag === "Failure") {
           const error = squashAtomCommandFailure(navigationResult);
@@ -2577,6 +2618,12 @@ function OpenCommandPaletteDialog(props: {
       } else {
         void submitBrowseFolder(resolvedAddProjectPath);
       }
+      return;
+    }
+
+    if (event.shiftKey && (event.key === "Home" || event.key === "End")) {
+      // Base UI's list navigation would cancel these; they extend the text selection.
+      (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
       return;
     }
 

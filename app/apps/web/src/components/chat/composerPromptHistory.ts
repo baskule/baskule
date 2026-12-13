@@ -6,6 +6,7 @@ import {
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
 import { restoreTrailingTokenSpace } from "@t3tools/shared/composerInlineTokens";
+import { trimMessageText } from "@t3tools/shared/model";
 import { Schema } from "effect";
 import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
@@ -22,7 +23,7 @@ type ComposerPromptHistoryMessage = Parameters<typeof resolveUserMessagePresenta
   readonly context?: OrchestrationMessageContext | undefined;
 };
 
-/** Thread and machine mentions; the draft holds these records, so recall can restore their chips. */
+/** Thread mentions; the draft holds these records, so recall can restore their chips. */
 export interface ComposerPromptHistoryMentions {
   readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
 }
@@ -99,7 +100,7 @@ export function recallableComposerPrompt(
   messageText: string,
   keptContextIds: ReadonlySet<string> = new Set(),
 ): string {
-  let prompt = messageText.trim();
+  let prompt = trimMessageText(messageText);
   if (prompt.startsWith(CLAUDE_ULTRATHINK_PREFIX)) {
     prompt = prompt.slice(CLAUDE_ULTRATHINK_PREFIX.length);
   }
@@ -136,7 +137,7 @@ export function recallableComposerPrompt(
     prompt = prompt.slice(0, start) + prompt.slice(end);
   }
 
-  const trimmed = prompt.trim();
+  const trimmed = trimMessageText(prompt);
   if (
     trimmed === ATTACHMENT_ONLY_BOOTSTRAP_PROMPT ||
     trimmed.startsWith(PLAN_IMPLEMENTATION_PROMPT_PREFIX)
@@ -156,9 +157,15 @@ export function recallComposerMessage(
 ): Pick<ComposerPromptHistoryEntry, "prompt" | "mentions"> {
   const records = message.context?.records ?? [];
   const threadRecords = records.filter(isThreadContextRecord);
-  const prompt = recallableComposerPrompt(
-    message.text,
-    new Set(threadRecords.map((record) => record.contextId)),
+  const prompt = restoreTrailingTokenSpace(
+    replaceComposerContextReferences(
+      recallableComposerPrompt(
+        message.text,
+        new Set([...threadRecords.map((record) => record.contextId), ...attachmentChips.keys()]),
+      ),
+      (occurrence) => attachmentChips.get(occurrence.contextId) ?? occurrence.source,
+    ),
+    collectComposerPromptInlineTokens,
   );
   // A record whose chip is gone from the text would put the chip back when written to the draft.
   const referenced = new Set<string>(

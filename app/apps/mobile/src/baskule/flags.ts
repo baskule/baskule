@@ -38,6 +38,7 @@ const BASKULE_SETTINGS_ROUTES: ReadonlySet<string> = new Set([
   "SettingsAppearance",
   "SettingsLanguage",
   "SettingsVoice",
+  "SettingsVoiceAdvanced",
   "SettingsAbout",
   "SettingsOpenSourceLicenses",
   "SettingsOpenSourceLicense",
@@ -45,6 +46,8 @@ const BASKULE_SETTINGS_ROUTES: ReadonlySet<string> = new Set([
 ]);
 
 export function isMobileRouteEnabled(name: string): boolean {
+  // Comments on the lines selected in a file use the review comment sheet.
+  if (name === "ThreadReviewComment") return true;
   if (name.startsWith("Git") || name.startsWith("ThreadReview")) return BASKULE_FLAGS.sourceControl;
   if (name === "ThreadTerminal") return BASKULE_FLAGS.terminal;
   if (name === "ThreadDevicePreview") return BASKULE_FLAGS.devicePreviews;

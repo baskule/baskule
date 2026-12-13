@@ -1,4 +1,4 @@
-import { T, useGT, useMessages, Var, select } from "gt-react-native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 
 import { Button } from "./ui/Button";
 

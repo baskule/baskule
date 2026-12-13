@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalDate:off globalConsole:off preferSchemaOverJson:off - Private Node transport around upstream Effect services.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-date, effecttsgo/global-console -- Private Node transport around upstream Effect services.
 // Runs inside the space computer. The authenticated computerd tunnel is its only ingress.
 import * as NodeHttp from "node:http";
 import * as NodeStream from "node:stream";
@@ -245,6 +245,8 @@ server.on("upgrade", (req, socket, head) => {
           })
           .pipe(Effect.provideService(Scope.Scope, scope)),
       );
+      // Same wire messages as preview/ServerBrowserStream.ts: a resize keeps this viewer and its control.
+      ws.send(JSON.stringify({ type: "frameCapSupported" }));
       let ack: Effect.Effect<void> | null = null;
       let pending: Extract<Browser.ServerBrowserViewerOutput, { _tag: "frame" }> | null = null;
       const frame = (out: Extract<Browser.ServerBrowserViewerOutput, { _tag: "frame" }>) => {
@@ -262,6 +264,11 @@ server.on("upgrade", (req, socket, head) => {
               pending = null;
               frame(next);
             }
+          } else if (message.type === "frameCap") {
+            const maxWidth = Math.min(Number(message.maxWidth), 7680);
+            const maxHeight = Math.min(Number(message.maxHeight), 4320);
+            if (maxWidth > 0 && maxHeight > 0)
+              runtime.runFork(viewer.setFrameCap(maxWidth, maxHeight));
           } else runtime.runFork(viewer.input(message));
         } catch {
           ws.close(1003, "Invalid input");

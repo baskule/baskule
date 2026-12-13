@@ -1,4 +1,3 @@
-import * as Clock from "effect/Clock";
 import { type ChatAttachment, MessageId, OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as AssetSigner from "../../../assets/AssetSigner.ts";
@@ -9,7 +8,13 @@ import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { isThreadManagementError, threadManagementFailure } from "../../OrchestratorMcpService.ts";
-import { dispatchFailure, newCommandId, readThread, unavailable } from "../../threadAccess.ts";
+import {
+  assertSendableThread,
+  dispatchFailure,
+  newCommandId,
+  readThread,
+  unavailable,
+} from "../../threadAccess.ts";
 import { AttachmentToolkit } from "./tools.ts";
 
 export function resolveAttachmentReferences(
@@ -45,14 +50,19 @@ export const layer = McpToolAccess.toLayer(
             Effect.mapError(unavailable),
           );
           const scope = yield* McpInvocationContext.McpInvocationContext;
-          yield* uploadOwners.record(result.attachmentId, McpInvocationContext.pendingUploadOwner(scope));
+          yield* uploadOwners.record(
+            result.attachmentId,
+            McpInvocationContext.pendingUploadOwner(scope),
+          );
           return result;
         }),
       ),
       t3_attachment_discard: McpToolAccess.writes((input) =>
         Effect.gen(function* () {
           const scope = yield* McpInvocationContext.McpInvocationContext;
-          if (!uploadOwners.owns(input.attachmentId, McpInvocationContext.pendingUploadOwner(scope))) {
+          if (
+            !uploadOwners.owns(input.attachmentId, McpInvocationContext.pendingUploadOwner(scope))
+          ) {
             return yield* new OrchestratorMcpFailure({
               code: "invalid_request",
               message: "Only the caller that prepared a pending upload can discard it.",
@@ -74,6 +84,7 @@ export const layer = McpToolAccess.toLayer(
                 ? { messageIds: [] }
                 : undefined,
             );
+            yield* assertSendableThread(projection.thread, caller?.id);
             if (projection.thread.archivedAt !== null)
               return yield* new OrchestratorMcpFailure({
                 code: "invalid_request",

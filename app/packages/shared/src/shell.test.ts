@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The synchronous shell probe runs real commands with isolated config files.
+// oxlint-disable effecttsgo/node-builtin-import -- The synchronous shell probe runs real commands with isolated config files.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -402,22 +402,18 @@ const NPM_PI_SHIM = [
 
 describe("npmShimExecutable", () => {
   const shimPath = "C:\\Users\\me\\AppData\\Roaming\\npm\\pi.cmd";
-  const executable =
-    "C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\pi-ai\\bin\\pi.exe";
+  const executable = "C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\pi-ai\\bin\\pi.exe";
   const exists = (filePath: string) => filePath === executable;
 
   it("finds the executable npm's shim runs", () => {
     expect(npmShimExecutable(shimPath, () => NPM_PI_SHIM, exists)).toBe(executable);
-    expect(
-      npmShimExecutable(shimPath.replace(".cmd", ".CMD"), () => NPM_PI_SHIM, exists),
-    ).toBe(executable);
+    expect(npmShimExecutable(shimPath.replace(".cmd", ".CMD"), () => NPM_PI_SHIM, exists)).toBe(
+      executable,
+    );
   });
 
   it("keeps a shim that does more than run the executable", () => {
-    const withSetting = NPM_PI_SHIM.replace(
-      "SETLOCAL",
-      "SETLOCAL\r\nSET PI_CONFIG=C:\\x",
-    );
+    const withSetting = NPM_PI_SHIM.replace("SETLOCAL", "SETLOCAL\r\nSET PI_CONFIG=C:\\x");
     expect(npmShimExecutable(shimPath, () => withSetting, exists)).toBeUndefined();
     const nodeScript = NPM_PI_SHIM.replace(
       '"%dp0%\\node_modules\\pi-ai\\bin\\pi.exe"   %*',

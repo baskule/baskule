@@ -49,6 +49,7 @@ describe("closedViewStore", () => {
     const sideChatId = store.remember({
       kind: "panel-tab",
       threadRef: refA,
+      // Saved before a side chat's tab became a `thread` surface.
       surface: { id: "side-chat:side", kind: "side-chat", threadId: "side" } as never,
     });
     const publicId = store.remember(diff(refA));
@@ -84,7 +85,7 @@ describe("closedViewStore", () => {
       sideChatId,
     ]);
     expect(useClosedViewStore.getState().entries.at(-1)).toMatchObject({
-      surface: { id: "side-chat:side", kind: "side-chat", threadId: "side" },
+      surface: { id: "thread:side", kind: "thread", threadId: "side" },
     });
     const saved = JSON.stringify(await storage!.getItem(name!));
     expect(saved).not.toContain("private.example");

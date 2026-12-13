@@ -1,9 +1,6 @@
 import { workspaceTabColumns } from "./workspace-tab-navigation";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  workspaceSelectionsIn,
-  workspaceTabNavigationState,
-} from "./workspace-tab-navigation";
+import { workspaceSelectionsIn, workspaceTabNavigationState } from "./workspace-tab-navigation";
 
 const home = { key: "home", name: "Home" };
 const thread = {

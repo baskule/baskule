@@ -204,7 +204,10 @@ function WorkspaceRootContent() {
           ) : state.selectedTab === "threads" ? (
             <HomeRouteScreen />
           ) : (
-            <WorkspaceExtraTab tab={state.selectedTab} />
+            <WorkspaceExtraTab
+              tab={state.selectedTab}
+              headerTrailing={state.selectedTab === "usage" ? usageComposeButton : undefined}
+            />
           )}
         </SafeAreaInsetsContext>
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (

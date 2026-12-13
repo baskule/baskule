@@ -11,13 +11,14 @@ import type {
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { lazy, Suspense } from "react";
 import SideThreadPane from "./SideThreadPane";
+import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
-import { trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import {
   type FileTabMode,
   type RightPanelSurface,
+  type ThreadSurface,
   useRightPanelStore,
 } from "../../rightPanelStore";
 import {
@@ -54,6 +55,8 @@ export function RightPanelSurfaceContent(props: {
   readonly surface: RightPanelSurface | null;
   readonly activeSurfaceId: string | null;
   readonly threadRef: ScopedThreadRef;
+  /** Null for a new thread that has no server thread yet. */
+  readonly serverThreadRef: ScopedThreadRef | null;
   readonly environmentId: EnvironmentId;
   readonly visible: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
@@ -71,6 +74,8 @@ export function RightPanelSurfaceContent(props: {
   readonly terminal: RightPanelTerminalProps;
   readonly files: RightPanelFileProps;
   readonly sideChatParentPanel: SideChatParentPanel;
+  readonly onBackToSubagents?: (() => void) | undefined;
+  readonly onOpenInMainView?: ((surface: ThreadSurface) => void) | undefined;
 }) {
   const { surface, threadRef, visible, onCloseSurface } = props;
 
@@ -104,13 +109,16 @@ export function RightPanelSurfaceContent(props: {
           <DiffPanel
             key={scopedThreadKey(threadRef)}
             mode="embedded"
+            threadRef={props.serverThreadRef}
             composerDraftTarget={props.composerDraftTarget}
             workspaceMutationId={props.workspaceRevision}
             visible={visible}
           />
         </Suspense>
       );
-    case "side-chat":
+    case "subagents":
+      return <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;
+    case "thread":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (
         <SideThreadPane
@@ -119,6 +127,10 @@ export function RightPanelSurfaceContent(props: {
           surface={surface}
           parentPanel={props.sideChatParentPanel}
           onClose={() => onCloseSurface(surface)}
+          onBackToSubagents={props.onBackToSubagents}
+          onOpenInMainView={
+            props.onOpenInMainView ? () => props.onOpenInMainView?.(surface) : undefined
+          }
         />
       );
     case "device":

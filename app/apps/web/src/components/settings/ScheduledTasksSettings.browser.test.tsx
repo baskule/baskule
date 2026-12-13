@@ -6,7 +6,6 @@ import {
   EnvironmentId,
   ProjectId,
   ProviderInstanceId,
-  ProviderDriverKind,
   type ServerProvider,
   type UnifiedSettings,
   ScheduledTaskId,
@@ -14,10 +13,9 @@ import {
   type ScheduledTask,
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { createModelCapabilities } from "@t3tools/shared/model";
 import { act, render } from "../../../test/render";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
 
@@ -219,54 +217,6 @@ vi.mock(import("../../hooks/useSettings"), async (original) => ({
   ...(await original()),
   useEnvironmentSettings: (() => state.settings) as never,
 }));
-
-function setupEffortTask() {
-  setup();
-  const selection = {
-    ...task.modelSelection,
-    options: [{ id: "reasoningEffort", value: "high" }],
-  };
-  state.tasks = [{ ...task, threadId: null, modelSelection: selection }];
-  state.settings = { ...DEFAULT_UNIFIED_SETTINGS, defaultModelSelection: selection };
-  state.providers = Atom.make<ReadonlyArray<ServerProvider>>([
-    {
-      instanceId: selection.instanceId,
-      driver: ProviderDriverKind.make("codex"),
-      enabled: true,
-      installed: true,
-      version: null,
-      status: "ready",
-      auth: { status: "authenticated" },
-      checkedAt: "2026-11-03T00:00:00.000Z",
-      models: [
-        {
-          slug: selection.model,
-          name: "GPT-5.4",
-          isCustom: false,
-          capabilities: createModelCapabilities({
-            optionDescriptors: [
-              {
-                id: "reasoningEffort",
-                label: "Reasoning effort",
-                type: "select",
-                options: [
-                  { id: "low", label: "Low", isDefault: true },
-                  { id: "high", label: "High" },
-                ],
-                currentValue: "low",
-              },
-            ],
-          }),
-        },
-        { slug: "plain", name: "Plain model", isCustom: false, capabilities: null },
-        { slug: "gpt-5.5", name: "Bound model", isCustom: false, capabilities: null },
-      ],
-      skills: [],
-      slashCommands: [],
-    },
-  ]);
-  return selection;
-}
 
 describe("ScheduledTasksSettings", () => {
   it("hides task editing and run controls from a different author", async () => {

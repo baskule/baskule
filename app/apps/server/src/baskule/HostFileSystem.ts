@@ -2,7 +2,7 @@
 // (WorkspaceEntries, WorkspaceFileSystem, MediaFile), as a service. The default is Node's own
 // module, so nothing changes outside Baskule; a space cell provides its computer-backed
 // implementation (baskule/workerd/hostFileSystem.ts).
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- native Node boundary.
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 

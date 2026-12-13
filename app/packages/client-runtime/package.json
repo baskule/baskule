@@ -120,6 +120,10 @@
       "types": "./src/secretRequest.ts",
       "default": "./src/secretRequest.ts"
     },
+    "./scheduled-task-destination": {
+      "types": "./src/scheduledTaskDestination.ts",
+      "default": "./src/scheduledTaskDestination.ts"
+    },
     "./side-thread": {
       "types": "./src/sideThread.ts",
       "default": "./src/sideThread.ts"
@@ -384,6 +388,10 @@
       "types": "./src/state/shell.ts",
       "default": "./src/state/shell.ts"
     },
+    "./state/unstarted-thread-model": {
+      "types": "./src/state/unstartedThreadModel.ts",
+      "default": "./src/state/unstartedThreadModel.ts"
+    },
     "./state/source-control": {
       "types": "./src/state/sourceControl.ts",
       "default": "./src/state/sourceControl.ts"
@@ -419,6 +427,10 @@
     "./state/workspace": {
       "types": "./src/state/workspace.ts",
       "default": "./src/state/workspace.ts"
+    },
+    "./state/thread-groups": {
+      "types": "./src/state/threadGroups.ts",
+      "default": "./src/state/threadGroups.ts"
     },
     "./state/thread-list": {
       "types": "./src/state/threadList.ts",
@@ -604,17 +616,9 @@
       "types": "./src/state/mcpApps.ts",
       "default": "./src/state/mcpApps.ts"
     },
-    "./pull-request-review-drafts": {
-      "types": "./src/pullRequestReviewDrafts.ts",
-      "default": "./src/pullRequestReviewDrafts.ts"
-    },
     "./state/query-persistence": {
       "types": "./src/state/queryPersistence.ts",
       "default": "./src/state/queryPersistence.ts"
-    },
-    "./pull-request-activity-filter": {
-      "types": "./src/pullRequestActivityFilter.ts",
-      "default": "./src/pullRequestActivityFilter.ts"
     },
     "./model-traits": {
       "types": "./src/modelTraits.ts",
@@ -639,7 +643,6 @@
     }
   },
   "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit",
     "test": "vp test run"
   },
   "dependencies": {

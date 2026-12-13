@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as DeviceService from "../../../device/DeviceService.ts";
@@ -27,17 +28,26 @@ function agentDeviceTargetArgs(device: DeviceSummary): ReadonlyArray<string> {
     : ["--platform", "android", "--serial", device.id];
 }
 
+const plainWord = /^[a-zA-Z0-9_./:-]+$/;
+
 const shellWord = (value: string) =>
-  /^[a-zA-Z0-9_./:-]+$/.test(value) ? value : "'" + value.replaceAll("'", "'\"'\"'") + "'";
+  plainWord.test(value) ? value : "'" + value.replaceAll("'", "'\"'\"'") + "'";
+
+// PowerShell reads a quoted first word as a string, not a command, unless it follows `&`.
+const commandWord = (value: string, platform: NodeJS.Platform) =>
+  platform === "win32" && !plainWord.test(value)
+    ? "& '" + value.replaceAll("'", "''") + "'"
+    : shellWord(value);
 
 /** `targetArgs` are the flags the command still needs; a bound launcher needs none. */
 function agentDeviceQuickStart(
   device: DeviceSummary,
   targetArgs = agentDeviceTargetArgs(device),
   command = "agent-device",
-  cloud = false,
+  cloud: boolean,
+  platform: NodeJS.Platform,
 ): string {
-  const executable = shellWord(command);
+  const executable = commandWord(command, platform);
   const target = targetArgs.map(shellWord).join(" ");
   const run = (args: string) => [executable, args, target].filter(Boolean).join(" ");
   const platformNotes = cloud
@@ -80,6 +90,7 @@ function agentDeviceQuickStart(
 const requireDeviceAccess = McpInvocationContext.requireThreadMcpCapability("device").pipe(
   Effect.mapError(
     () =>
+      // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; this instruction replaces the capability denial
       new DeviceToolUnavailableError({
         reason:
           "Agent device access is turned off for this environment. Ask the user to turn on the Device hub and Agent device access in Settings > Integrations > Devices; it applies when the agent session next starts, such as in a new thread.",
@@ -372,7 +383,7 @@ const handlers = {
                   : `Threads ${holders.join(", ")} also have this device open and may be driving it. If a command fails with DEVICE_IN_USE, open another device from device_list or wait for those threads.`,
               ]
             : []),
-          agentDeviceQuickStart(device, [], command, cloud),
+          agentDeviceQuickStart(device, [], command, cloud, yield* HostProcess.Platform),
         ].join("\n"),
       };
     }).pipe(Effect.mapError(toolError)),

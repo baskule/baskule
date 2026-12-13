@@ -77,13 +77,7 @@ type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "projectName", "spacer", "time"],
   middle: ["title"],
-  bottom: [
-    "environment:wide",
-    "spacer",
-    "terminals",
-    "subagents",
-    "agents",
-  ],
+  bottom: ["environment:wide", "spacer", "terminals", "subagents", "agents"],
   hidden: ["branch:wide"],
 };
 

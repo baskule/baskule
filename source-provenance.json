@@ -5,8 +5,8 @@
       "path": "app",
       "upstream": "https://github.com/pingdotgg/t3code",
       "license": "app/LICENSE",
-      "upstreamTag": "v0.1.15",
-      "upstreamCommit": "4a68c84103da3859d8b363a009216590b1b795ed"
+      "upstreamTag": "v0.1.16",
+      "upstreamCommit": "64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff"
     },
     {
       "path": "deploy/workerd",

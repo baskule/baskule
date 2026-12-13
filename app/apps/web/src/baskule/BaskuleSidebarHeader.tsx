@@ -1,6 +1,5 @@
 import { useMessages, msg } from "gt-react";
 
-
 // baskule: ChatGPT-like sidebar header: a full-width "New chat" row above the search field. A copy
 // of upstream's search field (SidebarThreadHeader) so the upstream file only gains a wrapper.
 import { SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
@@ -34,7 +33,9 @@ export function BaskuleSidebarHeader({
         onClick={onNewThread}
       >
         <SquarePenIcon className="size-4" />
-        <span className="min-w-0 flex-1 truncate text-sidebar-foreground">{t(msg("New chat"))}</span>
+        <span className="min-w-0 flex-1 truncate text-sidebar-foreground">
+          {t(msg("New chat"))}
+        </span>
         {newThreadShortcutLabel ? (
           <span className="hidden shrink-0 text-xs text-muted-foreground md:inline">
             {newThreadShortcutLabel}

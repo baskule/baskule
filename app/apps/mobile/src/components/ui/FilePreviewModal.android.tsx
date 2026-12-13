@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { openAttachmentInViewer } from "../../lib/attachmentDownload";
 import { nativeSvgPreviewUri } from "../../lib/svgDataUrl";
+import { useRefreshAssetUrl } from "../../state/assets";
 import { useMediaActions } from "../../state/mediaActions";
 import type {
   FilePreviewImages,
@@ -40,6 +41,14 @@ function PdfDocumentPreview(props: {
   const media = useMediaActions(props.source.actionsSource, props.onRequestClose, {
     onAttachFile: props.onAttachFile,
   });
+  const remote =
+    props.source.actionsSource && "resource" in props.source.actionsSource
+      ? props.source.actionsSource
+      : null;
+  const refreshAssetUrl = useRefreshAssetUrl(
+    remote?.environmentId ?? null,
+    remote?.resource ?? null,
+  );
   const save = media.actions.find((action) => action.id === "save");
   const addToChat = media.actions.find((action) => action.id === "add-to-chat");
   return (
@@ -81,7 +90,17 @@ function PdfDocumentPreview(props: {
               : []),
           ]}
         />
-        <PdfPreview uri={props.source.uri} />
+        <PdfPreview
+          uri={props.source.uri}
+          {...(remote
+            ? {
+                refreshUri: async () => {
+                  const url = await refreshAssetUrl();
+                  return url ? url + (props.source.srcFragment ?? "") : null;
+                },
+              }
+            : {})}
+        />
       </View>
     </Modal>
   );
@@ -187,7 +206,9 @@ function ImagePreviewPageHeader(header: { readonly imageIndex: number }) {
 // Images still resolving show the viewer's loading page, and remount by key once their URL arrives.
 function imageViewingProps(source: FilePreviewImages) {
   return {
-    images: source.images.map(({ uri }) => (uri ? nativeAssetImageSource(nativeSvgPreviewUri(uri)) : {})),
+    images: source.images.map(({ uri }) =>
+      uri ? nativeAssetImageSource(nativeSvgPreviewUri(uri)) : {},
+    ),
     keyExtractor: (_: unknown, index: number) => source.images[index]?.uri ?? `pending:${index}`,
     // Stays fixed: react-native-image-viewing remounts the Modal and replays its fade when it changes.
     imageIndex: source.selectedIndex,

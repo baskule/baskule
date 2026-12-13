@@ -109,7 +109,6 @@ export const DESCRIPTOR_PRESETS_BY_KIND: Partial<
       ],
     },
   ],
-
 };
 
 let nextKey = 0;

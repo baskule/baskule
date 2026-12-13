@@ -14,7 +14,6 @@ import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
 import {
   foldSearchQuery,
   PALETTE_MESSAGE_LIMIT,
-  projectSearchPathTerm,
   rankMessageMatches,
   splitSearchText,
   pickedQuery,
@@ -90,6 +89,7 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   usage: "chart.bar.xaxis",
   archive: "archivebox",
   files: "doc.text",
+  agents: "person.2",
   terminal: "terminal",
   review: "link",
   copyThreadReference: "link",
@@ -423,14 +423,15 @@ export function CommandPalette(props: {
     }
     if (activeThreadRef) {
       const threadActions = [
-        ["files", "Go to file", ["open", "files", "browse", "search"]],
+        ["files", gt`Go to file`, ["open", "files", "browse", "search"]],
+        ["agents", gt`Agents`, ["subagents", "agents", "workers"]],
         ...(BASKULE_FLAGS.terminal
-          ? ([["terminal", "Open terminal", ["shell", "console"]]] as const)
+          ? ([["terminal", gt`Open terminal`, ["shell", "console"]]] as const)
           : []),
         ...(BASKULE_FLAGS.sourceControl
           ? ([
-              ["review", "Review changes", ["diff", "git", "pull request"]],
-              ["copyThreadReference", "Copy thread ID", ["reference", "clipboard"]],
+              ["review", gt`Review changes`, ["diff", "git", "pull request"]],
+              ["copyThreadReference", gt`Copy thread ID`, ["reference", "clipboard"]],
             ] as const)
           : []),
       ] as const;
@@ -469,12 +470,9 @@ export function CommandPalette(props: {
       }
     }
     const openProjects = BASKULE_FLAGS.projects
-      ? projects.filter((project) => project.archivedAt == null)
+      ? sidebarOrderedProjects.filter((project) => project.archivedAt == null)
       : [];
-    const projectItems: CommandPaletteItem[] = [
-      ...openProjects.filter((project) => project.pinnedAt != null),
-      ...openProjects.filter((project) => project.pinnedAt == null),
-    ].map((project) => ({
+    const projectItems: CommandPaletteItem[] = openProjects.map((project) => ({
       key: `project:${scopedProjectKey(project.environmentId, project.id)}`,
       kind: "project",
       project,

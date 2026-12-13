@@ -16,7 +16,7 @@ node shots.mjs [scenario…]  # settings login invite voice admin usage plugins 
 
 | Port   | What                                                                                                                     |
 | ------ | ------------------------------------------------------------------------------------------------------------------------ |
-| 47700  | mock front (open this): `/auth/*`, `/api/baskule/*`, `/s/<space>/*`, `/version.json`, the web app                         |
+| 47700  | mock front (open this): `/auth/*`, `/api/baskule/*`, `/s/<space>/*`, `/version.json`, the web app                        |
 | 47701  | Vite dev server (`MOCK_WEB=dev`)                                                                                         |
 | 47702  | mock OpenAI-compatible model                                                                                             |
 | 47710+ | one real T3 server per space, started on the first request like a waking cell (`BASKULE_AUTH_MODE=none` behind the mock) |

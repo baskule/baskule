@@ -1,102 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import {
-  CALM_HOST_PRESSURE,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  type Project,
-  ProjectId,
-  ProviderInstanceId,
-  SecretRef,
-  type ServerSettingsPatch,
-  ThreadId,
-} from "@t3tools/contracts";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Stream from "effect/Stream";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 
-import * as Environment from "../../../environment/ServerEnvironment.ts";
-import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
-import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
-import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
-import * as Projects from "../../../project/ProjectService.ts";
-import * as SecretRequests from "../../../secrets/SecretRequests.ts";
-import * as Settings from "../../../serverSettings.ts";
-import * as McpInvocationContext from "../../McpInvocationContext.ts";
-import * as McpToolAccess from "../../McpToolAccess.ts";
-import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as EnvironmentHandlers from "./handlers.ts";
 import { EnvironmentToolkit } from "./tools.ts";
-
-const environmentId = EnvironmentId.make("environment:preferences");
-const threadId = ThreadId.make("thread:preferences");
-const projectId = ProjectId.make("project:preferences");
-
-const layerEnvironment = (overrides: {
-  readonly getThreadShell: ThreadManagement.ThreadManagementService["Service"]["getThreadShell"];
-  readonly updateSettings?: Settings.ServerSettingsService["Service"]["updateSettings"];
-  readonly updateProjectMcpServer?: Settings.ServerSettingsService["Service"]["updateProjectMcpServer"];
-  readonly consumeSecret?: SecretRequests.SecretRequests["Service"]["consume"];
-  readonly settings?: typeof DEFAULT_SERVER_SETTINGS;
-}) =>
-  Layer.mergeAll(
-    ThreadCommandExecutor.layer,
-    Layer.succeed(McpInvocationContext.McpInvocationContext, {
-      environmentId,
-      requestNamespace: "provider:preferences",
-      thread: {
-        threadId,
-        providerSessionId: "provider:preferences",
-        providerInstanceId: ProviderInstanceId.make("codex"),
-      },
-      client: undefined,
-      capabilities: new Set(["orchestration" as const]),
-      issuedAt: 0,
-    }),
-    Layer.mock(ThreadManagement.ThreadManagementService)({
-      getThreadShell: overrides.getThreadShell,
-    }),
-    Layer.mock(Environment.ServerEnvironment)({
-      getDescriptor: Effect.succeed({
-        environmentId,
-        label: "Test",
-        platform: { os: "linux", arch: "x64" },
-        serverVersion: "0.0.0",
-        minClient: "0.0.0",
-        orchestrationProtocolVersion: 2,
-        capabilities: { repositoryIdentity: false },
-      }),
-    }),
-    Layer.mock(Settings.ServerSettingsService)({
-      getSettings: Effect.succeed(overrides.settings ?? DEFAULT_SERVER_SETTINGS),
-      ...(overrides.updateSettings === undefined
-        ? {}
-        : { updateSettings: overrides.updateSettings }),
-      ...(overrides.updateProjectMcpServer === undefined
-        ? {}
-        : { updateProjectMcpServer: overrides.updateProjectMcpServer }),
-    }),
-    Layer.mock(Projects.ProjectService)({
-      getById: (id) =>
-        id === projectId
-          ? Effect.succeedSome({ id: projectId } as unknown as Project)
-          : Effect.succeedNone,
-    }),
-    Layer.mock(SecretRequests.SecretRequests)(
-      overrides.consumeSecret === undefined ? {} : { consume: overrides.consumeSecret },
-    ),
-    Layer.mock(HostResources.HostResources)({
-      read: Effect.succeed({
-        sampledAt: 0,
-        cpuUtilization: 0.934,
-        cpuCount: 16,
-        availableMemoryBytes: 3.26e9,
-        totalMemoryBytes: 64e9,
-        diskFreeBytes: 812e9,
-        diskTotalBytes: 2e12,
-      }),
-      readPressure: Effect.succeed({ ...CALM_HOST_PRESSURE, memory: "severe", cpu: "elevated" }),
-    }),
-  );
 
 it("keeps agent feedback out of the preferences agents read and write", () => {
   expect(EnvironmentHandlers.preferences(DEFAULT_SERVER_SETTINGS)).not.toHaveProperty(
@@ -105,4 +11,24 @@ it("keeps agent feedback out of the preferences agents read and write", () => {
   expect(
     Object.keys(EnvironmentToolkit.tools.t3_environment_preferences_update.parametersSchema.fields),
   ).not.toContain("agentFeedback");
+});
+
+it("preferences cuts writing-style instructions at a whole grapheme", () => {
+  const view = (customInstructions: string) =>
+    EnvironmentHandlers.preferences({
+      ...DEFAULT_SERVER_SETTINGS,
+      sourceControlWritingStyle: {
+        ...DEFAULT_SERVER_SETTINGS.sourceControlWritingStyle,
+        customInstructions,
+      },
+    }).sourceControlWritingStyle;
+
+  expect(view(`${"a".repeat(3999)}🇺🇸`)).toMatchObject({
+    customInstructions: "a".repeat(3999),
+    truncated: true,
+  });
+  expect(view(`${"a".repeat(3999)}ကါ`)).toMatchObject({
+    customInstructions: "a".repeat(3999),
+    truncated: true,
+  });
 });

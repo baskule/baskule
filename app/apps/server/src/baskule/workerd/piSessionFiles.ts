@@ -1,4 +1,3 @@
-// @effect-diagnostics globalFetch:off -- the platform owns the cell and its native I/O.
 import * as Effect from "effect/Effect";
 import * as Scheduler from "effect/Scheduler";
 import type { SqlClient } from "effect/sql/SqlClient";

@@ -70,7 +70,9 @@ export function PushSettings() {
   return (
     <PageSection
       title={t(msg("Mobile notifications"))}
-      description={t(msg("Configure delivery for your signed mobile app. Saved credentials are write-only."))}
+      description={t(
+        msg("Configure delivery for your signed mobile app. Saved credentials are write-only."),
+      )}
     >
       <form className="flex max-w-xl flex-col gap-4 p-4" onSubmit={(event) => void save(event)}>
         <p className="text-sm text-muted-foreground">
@@ -140,7 +142,9 @@ export function PushSettings() {
             </>
           ) : null}
           <label className="flex flex-col gap-2 text-sm">
-            {provider === "apns" ? t(msg("APNs private key (.p8)")) : t(msg("Firebase service-account JSON"))}
+            {provider === "apns"
+              ? t(msg("APNs private key (.p8)"))
+              : t(msg("Firebase service-account JSON"))}
             <Textarea
               value={secret}
               onChange={(e) => setSecret(e.currentTarget.value)}

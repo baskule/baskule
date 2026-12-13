@@ -4,7 +4,6 @@ import * as Stream from "effect/Stream";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeURL from "node:url";
 import { extendConnectionAttemptTimeout } from "./outboundHttp.ts";
-// @effect-diagnostics nodeBuiltinImport:off - the test runs a real TLS h2 server to see which protocol fetch negotiates.
 import * as NodeHttp2 from "node:http2";
 import * as NodeNet from "node:net";
 import * as NodeTls from "node:tls";
@@ -162,7 +161,7 @@ NodeModule.registerHooks({
   },
 });
 `;
-      const children = yield* Effect.forEach(["--version"], (command) =>
+      const children = yield* Effect.forEach(["status"], (command) =>
         runNode([
           "--import",
           `data:text/javascript,${encodeURIComponent(preload)}`,

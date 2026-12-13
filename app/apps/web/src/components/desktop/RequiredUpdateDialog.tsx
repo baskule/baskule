@@ -113,7 +113,9 @@ export function RequiredUpdateDialog() {
       );
     const finish = (phase: UpdateAttempt["phase"]) =>
       setAttempt((latest) =>
-        latest?.id === id && latest.phase === "working" ? { ...latest, phase } : latest,
+        latest?.id === id && (latest.phase === "working" || latest.phase === "restarting")
+          ? { ...latest, phase }
+          : latest,
       );
     if (view.kind === "retry") {
       await checkLocalUpdate(bridge, { reportError });
@@ -125,9 +127,10 @@ export function RequiredUpdateDialog() {
           reportError,
           reportRefused: true,
         }));
-      if (downloaded && (await installLocalUpdate(bridge, { reportError, reportRefused: true }))) {
+      if (downloaded) {
+        // An install that starts quits the app, so its call only returns to report a failure.
         finish("restarting");
-        return;
+        if (await installLocalUpdate(bridge, { reportError, reportRefused: true })) return;
       }
     }
     finish("done");

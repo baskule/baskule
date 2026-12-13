@@ -14,7 +14,7 @@ import {
   type ResolveLinkTargetInput,
 } from "./browserLinkTarget";
 import { isBrowserSettingsReadError, openUrlInPreview } from "./openFileInPreview";
-import { useOpenInSystemBrowser } from "./useOpenInSystemBrowser";
+import { openInSystemBrowser } from "./useOpenInSystemBrowser";
 
 const NO_MODIFIER = { metaKey: false, ctrlKey: false } as const;
 
@@ -27,7 +27,6 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
   },
 ) => Promise<void> {
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
-  const openInSystemBrowser = useOpenInSystemBrowser(threadRef?.environmentId ?? null);
   return async (url, options = {}) => {
     const targetThreadRef = options.threadRef ?? threadRef;
     const target = resolveLinkTarget({
@@ -47,6 +46,6 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
       if (isBrowserSettingsReadError(failure)) throw failure;
       console.error(result.cause);
     }
-    await openInSystemBrowser(url);
+    await openInSystemBrowser(threadRef?.environmentId ?? null, url);
   };
 }

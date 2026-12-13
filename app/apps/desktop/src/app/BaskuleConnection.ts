@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- This Electron transport uses native promises and cookie APIs outside Effect.
+// oxlint-disable effecttsgo/node-builtin-import -- This Electron transport uses native promises and cookie APIs outside Effect.
 // baskule: native transport for the bundled T3 renderer. No local HTTP server.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

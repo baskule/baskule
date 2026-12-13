@@ -1,4 +1,4 @@
-// @effect-diagnostics cryptoRandomUUID:off -- Native UUID mock runs outside an Effect runtime.
+// oxlint-disable effecttsgo/crypto-random-uuid -- Native UUID mock runs outside an Effect runtime.
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
 import { act, type ReactNode } from "react";

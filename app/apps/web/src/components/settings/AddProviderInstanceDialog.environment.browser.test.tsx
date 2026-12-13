@@ -1,5 +1,4 @@
 import { EnvironmentId } from "@t3tools/contracts";
-import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
@@ -55,16 +54,6 @@ function button(label: string) {
   return found!;
 }
 const click = (label: string) => act(async () => button(label).click());
-const input = (selector: string) => {
-  const found = document.querySelector<HTMLInputElement>(selector);
-  expect(found, selector).not.toBeNull();
-  return found!;
-};
-async function type(selector: string, value: string) {
-  await userEvent.fill(input(selector), value);
-  await act(async () => input(selector).blur());
-}
-
 function setup() {
   actions.canManageProviders = true;
   actions.toast.mockReset();

@@ -259,7 +259,11 @@ function RetentionControl({
               onPaste={() => setHeld(false)}
               onBlur={() => setEdited(false)}
               onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                  // Base UI's Escape dismiss skips isComposing, not a bare keyCode 229 from an IME.
+                  if (event.key === "Escape") event.stopPropagation();
+                  return;
+                }
                 if (event.key === "Enter") {
                   // Blurring lets NumberField parse the visible text and commit it once. It
                   // skips an unedited value, so an untouched draft is committed here.
@@ -749,20 +753,6 @@ export function WorktreeCleanupSection() {
                   aria-label={gt`Delete worktrees with deleted threads`}
                   checked={settings.worktreeOnDelete}
                   onCheckedChange={(worktreeOnDelete) => updateWorktree({ worktreeOnDelete })}
-                />
-              }
-            />
-            <SettingsRow
-              title={gt`Delete merged worktrees`}
-              status={ruleStatus("worktreeOnMerge")}
-              managedPaths={lockablePath("worktreeOnMerge")}
-              description={gt`Remove worktrees whose pull request is merged and whose commits are included in the default branch.`}
-              serverScoped={!isProjectScope}
-              control={
-                <Switch
-                  aria-label={gt`Delete merged worktrees`}
-                  checked={settings.worktreeOnMerge}
-                  onCheckedChange={(worktreeOnMerge) => updateWorktree({ worktreeOnMerge })}
                 />
               }
             />

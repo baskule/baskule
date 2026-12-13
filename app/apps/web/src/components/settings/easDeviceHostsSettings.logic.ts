@@ -23,10 +23,6 @@ export const newEasDeviceHost = (
 });
 
 /** Adds, replaces, or removes one Expo host. */
-/**
- * With `keepToken`, the environment keeps the token it holds: a saved token arrives redacted, and
- * one environment's token says nothing about another's. One new to the host uses its own Expo login.
- */
 export function updateEasDeviceHosts(
   hosts: ReadonlyArray<EasDeviceHostConfigType>,
   host: EasDeviceHostConfigType,
@@ -36,6 +32,14 @@ export function updateEasDeviceHosts(
   return hosts.some((candidate) => candidate.id === host.id)
     ? hosts.map((candidate) => (candidate.id === host.id ? host : candidate))
     : [...hosts, host];
+}
+
+/** True once no loaded environment lists the host, so saving it would add it back. */
+export function easDeviceHostRemoved(
+  lists: ReadonlyArray<ReadonlyArray<EasDeviceHostConfigType>>,
+  id: string,
+) {
+  return lists.length > 0 && !lists.some((hosts) => hosts.some((host) => host.id === id));
 }
 
 export function easSessionLimits(host: EasDeviceHostConfigType, resolve: MessageResolver = m) {

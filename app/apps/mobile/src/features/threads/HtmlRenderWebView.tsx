@@ -199,17 +199,24 @@ export function HtmlRenderWebView(props: {
           onHttpError={props.onLoadError}
           onContentProcessDidTerminate={restart}
           onRenderProcessGone={restart}
-          {...(props.nested
-            ? {
-                injectedJavaScript: OVERFLOW_SCRIPT,
-                onMessage: (event: WebViewMessageEvent) => {
-                  const next = readOverflowMessage(event.nativeEvent.data);
-                  if (next !== null) setOverflow(next);
-                },
-              }
-            : {})}
+          injectedJavaScript={
+            props.nested
+              ? OVERFLOW_SCRIPT + HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
+              : HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT
+          }
+          onMessage={(event: WebViewMessageEvent) => {
+            const message = parseMessage(event.nativeEvent.data);
+            const image = imagePreviewSource(message);
+            if (image !== null) {
+              setPreview(image);
+              return;
+            }
+            const next = props.nested ? readOverflowMessage(message) : null;
+            if (next !== null) setOverflow(next);
+          }}
         />
       )}
+      <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
       {loaded ? null : (
         <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
           <AppActivityIndicator />
@@ -318,32 +325,6 @@ export function ThreadHtmlRender(props: {
             <AppActivityIndicator />
           </View>
         )}
-        {uri !== null && !failed ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Open ${{ title }}`}
-            hitSlop={8}
-            className="absolute right-1.5 top-1.5 h-7 w-7 items-center justify-center rounded-full border border-border/60 bg-card/80"
-            onPress={() =>
-              navigation.navigate("ThreadAttachment", {
-                environmentId: String(props.environmentId),
-                threadId: String(props.threadId),
-                attachmentId,
-                name: fileName,
-                mimeType: "text/html",
-                sizeBytes: "0",
-                htmlRender: "1",
-              })
-            }
-          >
-            <SymbolView
-              name="arrow.up.left.and.arrow.down.right"
-              size={12}
-              tintColor={props.iconColor}
-              type="monochrome"
-            />
-          </Pressable>
-        ) : null}
       </View>
     </View>
   );

@@ -43,7 +43,13 @@ export const SourceControlCloneRepositoryResult = Schema.Struct({
 export type SourceControlCloneRepositoryResult = typeof SourceControlCloneRepositoryResult.Type;
 
 export const SourceControlFailureReason = Schema.Literals([
-  "missing-tool", "unauthenticated", "forbidden", "rate-limited", "not-found", "unreachable", "invalid",
+  "missing-tool",
+  "unauthenticated",
+  "forbidden",
+  "rate-limited",
+  "not-found",
+  "unreachable",
+  "invalid",
 ]);
 export type SourceControlFailureReason = typeof SourceControlFailureReason.Type;
 

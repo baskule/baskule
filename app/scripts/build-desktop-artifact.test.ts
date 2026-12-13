@@ -3,7 +3,7 @@ import {
   resolveDesktopBuildIconAssets,
 } from "./build-desktop-artifact.ts";
 import serverPackageJson from "../apps/server/package.json" with { type: "json" };
-// @effect-diagnostics nodeBuiltinImport:off - Tests use Node's glob matcher to verify electron-builder exclusions.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests use Node's glob matcher to verify electron-builder exclusions.
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 
@@ -29,13 +29,6 @@ import {
   copyDirectoryPreservingSymlinks,
   readWorkspaceConfig,
   createBuildConfig,
-  InvalidMacPasskeyRpDomainError,
-  InvalidMacPasskeyPublishableKeyError,
-  UnsupportedDesktopBuildArchitectureError,
-  MacPasskeySigningConfigurationResolutionError,
-  MissingMacPasskeyDomainConfigurationError,
-  InvalidAppleTeamIdError,
-  MissingMacPasskeyProvisioningProfileError,
   packWindowsServerAsar,
   renderMacPasskeyEntitlements,
   resolveMacFileExclusions,

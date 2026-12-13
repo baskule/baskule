@@ -4,46 +4,26 @@
   "0d4569fb5cff90e0": "Zoeken naar een nieuwere versie…",
   "be924a534cb8ecc5": [
     "Versie ",
-    [
-      "version"
-    ],
+    ["version"],
     " is beschikbaar. Deze versie bevat mogelijk een oplossing."
   ],
-  "72dea87608e4858d": [
-    "Bijwerken naar ",
-    [
-      "version"
-    ]
-  ],
+  "72dea87608e4858d": ["Bijwerken naar ", ["version"]],
   "f5d6ce2d99bfd656": [
-    [
-      "version"
-    ],
+    ["version"],
     " downloaden. T3 Code start opnieuw zodra de download klaar is."
   ],
   "0bd4046617777107": [
-    [
-      "version"
-    ],
+    ["version"],
     " downloaden (",
-    [
-      "percent"
-    ],
+    ["percent"],
     "%). T3 Code start opnieuw zodra de download klaar is."
   ],
   "bf2b26aeee1552f1": [
     "Versie ",
-    [
-      "version"
-    ],
+    ["version"],
     " is eerder goed gestart op deze computer. Download en installeer deze versie om terug te gaan."
   ],
-  "518893f91e445430": [
-    [
-      "version"
-    ],
-    " downloaden"
-  ],
+  "518893f91e445430": [["version"], " downloaden"],
   "60372d4553a730fd": "Download een andere versie van de releasepagina.",
   "c53bda742e62e95f": "Releases openen",
   "d9798df2bfdb7606": "Het beleid van je organisatie verhindert dat T3 Code start. Stuur de onderstaande gegevens naar je IT-beheerder.",
@@ -53,13 +33,9 @@
   "8ac85f6f6b935f15": "De server heeft geen uitvoer geschreven.",
   "c7854618856ecd2f": [
     "Versie ",
-    [
-      "version"
-    ],
+    ["version"],
     ". T3 Code probeert het op de achtergrond opnieuw. Logboeken: ",
-    [
-      "logDir"
-    ]
+    ["logDir"]
   ],
   "4f12f349194f1c68": "De WSL-backend is nog steeds niet beschikbaar",
   "1f0546c43b56fda7": "T3 Code gebruikt deze keer de Windows-backend en probeert WSL opnieuw bij de volgende start.",
@@ -68,54 +44,34 @@
   "f2fcf18e12c0e62e": "Een andere T3 Code-server, bijvoorbeeld de achtergrondservice, gebruikt deze gegevensmap of er is een oudere achtergrondservice voor ingesteld. Stop die server of probeer `t3 update`. Lukt bijwerken met de oudere launcher niet, voer dan `t3 service uninstall` uit en installeer de service zo nodig opnieuw met `t3 service install` vanuit een actuele CLI. Gebruik `npx t3@latest` als `t3` ontbreekt of verouderd is. Geef bij elke opdracht met `--base-dir` de T3-gegevensmap van de service op. Open daarna T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server.",
   "f8a451b31416092a": [
     "De T3 Code-achtergrondservice gebruikt deze T3-gegevensmap (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", poort ",
-    [
-      "port"
-    ],
+    ["port"],
     ", versie ",
-    [
-      "version"
-    ],
+    ["version"],
     "). Stop de service met `t3 service uninstall`, geef met `--base-dir` deze T3-gegevensmap op en open T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server."
   ],
   "d330689bf4d09b3c": [
     "De T3 Code-achtergrondservice gebruikt deze T3-gegevensmap (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", poort ",
-    [
-      "port"
-    ],
+    ["port"],
     "). Stop de service met `t3 service uninstall`, geef met `--base-dir` deze T3-gegevensmap op en open T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server."
   ],
   "57a607f86f2e172e": [
     "Een andere T3 Code-server (bijvoorbeeld `t3 serve` of een server die via SSH is gestart) gebruikt deze T3-gegevensmap (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", poort ",
-    [
-      "port"
-    ],
+    ["port"],
     ", versie ",
-    [
-      "version"
-    ],
+    ["version"],
     "). Als de T3 Code-app op een andere computer de server via SSH heeft gestart, start die app de server opnieuw. Verwijder of verbreek daar de verbinding met die SSH-omgeving, of sluit die app af. Stop daarna de server en open T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server."
   ],
   "ced465c680b76749": [
     "Een andere T3 Code-server (bijvoorbeeld `t3 serve` of een server die via SSH is gestart) gebruikt deze T3-gegevensmap (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", poort ",
-    [
-      "port"
-    ],
+    ["port"],
     "). Als de T3 Code-app op een andere computer de server via SSH heeft gestart, start die app de server opnieuw. Verwijder of verbreek daar de verbinding met die SSH-omgeving, of sluit die app af. Stop daarna de server en open T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server."
   ],
   "90ccaf218f2b1927": "Schermopname instellen",
@@ -127,206 +83,81 @@
   "8930286b4c6e67d8": "Dit certificaat is niet uitgegeven door een vertrouwde certificeringsinstantie.",
   "fafa28a9a0c86ad8": "Dit certificaat hoort niet bij dit adres.",
   "534feb3050ddeb82": "Dit certificaat is verlopen of nog niet geldig.",
-  "b5c3a0e2519a5be0": [
-    [
-      "origin"
-    ],
-    " wil uw camera en microfoon gebruiken"
-  ],
-  "b1ae3d5ae4066f18": [
-    [
-      "origin"
-    ],
-    " wil uw microfoon gebruiken"
-  ],
-  "fae6dfa023d0a4a4": [
-    [
-      "origin"
-    ],
-    " wil uw camera gebruiken"
-  ],
+  "b5c3a0e2519a5be0": [["origin"], " wil uw camera en microfoon gebruiken"],
+  "b1ae3d5ae4066f18": [["origin"], " wil uw microfoon gebruiken"],
+  "fae6dfa023d0a4a4": [["origin"], " wil uw camera gebruiken"],
   "e40f031651081437": "macOS heeft Baskule de toegang tot uw camera en microfoon geweigerd",
   "3b36b5882d588456": "macOS heeft Baskule de toegang tot uw microfoon geweigerd",
   "4011ab5262567b55": "macOS heeft Baskule de toegang tot uw camera geweigerd",
   "c345d00924a92be1": "Openen",
   "744985ab3a0d1e4e": "Annuleren",
-  "7fbe6d61df6b59b8": [
-    "Deze ",
-    [
-      "protocol"
-    ],
-    "-link openen?"
-  ],
-  "e2bde7802b0fb8b2": [
-    "Een pagina in de browser wil een andere app openen:\n\n",
-    [
-      "url"
-    ]
-  ],
+  "7fbe6d61df6b59b8": ["Deze ", ["protocol"], "-link openen?"],
+  "e2bde7802b0fb8b2": ["Een pagina in de browser wil een andere app openen:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Vertrouwen en onthouden",
-  "1c99bdb4ea717497": [
-    [
-      "host"
-    ],
-    " heeft een niet-vertrouwd certificaat"
-  ],
-  "cf80c5ce72c27154": [
-    "Uitgegeven aan: ",
-    [
-      "name"
-    ]
-  ],
-  "b6276c40af82225c": [
-    "Uitgegeven door: ",
-    [
-      "name"
-    ]
-  ],
-  "d6aea91e5a2a33c0": [
-    "Geldig: ",
-    [
-      "start"
-    ],
-    " – ",
-    [
-      "end"
-    ]
-  ],
-  "b6885e2f5a4dda1a": [
-    "Vingerafdruk: ",
-    [
-      "fingerprint"
-    ]
-  ],
+  "1c99bdb4ea717497": [["host"], " heeft een niet-vertrouwd certificaat"],
+  "cf80c5ce72c27154": ["Uitgegeven aan: ", ["name"]],
+  "b6276c40af82225c": ["Uitgegeven door: ", ["name"]],
+  "d6aea91e5a2a33c0": ["Geldig: ", ["start"], " – ", ["end"]],
+  "b6885e2f5a4dda1a": ["Vingerafdruk: ", ["fingerprint"]],
   "adb80c5e0028772a": "Vertrouw het certificaat alleen als je weet dat het bij de site hoort. Als je de cookies van dit browserprofiel wist, vervalt het vertrouwen.",
-  "08b5d738539b7463": [
-    "Het certificaat voor ",
-    [
-      "host"
-    ],
-    " kon niet worden vertrouwd"
-  ],
+  "08b5d738539b7463": ["Het certificaat voor ", ["host"], " kon niet worden vertrouwd"],
   "ee00a5e4bf95c9bf": "T3 Code kon deze toestemming niet opslaan. De pagina blijft geblokkeerd. Controleer of er schijfruimte vrij is en of je naar de gegevensmap kunt schrijven. Probeer het daarna opnieuw.",
   "68efd8afc5acda41": "Toestaan",
   "b99b41c2bbd45a69": "Blokkeren",
-  "50f30c68d9047924": [
-    [
-      "origin"
-    ],
-    " wil je locatie weten"
-  ],
-  "d2531b5fc19c58b3": [
-    [
-      "origin"
-    ],
-    " wil tekst en afbeeldingen op je klembord bekijken"
-  ],
+  "50f30c68d9047924": [["origin"], " wil je locatie weten"],
+  "d2531b5fc19c58b3": [["origin"], " wil tekst en afbeeldingen op je klembord bekijken"],
   "e65bbe9fcd576a10": "OK",
   "07102859470d84dd": "Geef Baskule toestemming via Systeeminstellingen › Privacy en beveiliging en start Baskule daarna opnieuw.",
-  "2605288cfd106cc8": [
-    "Voorbeeld · ",
-    [
-      "title"
-    ]
-  ],
+  "3dc72d36f773ee32": "Verlaten",
+  "21da1557b49dac2b": "Blijven",
+  "91e43e48467582a4": "Deze pagina verlaten?",
+  "024cc23f99870bbd": "Je wijzigingen worden mogelijk niet opgeslagen.",
+  "2605288cfd106cc8": ["Voorbeeld · ", ["title"]],
   "5fc83e63e028cfed": "Browservoorbeeld",
   "9a977b37cce7d9ea": "Passkey zonder naam",
   "8cfcc2b2943aae3e": "Kies een passkey",
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stabiel",
   "401d077e95c45668": "Je hebt de nieuwste versie!",
-  "8fad8b3d58041567": [
-    "T3 Code ",
-    [
-      "version"
-    ],
-    " is de nieuwste beschikbare versie."
-  ],
+  "8fad8b3d58041567": ["T3 Code ", ["version"], " is de nieuwste beschikbare versie."],
   "bc180ba81f137d59": "Update beschikbaar",
   "a26766a65f6111e3": "Er is een nieuwe versie van T3 Code beschikbaar.",
-  "e63b9fa18a099b0c": [
-    "T3 Code ",
-    [
-      "version"
-    ],
-    " is beschikbaar."
-  ],
-  "ea99dc48faea2f7d": [
-    "Je gebruikt T3 Code ",
-    [
-      "version"
-    ],
-    "."
-  ],
+  "e63b9fa18a099b0c": ["T3 Code ", ["version"], " is beschikbaar."],
+  "ea99dc48faea2f7d": ["Je gebruikt T3 Code ", ["version"], "."],
   "716c7a6c7bba40ad": "Downloaden",
   "e821adbeb7085e2f": "Later",
   "6b1b0f96f8c91702": "Update wordt gedownload",
   "c9d7dc5db1cde9e3": "Er wordt al een nieuwe versie van T3 Code gedownload.",
-  "5145d26d268fab9c": [
-    "T3 Code ",
-    [
-      "version"
-    ],
-    " wordt al gedownload."
-  ],
+  "5145d26d268fab9c": ["T3 Code ", ["version"], " wordt al gedownload."],
   "e53efea34895f488": "Update gereed",
   "5565c71b971fc3dd": "Er staat een nieuwe versie van T3 Code klaar om te installeren.",
-  "302750b9666e25e9": [
-    "T3 Code ",
-    [
-      "version"
-    ],
-    " staat klaar om te installeren."
-  ],
+  "302750b9666e25e9": ["T3 Code ", ["version"], " staat klaar om te installeren."],
   "20e91b9d22c2f46f": "T3 Code start opnieuw om de update te installeren. Lopende taken worden onderbroken.",
   "2a756fa33474e953": "Opnieuw starten",
   "ff98238d55935e08": "Zoeken naar updates mislukt",
   "fd5639b545281ae6": "Zoeken naar updates is niet gelukt.",
   "e370358afa225f8f": [
     "Deze ",
-    [
-      "build"
-    ],
+    ["build"],
     "-versie kan zichzelf niet bijwerken via het ",
-    [
-      "saved"
-    ],
+    ["saved"],
     "-updatekanaal. Zet het updatekanaal terug op ",
-    [
-      "build"
-    ],
+    ["build"],
     " of gebruik Controleren naast Updatekanaal om opnieuw over te schakelen naar ",
-    [
-      "saved"
-    ],
+    ["saved"],
     "."
   ],
   "1f5f812f6dfbddce": "Er is een onbekende fout opgetreden. Probeer het later opnieuw.",
   "21f3082feec7a4a3": "Updates niet beschikbaar",
   "f50c240922fc42a6": "Automatische updates zijn momenteel niet beschikbaar.",
-  "461d2709ee66419a": [
-    "Over ",
-    [
-      "appName"
-    ]
-  ],
+  "461d2709ee66419a": ["Over ", ["appName"]],
   "7899be6b2ab267c9": "Zoek naar updates...",
   "87111169e6f002e4": "Instellingen...",
   "4a68edd86ac8138e": "Voorzieningen",
-  "ea5807311cde5ccb": [
-    "Verberg ",
-    [
-      "appName"
-    ]
-  ],
+  "ea5807311cde5ccb": ["Verberg ", ["appName"]],
   "ed6261c81e85b1be": "Verberg andere",
   "683ee862a8f20cb3": "Toon alles",
-  "3b81d07d6c446645": [
-    "Stop ",
-    [
-      "appName"
-    ]
-  ],
+  "3b81d07d6c446645": ["Stop ", ["appName"]],
   "0d91c5bf1f88e860": "Bestand",
   "3d4f5cfdfbc1ee83": "Ontwikkelaarstools sluiten",
   "2fc9e196cf9b50a6": "Sluit venster",

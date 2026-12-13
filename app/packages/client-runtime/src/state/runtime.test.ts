@@ -4,7 +4,6 @@ import {
   DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
   EnvironmentId,
   type ReviewDiffPreviewInput,
-  type ReviewDiffPreviewResult,
   type PreviewEvent,
   type TerminalAttachInput,
   type TerminalAttachStreamEvent,
@@ -22,7 +21,6 @@ import * as Latch from "effect/Latch";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
@@ -59,10 +57,6 @@ const QUERY_ENVIRONMENT = new PrimaryConnectionTarget({
 });
 
 const QUERY_RPC_SESSION = {} as RpcSession.RpcSession;
-
-class TestQueryError extends Schema.TaggedError<TestQueryError>()("TestQueryError", {
-  message: Schema.String,
-}) {}
 
 const OFFLINE_QUERY_FAILURE = new ConnectionTransientError({
   reason: "transport",

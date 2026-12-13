@@ -75,7 +75,11 @@ function VoiceInputForm({ initial }: { readonly initial: BaskuleAdminSettings })
       notifySuccess(t(msg("Voice input settings saved")));
       if (next.reloadPending)
         setError(
-          t(msg("Settings are saved, but some spaces could not reload. Stop them from Admin → General → Overview to apply the AI changes.")),
+          t(
+            msg(
+              "Settings are saved, but some spaces could not reload. Stop them from Admin → General → Overview to apply the AI changes.",
+            ),
+          ),
         );
     })()
       .catch((cause: unknown) => {
@@ -109,8 +113,16 @@ function VoiceInputForm({ initial }: { readonly initial: BaskuleAdminSettings })
               {!draft.enabled
                 ? t(msg("Off: the message box has no microphone button."))
                 : keyConfigured
-                  ? t(msg("On: a microphone button next to Send records a message and types it into the message box."))
-                  : t(msg("On, but nobody can use it until an API key is saved for this connection."))}
+                  ? t(
+                      msg(
+                        "On: a microphone button next to Send records a message and types it into the message box.",
+                      ),
+                    )
+                  : t(
+                      msg(
+                        "On, but nobody can use it until an API key is saved for this connection.",
+                      ),
+                    )}
             </span>
           </PageRow>
         </PageSection>
@@ -159,7 +171,11 @@ function VoiceInputForm({ initial }: { readonly initial: BaskuleAdminSettings })
                 <h3 className="text-sm font-medium">{provider.name}</h3>
                 <p className="text-xs text-muted-foreground">
                   {draft.providerId === "custom"
-                    ? t(msg("Connect an OpenAI-compatible audio transcription API (/audio/transcriptions)."))
+                    ? t(
+                        msg(
+                          "Connect an OpenAI-compatible audio transcription API (/audio/transcriptions).",
+                        ),
+                      )
                     : t(msg("Use your OpenAI API key and choose a transcription model below."))}
                 </p>
               </div>
@@ -179,10 +195,18 @@ function VoiceInputForm({ initial }: { readonly initial: BaskuleAdminSettings })
                 }
                 hint={
                   sharesChatKey
-                    ? t(msg("The chat model on AI → Models uses this connection too, so they share one key. A key saved here also replaces the chat key."))
+                    ? t(
+                        msg(
+                          "The chat model on AI → Models uses this connection too, so they share one key. A key saved here also replaces the chat key.",
+                        ),
+                      )
                     : keyConfigured
                       ? undefined
-                      : t(msg("Each provider and endpoint has its own key. Leave blank to use a key previously saved for this connection."))
+                      : t(
+                          msg(
+                            "Each provider and endpoint has its own key. Leave blank to use a key previously saved for this connection.",
+                          ),
+                        )
                 }
               />
               {keyConfigured && !sharesChatKey ? (
@@ -214,9 +238,13 @@ function VoiceInputForm({ initial }: { readonly initial: BaskuleAdminSettings })
                 required
                 maxLength={200}
                 placeholder={
-                  draft.providerId === "custom" ? t(msg("Enter a model ID")) : provider.models[0]?.id
+                  draft.providerId === "custom"
+                    ? t(msg("Enter a model ID"))
+                    : provider.models[0]?.id
                 }
-                hint={t(msg("Choose a suggested model or type any model ID supported by this endpoint."))}
+                hint={t(
+                  msg("Choose a suggested model or type any model ID supported by this endpoint."),
+                )}
                 onChange={(e) => {
                   const model = e.currentTarget.value;
                   setDraft((current) => ({ ...current, model }));

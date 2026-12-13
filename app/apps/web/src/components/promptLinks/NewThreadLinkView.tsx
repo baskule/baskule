@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
+  canCreateProjectInEnvironment,
   getAddProjectInitialQuery,
   getCloneDestinationPath,
   getCloneDirectoryPath,
@@ -53,8 +54,7 @@ type LinkState =
 
 type LinkLaunch =
   | { readonly kind: "draft"; readonly project: EnvironmentProject }
-  | { readonly kind: "scratch" }
-  | { readonly kind: "settled" };
+  | { readonly kind: "scratch" };
 
 const openedLinkKeys = new Set<string>();
 
@@ -99,6 +99,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       replace: true,
     }).catch(() => null);
     if (opened === null) {
+      openedLinkKeys.delete(locationKey);
       setState({ status: "failed", message: gt`T3 Code could not open a new thread.` });
       return;
     }
@@ -140,6 +141,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     const environmentId = scratchEnvironmentId(lastActiveEnvironmentId());
     const project = environmentId === null ? null : await openScratchProject(environmentId);
     if (project === null) {
+      openedLinkKeys.delete(locationKey);
       setState({
         status: "failed",
         message: gt`None of your machines can start a thread without a project right now.`,
@@ -155,8 +157,20 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   };
 
   const cloneRepository = async (repository: PromptLinkRepository) => {
-    const environmentId = lastActiveEnvironmentId();
-    const environment = environments.find((entry) => entry.environmentId === environmentId);
+    const canClone = (entry: (typeof environments)[number]) =>
+      canCreateProjectInEnvironment(entry.connection.phase) &&
+      entry.serverConfig?.newProjectsRoot != null;
+    const lastActiveId = lastActiveEnvironmentId();
+    const lastActive = environments.find((entry) => entry.environmentId === lastActiveId);
+    // Without thread history or a local server, the only machine that can clone is the clear choice.
+    const cloneable = environments.filter(canClone);
+    const environment =
+      lastActive !== undefined && canClone(lastActive)
+        ? lastActive
+        : cloneable.length === 1
+          ? cloneable[0]
+          : undefined;
+    const environmentId = environment?.environmentId ?? null;
     const serverConfig = environment?.serverConfig ?? null;
     const newProjectsRoot = serverConfig?.newProjectsRoot ?? null;
     if (environmentId === null || serverConfig === null || newProjectsRoot === null) {
@@ -220,7 +234,6 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     if (repository === null) setLaunch({ kind: "scratch" });
     else if (project === undefined) {
       setState({ status: "missing-repository", repository });
-      setLaunch({ kind: "settled" });
     } else setLaunch({ kind: "draft", project });
   }
 
@@ -233,7 +246,6 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       case "draft":
         void openDraft(next.project);
         return;
-      case "settled":
     }
   });
 

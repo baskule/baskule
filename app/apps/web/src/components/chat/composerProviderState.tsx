@@ -59,7 +59,10 @@ function resolveComposerOptionSelections(
 
 export function getComposerProviderState(input: ComposerProviderStateInput): ComposerProviderState {
   const { provider, model, models, modelOptions } = input;
-  if (hasRuntimeModelCatalog(provider) && resolveSelectableModel(provider, model, models) === null) {
+  if (
+    hasRuntimeModelCatalog(provider) &&
+    resolveSelectableModel(provider, model, models) === null
+  ) {
     return {
       provider,
       promptEffort: null,

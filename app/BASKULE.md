@@ -5,8 +5,8 @@ Keep `LICENSE` and third-party notices. [Source provenance](../source-provenance
 records the upstream source and licenses. The root [build guide](../docs/building.md)
 and [development workflow](../docs/development-workflow.md) cover the complete repository.
 
-Upstream base: T3 Code `v0.1.15` (`4a68c84103da3859d8b363a009216590b1b795ed`).
-The [stable release](https://github.com/pingdotgg/t3code/releases/tag/v0.1.15) was published on December 8, 2026.
+Upstream base: T3 Code `v0.1.16` (`64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff`).
+The [stable release](https://github.com/pingdotgg/t3code/releases/tag/v0.1.16) was published on December 12, 2026.
 
 ## Build and run
 
@@ -73,6 +73,11 @@ side chats and a shared browser. Hosted chat controls include pinning, snoozing 
 state. Generic Git operations and local diffs remain in the Node runtime; the SpaceCell
 policy disables Git RPCs and server-container terminals. Local-commit review requires Node.
 
+In a shared space, Escape stops only a run the reader started. Anyone allowed to operate the
+chat can still use the Stop button. Upstream's shortcut assumes one person per server.
+The composer also passes an unused Escape on, so the shortcut works while it is empty and focused; in v0.1.16
+the editor swallows the key.
+
 The per-space computer browser loads operator-provided unpacked extensions from
 `BASKULE_BROWSER_EXTENSIONS`. Its native viewers attach with the active space connection
 and revoke streams and acquired files when the account or space changes.
@@ -80,8 +85,21 @@ and revoke streams and acquired files when the account or space changes.
 Baskule excludes linked environments and remote delegation, issue triage, port scanning,
 developer-server discovery, remote browser tunnels, port forwarding, Simlock pools, forge PR
 workflows, publishing and review UI, GitHub app sign-in, external secret providers, beta workflows,
-external MCP event feeds, agent feedback, and T3 commercial plans and fleet channel switching.
+external MCP event feeds, agent feedback, custom desktop frontends, and T3 commercial plans and fleet
+channel switching.
 Generic native connection and pairing contracts remain available.
+
+Thread groups and background compaction are upstream Labs betas behind server settings, off by default.
+Members cannot change server settings in a space, so hosted spaces run without them until an operator
+setting exists. Background compaction also stays off for the embedded Pi: its prepared copy would sit
+outside the session files a space stores, and its model use would not be metered. Desktop thread windows
+are a Labs option on the device. They share the main window's account and spaces and close when either goes.
+
+Uploads are limited to 100 MB. A Node server reached directly may accept files up to 2 GiB; spaces and
+servers behind front authentication never offer or accept that limit (`src/baskule/directUploads.ts`).
+Scheduled-task gate scripts run on the server host, so spaces refuse them and clients hide them there.
+Next-prompt suggestions need a provider that predicts them. Pi does not, so spaces turn the setting off
+and no client shows its control.
 
 Baskule's plugin installation and member permissions control hosted tools. The upstream MCP
 gateway and per-agent MCP server setup are excluded. Pi sessions receive credentials for Baskule's
@@ -130,8 +148,7 @@ The workerd integration lives in `apps/server/src/baskule/workerd/`:
 - `spaceServer.ts` assembles the server layers; `doSqlClient.ts` adapts cell SQLite.
 - `fileSystem.ts` stores server state in cell SQLite. `computerFs.ts` routes workspace files to computerd.
   The Space filesystem preserves its errno in the Effect error cause. It returns `EISDIR` for
-  directory handles, so `atomicWrite.ts` treats that error as unsupported directory sync after
-  the rename has already persisted.
+  directory handles; upstream's `atomicWrite.ts` logs a failed directory sync once the rename has landed.
 - `transport.ts` and `routes.ts` handle HTTP and WebSockets with an explicit route policy.
 - `shims/` and `trim/` replace Node-only services at bundle time through `build.mjs`.
   The terminal adapter preserves upstream's service and layer signatures while refusing
@@ -169,7 +186,7 @@ The operator-owned transcription route controls voice access and credentials.
 Baskule excludes upstream speech playback and hosted speech-provider setup.
 The hosted web client uses the browser's default microphone and sends finished recordings to
 `/api/baskule/transcriptions` when the account has voice input. A recording finishes in the draft
-where it started. Baskule removes upstream's web voice settings and transcription setup UI.
+where it started. It stops with a notice before it would exceed the route's 25 MiB limit. Baskule removes upstream's web voice settings and transcription setup UI.
 Mobile uses the same platform route and keeps
 **Settings → Voice** for microphone access and the recorder's preferred-microphone order.
 Saved speech settings still decode. The Apple Speech helper and native IPC are omitted.
@@ -234,7 +251,7 @@ journey after changes. The startup/retention design is tracked in
 
 ### Migration boundary
 
-The T3 migration head in Baskule is **133**. The manifest skips 065 (Codex), 070–072
+The T3 migration head in Baskule is **135**. The manifest skips 065 (Codex), 070–072
 (linked environments), 097, 103 and 109 (issue trackers), 108 (agent feedback),
 110, 113–115 and 117–119 (workflows), 120 (linked environments), 121 (agent feedback), and 122, 123, 125 and 131 (workflows). Preserve recorded IDs and omissions.
 A future implementation of an excluded feature must add any required schema
@@ -246,6 +263,7 @@ indexes for turn and history reads, worktree layout approval storage, and fork
 history membership. Migration 124 indexes existing PR references. Migrations 126–130 preserve
 pending scheduled outcomes, index scheduled prompts and restart continuations, persist pending
 settle scripts, and clean the message search index. Migration 132 drops the unused command-receipt sequence index. Migration 133 strips unserved tool-output image bytes from projections and events while keeping their file references.
+Migration 134 indexes link labels again in the message search text. Migration 135 adds the nullable gate script to scheduled tasks.
 The [release compatibility manifest](packages/contracts/release-compatibility.json)
 sets the minimum supported client and server versions to 0.6.0. The first workerd release
 starts with empty storage. See the [deployment steps](../docs/runtime.md) for existing installations.

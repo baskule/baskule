@@ -1,6 +1,6 @@
 // baskule: an in-process stand-in for computerd's files and exec endpoints, backed by a
 // host directory that plays the role of the computer's `/sandbox`.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- native Node boundary.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

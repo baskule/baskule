@@ -4,7 +4,6 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle/Postgres";
 import * as Config from "effect/Config";
 import * as Cause from "effect/Cause";
-import * as DateTime from "effect/DateTime";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -14,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
+import * as Unify from "effect/Unify";
 import * as Etag from "effect/http/Etag";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpPlatform from "effect/http/HttpPlatform";
@@ -31,10 +31,7 @@ import {
 import * as CloudMintSigner from "./auth/CloudMintSigner.ts";
 import * as RelayHttpApi from "./http/Api.ts";
 import { ManagedEndpointZone, RelayApiZone, RelayDeploymentConfig } from "./zone.ts";
-import {
-  MANAGED_ENDPOINT_ZONE_OWNER_STAGE,
-  RELAY_WORKER_OBSERVABILITY,
-} from "./deploymentConfig.ts";
+import { RELAY_WORKER_OBSERVABILITY } from "./deploymentConfig.ts";
 import { RelayObservability } from "./observability.ts";
 import * as Observability from "./observability.ts";
 import * as DeliveryAttempts from "./agentActivity/DeliveryAttempts.ts";
@@ -75,7 +72,6 @@ import * as ManagedTunnelLimits from "./environments/ManagedTunnelLimits.ts";
 import * as MobileRegistrations from "./agentActivity/MobileRegistrations.ts";
 import * as HookForwarder from "./hooks/HookForwarder.ts";
 import * as ManagedTunnelBinding from "./environments/ManagedTunnelBinding.ts";
-import * as AccountEmails from "./accounts/AccountEmails.ts";
 import * as HeldHooks from "./hooks/HeldHooks.ts";
 import * as HookInbox from "./hooks/HookInbox.ts";
 import * as HookInboxObject from "./hooks/HookInboxObject.ts";
@@ -135,7 +131,7 @@ export const layer = Api.make(
     Effect.orDie,
   ),
   Effect.gen(function* () {
-    const { relayPublicOrigin, stage, relayApiZoneName } = yield* RelayDeploymentConfig;
+    const { relayPublicOrigin, stage } = yield* RelayDeploymentConfig;
     const apnsDeliveryQueue = yield* RelayApnsDeliveryQueue;
     const apnsDeliveryDeadLetterQueue = yield* RelayApnsDeliveryDeadLetterQueue;
     const fcmDeliveryQueue = yield* RelayFcmDeliveryQueue;
@@ -207,21 +203,6 @@ export const layer = Api.make(
     const hookInboxes = yield* HookInboxObject.HookInboxObject;
 
     const alchemyRuntimeContext: Alchemy.BaseRuntimeContext = yield* Cloudflare.Worker;
-
-    // Every stage sends from the production subdomain; only production owns it.
-    const accountEmailSender = AccountEmails.accountEmailSender(relayApiZoneName);
-    if (stage === MANAGED_ENDPOINT_ZONE_OWNER_STAGE) {
-      yield* Cloudflare.Email.SendingSubdomain("AccountEmailDomain", {
-        zoneId: relayApiZone.zoneId,
-        name: accountEmailSender.domain,
-        previewEnabled: false,
-      });
-    }
-    const accountEmail = yield* Cloudflare.Email.Send(
-      yield* Cloudflare.Email.SendEmail("ACCOUNT_EMAIL", {
-        allowedSenderAddresses: [accountEmailSender.address],
-      }),
-    );
 
     const loadSettings = Effect.gen(function* () {
       return RelayConfiguration.RelayConfiguration.of({
@@ -413,21 +394,27 @@ export const layer = Api.make(
     yield* Cloudflare.Workers.cron("*/5 * * * *", () =>
       Effect.all(
         [
-          DpopProofs.DpopProofReplay.pipe(
-            Effect.flatMap((dpopProofs) => dpopProofs.pruneExpired),
-            Effect.andThen(
-              Effect.all([AgentActivityRows.AgentActivityRows, DateTime.now]).pipe(
-                Effect.flatMap(([activityRows, now]) =>
-                  activityRows.pruneTerminal({
-                    updatedBefore: DateTime.formatIso(DateTime.subtract(now, { minutes: 30 })),
-                  }),
-                ),
+          Effect.partition(
+            [
+              DpopProofs.DpopProofReplay.use((proofs) => proofs.pruneExpired),
+              AgentActivityRows.AgentActivityRows.use((rows) => rows.prune),
+              DeliveryAttempts.DeliveryAttempts.use((attempts) => attempts.pruneExpired),
+              LiveActivities.LiveActivities.use((activities) => activities.clearExpiredAggregates),
+              Devices.Devices.use((devices) => devices.pruneTokenless),
+              EnvironmentLinks.EnvironmentLinks.use((links) => links.pruneRevoked),
+              EnvironmentCredentials.EnvironmentCredentials.use(
+                (credentials) => credentials.pruneRevoked,
               ),
-            ),
-            Effect.andThen(
-              DeliveryAttempts.DeliveryAttempts.pipe(
-                Effect.flatMap((attempts) => attempts.pruneExpired),
-              ),
+            ],
+            (cleanup) => Unify.unify(cleanup),
+            { concurrency: "unbounded" },
+          ).pipe(
+            Effect.flatMap(([, failures]) =>
+              failures.length > 0
+                ? Effect.logWarning("Failed to prune expired relay state", {
+                    failures: failures.map((failure) => failure._tag),
+                  })
+                : Effect.void,
             ),
             Effect.catchCause((cause) =>
               Cause.hasInterrupts(cause)

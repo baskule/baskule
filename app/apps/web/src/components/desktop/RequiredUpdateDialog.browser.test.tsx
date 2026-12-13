@@ -82,6 +82,7 @@ describe("RequiredUpdateDialog", () => {
     using _bridge = stubGlobal("desktopBridge", {
       downloadUpdate,
       installUpdate,
+      onUpdateState: () => () => {},
       getBaskuleServer: () => "https://baskule.example.com",
     });
     await using _screen = await render(<RequiredUpdateDialog />);
@@ -128,7 +129,7 @@ describe("RequiredUpdateDialog", () => {
       await expect.element(page.getByText("The installer exited.")).toBeVisible();
       return { accepted: true, completed: false, state: downloaded };
     });
-    using _bridge = stubGlobal("desktopBridge", { installUpdate });
+    using _bridge = stubGlobal("desktopBridge", { installUpdate, onUpdateState: () => () => {} });
     await using _screen = await render(<RequiredUpdateDialog />);
 
     const button = page.getByRole("button", { name: "Update and restart" });
@@ -162,7 +163,7 @@ describe("RequiredUpdateDialog", () => {
         mocks.push(downloaded);
         return { accepted: true, completed: false, state: downloaded };
       });
-    using _bridge = stubGlobal("desktopBridge", { installUpdate });
+    using _bridge = stubGlobal("desktopBridge", { installUpdate, onUpdateState: () => () => {} });
     await using _screen = await render(<RequiredUpdateDialog />);
 
     const button = page.getByRole("button", { name: "Update and restart" });

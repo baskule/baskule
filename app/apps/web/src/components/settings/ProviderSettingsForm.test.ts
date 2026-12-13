@@ -25,7 +25,9 @@ describe("ProviderSettingsForm helpers", () => {
     const pi = providerClients.get(ProviderDriverKind.make("pi"));
     expect(pi).toBeDefined();
 
-    const binaryPath = deriveProviderSettingsFields(pi!).find((field) => field.key === "binaryPath");
+    const binaryPath = deriveProviderSettingsFields(pi!).find(
+      (field) => field.key === "binaryPath",
+    );
     expect(binaryPath).toBeDefined();
 
     const next = nextProviderConfigWithFieldValue(

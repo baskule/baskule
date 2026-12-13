@@ -90,6 +90,8 @@ export const BASKULE_ALLOWED_COMMANDS: ReadonlySet<string> = new Set<string>([
   "thread.unpin",
   "thread.pin.reorder",
   "thread.active.reorder",
+  // Refused by the orchestrator while `threadGroupsEnabled` is off.
+  "thread.group.set",
   "thread.visit",
   "thread.mark-unread",
   "thread.metadata.update",
@@ -147,6 +149,7 @@ export const BASKULE_ALLOWED_MCP_TOOLS: ReadonlySet<string> = new Set<string>([
   "t3_thread_wait",
   "t3_thread_interrupt",
   "t3_thread_organize",
+  "t3_thread_group",
   "t3_thread_configure",
   "t3_thread_transfer",
   "t3_queue",

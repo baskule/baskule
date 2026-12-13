@@ -1,6 +1,6 @@
 {
   "name": "t3",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -43,12 +43,12 @@
     "saxes": "6.0.0",
     "stream-chain": "^4.2.5",
     "stream-json": "3.7.0",
-    "transcribe-cpp": "0.4.1",
+    "transcribe-cpp": "0.6.0",
     "undici": "catalog:",
+    "ws": "catalog:",
     "yaml": "catalog:",
     "yauzl": "^3.4.0",
-    "zod": "^4.6.5",
-    "ws": "catalog:"
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@effect/graphql-generator": "catalog:",

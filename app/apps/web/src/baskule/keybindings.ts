@@ -14,6 +14,7 @@ const ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   "threadPanel.toggle",
   "chat.new",
   "chat.find",
+  "thread.popout",
   "thread.stop",
   "thread.previous",
   "thread.next",

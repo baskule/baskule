@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Release CLI uses Node filesystem and git.
+// oxlint-disable effecttsgo/node-builtin-import -- Release CLI uses Node filesystem and git.
 import * as NodeFS from "node:fs";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeURL from "node:url";

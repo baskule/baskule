@@ -1,6 +1,6 @@
-import { foldRefSearchText, sanitizeNewRefName } from "@t3tools/shared/git";
+import { refSearchMatches, sanitizeNewRefName } from "@t3tools/shared/git";
 import { resolveSendEnvMode } from "@t3tools/shared/projectSettings";
-import { msg, select, part } from "gt-react-native";
+import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { ComposerDraftWorkspaceSelection } from "../../state/use-composer-drafts";
@@ -124,10 +124,10 @@ export function filterNewTaskBranches<T extends { readonly name: string }>(
   branches: ReadonlyArray<T>,
   rawQuery: string,
 ): ReadonlyArray<T> {
-  const query = foldRefSearchText(sanitizeNewRefName(rawQuery));
+  const query = sanitizeNewRefName(rawQuery);
   return query.length === 0
     ? branches
-    : branches.filter((branch) => foldRefSearchText(branch.name).includes(query));
+    : branches.filter((branch) => refSearchMatches(branch.name, query));
 }
 
 /**

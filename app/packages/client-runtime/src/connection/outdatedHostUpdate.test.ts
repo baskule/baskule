@@ -228,7 +228,7 @@ describe("updateOutdatedHost", () => {
         WS_METHODS.serverUpdateServer,
       ]);
       expect(result.success).toMatchObject({ targetVersion: "0.5.0" });
-      expect(calls).toEqual(["compatibility:clear", "enabled:true"]);
+      expect(calls).toEqual(["compatibility:clear"]);
     }),
   );
 
@@ -335,7 +335,7 @@ describe("updateOutdatedHost", () => {
       ]);
       expect(stages).toEqual(["downloading", "resuming"]);
       expect(result.targetVersion).toBe("0.5.0");
-      expect(calls).toEqual(["compatibility:clear", "enabled:true"]);
+      expect(calls).toEqual(["compatibility:clear"]);
     }),
   );
 });

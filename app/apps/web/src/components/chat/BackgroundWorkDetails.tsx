@@ -4,6 +4,7 @@ import {
   type ThreadId,
   type TurnItemId,
 } from "@t3tools/contracts";
+import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { T, useGT } from "gt-react";
@@ -11,6 +12,7 @@ import { useState } from "react";
 import type { CommandOutputView } from "@t3tools/client-runtime/state/command-output";
 
 import { orchestrationEnvironment } from "../../state/orchestration";
+import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useEnvironmentQuery } from "../../state/query";
 import { Button, InlineButton } from "../ui/button";
 import {
@@ -29,11 +31,16 @@ export function BackgroundWorkDetails(props: {
   readonly threadId: ThreadId;
   readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
   readonly turnItems: ThreadStructure["turnItems"];
-  readonly onOpenThread: (threadId: ThreadId) => void;
+  readonly onOpenThread: (
+    threadId: ThreadId,
+    environmentId?: EnvironmentId,
+    intent?: SideThreadOpenIntent,
+  ) => void;
   /** The single task's text as the line shows it; without it, Details is always offered. */
   readonly lineLabel: string | undefined;
 }) {
   const gt = useGT();
+  const trigger = useSideThreadTrigger();
   const kindLabel = (kind: string) => {
     switch (kind) {
       case "subagent":
@@ -123,46 +130,44 @@ export function BackgroundWorkDetails(props: {
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-5">
-            {sections.map(
-              ({ task, item, command, title, outputItemId, childThreadId }) => (
-                <section key={task.taskId} className="space-y-2 text-sm">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h3 className="font-medium">{title}</h3>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {backgroundWorkHoldsCompletion([task])
-                        ? gt({ context: "status of background work" })`Waiting`
-                        : gt({ context: "status of background work" })`Running`}
-                    </span>
+            {sections.map(({ task, item, command, title, outputItemId, childThreadId }) => (
+              <section key={task.taskId} className="space-y-2 text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 className="font-medium">{title}</h3>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {backgroundWorkHoldsCompletion([task])
+                      ? gt({ context: "status of background work" })`Waiting`
+                      : gt({ context: "status of background work" })`Running`}
+                  </span>
+                </div>
+                {command ? (
+                  <div className="rounded-md border border-border bg-muted/20 p-3 font-mono text-xs whitespace-pre-wrap break-words">
+                    <ShellCommandBlock command={command} />
                   </div>
-                  {command ? (
-                    <div className="rounded-md border border-border bg-muted/20 p-3 font-mono text-xs whitespace-pre-wrap break-words">
-                      <ShellCommandBlock command={command} />
-                    </div>
-                  ) : null}
-                  {outputItemId ? (
-                    <div className="font-mono text-xs whitespace-pre-wrap break-words">
-                      <CommandOutputPanel
-                        environmentId={props.environmentId}
-                        threadId={task.sourceThreadId ?? item?.threadId ?? props.threadId}
-                        itemId={outputItemId}
-                      />
-                    </div>
-                  ) : null}
-                  {childThreadId ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setOpen(false);
-                        props.onOpenThread(childThreadId);
-                      }}
-                    >
-                      <T>Open subagent</T>
-                    </Button>
-                  ) : null}
-                </section>
-              ),
-            )}
+                ) : null}
+                {outputItemId ? (
+                  <div className="font-mono text-xs whitespace-pre-wrap break-words">
+                    <CommandOutputPanel
+                      environmentId={props.environmentId}
+                      threadId={task.sourceThreadId ?? item?.threadId ?? props.threadId}
+                      itemId={outputItemId}
+                    />
+                  </div>
+                ) : null}
+                {childThreadId ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    {...trigger((intent) => {
+                      setOpen(false);
+                      props.onOpenThread(childThreadId, undefined, intent);
+                    })}
+                  >
+                    <T>Open subagent</T>
+                  </Button>
+                ) : null}
+              </section>
+            ))}
           </div>
         </DialogPanel>
       </DialogPopup>

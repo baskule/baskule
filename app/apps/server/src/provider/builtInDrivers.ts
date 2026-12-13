@@ -6,9 +6,7 @@ import type {
 
 export type BuiltInDriversEnv = PiDriverEnv;
 
-export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv>> = [
-  PiDriver,
-];
+export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv>> = [PiDriver];
 
 export type BuiltInUsageReadersEnv = ProviderUsageReaderEnv<typeof PiDriver>;
 

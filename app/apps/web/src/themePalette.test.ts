@@ -21,7 +21,6 @@ import {
   themeColorToHex,
   toCanonicalThemeColor,
   THEME_FILE_VERSION,
-  themeIdFromName,
 } from "./themePalette";
 
 function asHex(value: string): string {

@@ -1,7 +1,8 @@
-// @effect-diagnostics globalTimers:off globalFetch:off - This browser and WebView transport runs without an Effect runtime.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-fetch -- This browser and WebView transport runs without an Effect runtime.
 import { type DeviceHubAccess, withDeviceHubQuery } from "../device/hubAccess.ts";
 import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
+  PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
   type PreviewStreamHostSetup,
   type PreviewViewportSetting,
 } from "@t3tools/contracts";
@@ -240,12 +241,18 @@ export interface PreviewStreamEvents {
   readonly onUnauthorized: () => void;
   readonly onGone?: () => void;
   readonly onHostSetup?: (setup: PreviewStreamHostSetup) => void;
-  readonly onFailure?: (message: string) => void;
+  /** The server's browser cannot start; `reason` says why. */
+  readonly onUnavailable?: (reason: string) => void;
 }
 
 export interface PreviewStreamClient {
   readonly send: (input: PreviewStreamInput) => boolean;
   readonly setPaused: (paused: boolean) => void;
+  /**
+   * Changes the frame size cap on the open connection, since reconnecting drops control.
+   * False when the server cannot (an older one, or not connected yet): reconnect instead.
+   */
+  readonly setFrameCap: (maxWidth: number, maxHeight: number) => boolean;
   readonly stop: () => void;
 }
 
@@ -264,12 +271,15 @@ export function createPreviewStreamClient(
   transport?: PreviewStreamTransport,
 ): PreviewStreamClient {
   let paused = target.paused === true;
+  let maxWidth = Math.max(1, Math.round(target.maxWidth));
+  let maxHeight = Math.max(1, Math.round(target.maxHeight));
+  let frameCapSupported = false;
   const streamUrl = () => {
     const query = new URLSearchParams({
       threadId: target.threadId,
       tabId: target.tabId,
-      maxWidth: String(Math.max(1, Math.round(target.maxWidth))),
-      maxHeight: String(Math.max(1, Math.round(target.maxHeight))),
+      maxWidth: String(maxWidth),
+      maxHeight: String(maxHeight),
     });
     if (target.interactive === false) query.set("interactive", "false");
     if (paused) query.set("paused", "true");
@@ -301,12 +311,14 @@ export function createPreviewStreamClient(
   const connect = () => {
     if (stopped) return;
     const connectedPaused = paused;
+    frameCapSupported = false;
     const url = streamUrl();
     const ws = transport ? transport.createSocket(url) : new WebSocket(url);
     ws.binaryType = "arraybuffer";
     socket = ws;
     let opened = false;
     let hostSetup: PreviewStreamHostSetup | null = null;
+    let unavailable: string | null = null;
     ws.addEventListener("open", () => {
       if (socket !== ws) return;
       opened = true;
@@ -362,9 +374,14 @@ export function createPreviewStreamClient(
         tabId,
         options,
         selectedIndex,
+        message: reason,
       } = message as Record<string, unknown>;
-      if (type === "hostSetup") {
+      if (type === "frameCapSupported") {
+        frameCapSupported = true;
+      } else if (type === "hostSetup") {
         hostSetup = decodeHostSetup(event.data);
+      } else if (type === "unavailable" && typeof reason === "string") {
+        unavailable = reason;
       } else if (
         type === "fileChooser" &&
         typeof id === "string" &&
@@ -468,9 +485,15 @@ export function createPreviewStreamClient(
         events.onHostSetup?.(hostSetup ?? decodeHostSetup(event.reason));
         return;
       }
-      if (event.code === 1011 && events.onFailure) {
+      // baskule: a space's computer reports a failed browser launch as 1011.
+      if (
+        event.code === PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE ||
+        (event.code === 1011 && events.onUnavailable)
+      ) {
         stopped = true;
-        events.onFailure(event.reason || mFallback(msg("The preview browser could not start.")));
+        events.onUnavailable?.(
+          unavailable || event.reason || mFallback(msg("The preview browser could not start.")),
+        );
         return;
       }
       // Rejected upgrades surface as 1006 before open for both cookies and tickets.
@@ -506,6 +529,16 @@ export function createPreviewStreamClient(
       const frame = pausedFrame;
       pausedFrame = null;
       if (!nextPaused && frame) events.onFrame(frame, () => undefined);
+    },
+    setFrameCap: (nextWidth, nextHeight) => {
+      nextWidth = Math.max(1, Math.round(nextWidth));
+      nextHeight = Math.max(1, Math.round(nextHeight));
+      if (stopped || (nextWidth === maxWidth && nextHeight === maxHeight)) return true;
+      maxWidth = nextWidth;
+      maxHeight = nextHeight;
+      if (socket?.readyState !== 1 || !frameCapSupported) return false;
+      socket.send(JSON.stringify({ type: "frameCap", maxWidth, maxHeight }));
+      return true;
     },
     stop: () => {
       stopped = true;

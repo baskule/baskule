@@ -1,3 +1,4 @@
+import * as Quiescence from "@t3tools/shared/Quiescence";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -6,45 +7,82 @@ import * as Layer from "effect/Layer";
 import type * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 
+const EXCLUSIVE = Number.MAX_SAFE_INTEGER;
+
+type LeaseMap = Map<string, { semaphore: Semaphore.Semaphore; users: number }>;
+
+// baskule: workerd shares one isolate across spaces, so each space owns its lease state.
 const makeState = () => ({
-  leases: new Map<string, { semaphore: Semaphore.Semaphore; users: number }>(),
+  workspace: new Map() as LeaseMap,
+  checkout: new Map() as LeaseMap,
+  terminal: new Map() as LeaseMap,
   reservations: new Set<Reservation>(),
   reservationReleased: Deferred.makeUnsafe<void>(),
 });
+type State = ReturnType<typeof makeState>;
 
 declare const BASKULE_WORKERD: boolean | undefined;
 
-const WorkspaceLeases = Context.Reference<ReturnType<typeof makeState>>(
-  "t3/workspace/WorkspaceLeases",
-  {
-    defaultValue: () => {
-      if (typeof BASKULE_WORKERD !== "undefined" && BASKULE_WORKERD) {
-        throw new Error("SpaceCell requires its own workspace leases");
-      }
-      return makeState();
-    },
+const WorkspaceLeases = Context.Reference<State>("t3/workspace/WorkspaceLeases", {
+  defaultValue: () => {
+    if (typeof BASKULE_WORKERD !== "undefined" && BASKULE_WORKERD) {
+      throw new Error("SpaceCell requires its own workspace leases");
+    }
+    return makeState();
   },
-);
+});
 
 export const layer = Layer.effect(WorkspaceLeases, Effect.sync(makeState));
 
+const makeKeyedLease =
+  (kind: "workspace" | "checkout" | "terminal") =>
+  <A, E, R>(cwd: string, permits: number, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+    Effect.flatMap(WorkspaceLeases, (state) => {
+      const leases = state[kind];
+      const lease = leases.get(cwd) ?? { semaphore: Semaphore.makeUnsafe(EXCLUSIVE), users: 0 };
+      leases.set(cwd, lease);
+      lease.users++;
+      return lease.semaphore
+        .withPermits(permits)(effect)
+        .pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              lease.users--;
+              if (lease.users === 0) leases.delete(cwd);
+            }),
+          ),
+        );
+    });
+
+const workspaceLease = makeKeyedLease("workspace");
+const checkoutLease = makeKeyedLease("checkout");
+const terminalLease = makeKeyedLease("terminal");
+
+/** Exclusive over the folder: for work that removes, recreates or rewrites it. */
 export const withWorkspaceLease = <A, E, R>(
   cwd: string,
   effect: Effect.Effect<A, E, R>,
-): Effect.Effect<A, E, R> =>
-  Effect.flatMap(WorkspaceLeases, ({ leases }) => {
-    const lease = leases.get(cwd) ?? { semaphore: Semaphore.makeUnsafe(1), users: 0 };
-    leases.set(cwd, lease);
-    lease.users++;
-    return lease.semaphore.withPermit(effect).pipe(
-      Effect.ensuring(
-        Effect.sync(() => {
-          lease.users--;
-          if (lease.users === 0) leases.delete(cwd);
-        }),
-      ),
-    );
-  });
+): Effect.Effect<A, E, R> => workspaceLease(cwd, EXCLUSIVE, effect);
+
+/** Waits out exclusive holders of the folder; shared holders never wait on each other. */
+const withSharedWorkspaceLease = <A, E, R>(
+  cwd: string,
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> => workspaceLease(cwd, 1, effect);
+
+// Git mutations exclude each other, but hold the folder shared so a long commit
+// or push does not keep terminals from opening there.
+export const withGitCheckoutLease = <A, E, R>(
+  cwd: string,
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> => checkoutLease(cwd, EXCLUSIVE, withSharedWorkspaceLease(cwd, effect));
+
+// Terminal startup can recreate a removed worktree, so opens on one path exclude
+// each other; they hold the folder shared so they do not wait for Git work.
+export const withTerminalLease = <A, E, R>(
+  cwd: string,
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> => terminalLease(cwd, EXCLUSIVE, withSharedWorkspaceLease(cwd, effect));
 
 // A restore rewrites files under its directory, so it must exclude provider
 // startup in any overlapping workspace: symlink aliases, parents, and children.
@@ -70,23 +108,24 @@ const conflicts = (path: Path.Path, a: Reservation, b: Reservation) =>
   (contains(path, a.cwd, b.cwd) || contains(path, b.cwd, a.cwd));
 
 const reserve = (
-  state: ReturnType<typeof makeState>,
+  state: State,
   path: Path.Path,
   reservation: Reservation,
+  tracker: Quiescence.QuiescenceTracker,
 ): Effect.Effect<void> =>
   Effect.suspend(() => {
     for (const held of state.reservations) {
       if (conflicts(path, held, reservation)) {
-        return Deferred.await(state.reservationReleased).pipe(
-          Effect.andThen(reserve(state, path, reservation)),
-        );
+        return tracker
+          .waiting(Deferred.await(state.reservationReleased))
+          .pipe(Effect.andThen(reserve(state, path, reservation, tracker)));
       }
     }
     state.reservations.add(reservation);
     return Effect.void;
   });
 
-const release = (state: ReturnType<typeof makeState>, reservation: Reservation) =>
+const release = (state: State, reservation: Reservation) =>
   Effect.sync(() => {
     if (!state.reservations.delete(reservation)) return;
     const released = state.reservationReleased;
@@ -124,9 +163,10 @@ const withReservation =
   ): Effect.Effect<A, E, R> =>
     Effect.gen(function* () {
       const state = yield* WorkspaceLeases;
+      const tracker = yield* Quiescence.Quiescence;
       const canonical = yield* canonicalize(fileSystem, path, cwd);
       const reservation: Reservation = { cwd: canonical, kind };
-      return yield* reserve(state, path, reservation).pipe(
+      return yield* reserve(state, path, reservation, tracker).pipe(
         Effect.andThen(effect),
         Effect.ensuring(release(state, reservation)),
       );

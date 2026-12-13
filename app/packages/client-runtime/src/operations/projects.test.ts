@@ -24,7 +24,6 @@ describe("add project shared logic", () => {
     expect(getAddProjectInitialQuery("C:\\dev")).toBe("C:\\dev\\");
   });
 
-
   it("derives the clone folder name from any pasted clone URL", () => {
     expect(getCloneDirectoryName("https://github.com/owner/repo.git")).toBe("repo");
     expect(getCloneDirectoryName("https://github.com/owner/repo")).toBe("repo");

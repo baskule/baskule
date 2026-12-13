@@ -42,25 +42,19 @@ traps that the source alone does not explain. Most code changes do not need an i
 documentation update. Follow the [documentation rules](../AGENTS.md#documentation) before adding
 anything.
 
-- [Architecture overview](./internals/overview.md)
-- [Glossary](./internals/glossary.md)
-- [Connection runtime](./internals/connection-runtime.md)
-- [Providers](./internals/providers.md)
+- [Architecture overview](./internals/01_architecture.md)
+- [Glossary](./internals/00_glossary.md)
+- [Connection runtime](./internals/09_connection-runtime.md)
+- [Providers](./internals/03_providers.md)
 - [Adding a provider](./internals/adding-a-provider.md)
-- [Model classification](./internals/model-manifest.md)
-- [Remote environments](./internals/remote.md)
-- [Server updates](./internals/server-updates.md)
-- [Resource telemetry](./internals/resource-telemetry.md)
-- [Product analytics](./internals/product-analytics.md)
-- [Environment auth](./internals/environment-auth.md)
-- [T3 Connect](./internals/t3-connect.md)
-- [Assistant citations](./internals/assistant-citations.md)
-- [Mobile layout](./internals/mobile-layout.md)
-- [Mobile navigation](./internals/mobile-navigation.md)
-- [Mobile development lifecycle](./internals/mobile-development.md)
-- [Terminal runtime](./internals/terminal-runtime.md)
-- [Devices](./internals/devices.md)
-- [Voice input](./internals/voice-input.md)
+- [Remote environments](./internals/05_remote.md)
+- [Server updates](./internals/07_server-updates.md)
+- [Product analytics](./internals/08_product-analytics.md)
+- [Environment auth](./internals/04_environment-auth.md)
+- [T3 Connect](./internals/06_t3-connect.md)
+- [Mobile layout](./internals/11_mobile-layout.md)
+- [Mobile navigation](./internals/12_mobile-navigation.md)
+- [Mobile development lifecycle](./internals/13_mobile-development.md)
 
 ### Runbooks
 

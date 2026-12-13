@@ -54,7 +54,11 @@ export function DesktopServerForm({
           <p className="break-all text-sm font-medium">{target.origin}</p>
           {target.code ? (
             <p className="text-xs text-muted-foreground">
-              {t(msg("Continuing uses the one-time link to sign this device in. Only continue if you trust this server."))}
+              {t(
+                msg(
+                  "Continuing uses the one-time link to sign this device in. Only continue if you trust this server.",
+                ),
+              )}
             </p>
           ) : null}
           <Button variant="outline" disabled={busy} onClick={() => setTarget(null)}>
@@ -79,7 +83,11 @@ export function DesktopServerForm({
         </p>
       ) : null}
       <Button type="submit" disabled={busy || !address.trim()}>
-        {busy ? t(msg("Connecting…")) : target ? t(msg("Confirm connection")) : t(msg("Review connection"))}
+        {busy
+          ? t(msg("Connecting…"))
+          : target
+            ? t(msg("Confirm connection"))
+            : t(msg("Review connection"))}
       </Button>
     </form>
   );

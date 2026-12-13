@@ -5,12 +5,14 @@ import { resolveMobileSideThreadPresentation } from "@t3tools/client-runtime/sid
 
 import { useWorkspacePaneState } from "../layout/AdaptiveWorkspaceLayout";
 
-export type ThreadInspectorMode = "route" | "git" | "files" | "preview";
+export type ThreadInspectorMode = "route" | "git" | "files" | "agents" | "preview";
 
 export type ThreadInspectorTarget = {
   readonly type: "thread" | "device";
   readonly environmentId: string;
   readonly threadId: string;
+  /** Opened from the Agents inspector pane, so the preview header offers a Back button to Agents. */
+  readonly fromAgents?: boolean;
   readonly linked?: {
     readonly viaEnvironmentId: string;
     readonly label: string;

@@ -1,6 +1,5 @@
 import { useMessages, msg } from "gt-react";
 
-
 // baskule: any file the agent wrote downloads through
 // the signed `/api/assets` route with `disposition: "attachment"`: the server streams it (Range
 // supported), so type and size do not matter and nothing is buffered in the page.
@@ -98,7 +97,9 @@ export function WorkspaceFileNoPreview(props: WorkspaceFileDownloadTarget) {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       <p className="text-sm font-medium text-foreground">{fileNameOf(props.absolutePath)}</p>
-      <p className="text-xs text-muted-foreground">{t(msg("This file can't be previewed here."))}</p>
+      <p className="text-xs text-muted-foreground">
+        {t(msg("This file can't be previewed here."))}
+      </p>
       <Button type="button" variant="outline" disabled={pending} onClick={() => void download()}>
         <DownloadIcon />
         {t(msg("Download"))}

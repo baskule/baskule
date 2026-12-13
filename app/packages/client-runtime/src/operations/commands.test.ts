@@ -10,7 +10,6 @@ import {
   ProjectId,
   ProviderInstanceId,
   ProviderDriverKind,
-  ProviderSessionId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -47,13 +46,11 @@ import * as RpcSession from "../rpc/session.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import { v2Now, v2Projection, v2ThreadId } from "../state/orchestrationV2TestFixtures.ts";
 import {
-  forkSideChat,
   interruptThreadTurn,
   promoteQueuedRun,
   revertThreadCheckpoint,
   resumeThreadQueue,
   startThreadTurn,
-  stopThreadSession,
 } from "./commands.ts";
 
 const layerTestRandom = Layer.succeed(
@@ -281,6 +278,7 @@ describe("V2 environment commands", () => {
             branch: "feature",
             worktreePath: "/workspace/project-worktrees/feature",
             createdAt: "2026-06-20T00:00:00.000Z",
+            group: { id: "group-1", name: "Launch" },
           },
         },
       }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
@@ -289,6 +287,8 @@ describe("V2 environment commands", () => {
         threadId: v2ThreadId,
         title: "Continue here",
         generateTitle: true,
+        // A group draft's thread starts in its group.
+        group: { id: "group-1", name: "Launch" },
         workspaceStrategy: {
           type: "existing_worktree",
           worktreePath: "/workspace/project-worktrees/feature",

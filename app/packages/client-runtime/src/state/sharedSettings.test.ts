@@ -28,8 +28,7 @@ describe("filterSharedServerPatch", () => {
         options: [{ id: "variant", value: "low" }],
       };
       const instance = {
-        driver:
-          availability === "different-driver" ? ProviderDriverKind.make("other") : PI_DRIVER,
+        driver: availability === "different-driver" ? ProviderDriverKind.make("other") : PI_DRIVER,
         enabled: availability !== "disabled",
         config: {},
       };

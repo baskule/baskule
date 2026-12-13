@@ -4,13 +4,13 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
+import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
 import { Linking, Platform, useWindowDimensions, View } from "react-native";
 import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AppSymbolName } from "../../components/ui/AppSymbol";
-import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import {
@@ -19,9 +19,11 @@ import {
   type MicrophoneKind,
   microphoneEntryKey,
 } from "../../lib/microphonePriority";
+import { useBaskuleSession } from "../../baskule/session";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListRow } from "../../components/ui/ListRow";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
@@ -95,7 +97,64 @@ const KINDS: Record<
   },
 };
 
+// baskule: the signed-in server transcribes, so there is no destination, model or provider to choose.
 export function SettingsVoiceRouteScreen() {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const session = useBaskuleSession();
+  const insets = useSafeAreaInsets();
+  const { permission, request: requestPermission } = useMicrophonePermission();
+
+  return (
+    <SettingsScreen title={gt`Voice`}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        className="flex-1"
+        contentContainerClassName="gap-3 px-5 pt-4"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+      >
+        {session.status === "signed-in" ? (
+          <SettingsSection title={gt`Transcribe on`}>
+            <View accessible className="bg-grouped-card">
+              <ListRowLayout
+                icon="server.rack"
+                label={session.me.organization.name || session.serverUrl}
+                description={session.me.voiceInput ? gt`Ready` : gt`Transcription unavailable`}
+              />
+            </View>
+          </SettingsSection>
+        ) : null}
+        {permission === "ask" || permission === "denied" ? (
+          <SettingsSection
+            title={gt`Microphone access`}
+            footer={
+              permission === "ask"
+                ? gt`Allow microphone access to record and to see your microphones.`
+                : gt`Turn on microphone access for ${{ product: BASKULE_APP_NAME }} in Settings to use voice input.`
+            }
+          >
+            <SettingsActionRow
+              icon="mic"
+              label={permission === "ask" ? gt`Allow microphone access` : gt`Open Settings`}
+              onPress={permission === "ask" ? requestPermission : () => void Linking.openSettings()}
+            />
+          </SettingsSection>
+        ) : null}
+        <SettingsSection>
+          <ListRow
+            icon="slider.horizontal.3"
+            label={gt`Advanced`}
+            description={gt`Microphones`}
+            onPress={() => navigation.navigate("SettingsVoiceAdvanced")}
+          />
+        </SettingsSection>
+      </ScrollView>
+    </SettingsScreen>
+  );
+}
+
+export function SettingsVoiceAdvancedRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
@@ -104,7 +163,6 @@ export function SettingsVoiceRouteScreen() {
   const entries = deviceMicrophoneOrder(
     AsyncResult.isSuccess(preferencesResult) ? preferencesResult.value.microphones : undefined,
   );
-  const { permission, request: requestPermission } = useMicrophonePermission();
   const [drag, setDrag] = useState<{ readonly key: string; readonly translation: number } | null>(
     null,
   );
@@ -146,7 +204,7 @@ export function SettingsVoiceRouteScreen() {
   const dragTo = drag === null ? -1 : dragFrom + dropSteps(dragFrom, drag.translation);
 
   return (
-    <SettingsScreen title={gt`Voice`}>
+    <SettingsScreen title={gt`Advanced`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -154,25 +212,14 @@ export function SettingsVoiceRouteScreen() {
         contentContainerClassName="gap-3 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        {permission === "ask" || permission === "denied" ? (
-          <>
-            <SettingsSection title={gt`Microphone access`}>
-              <SettingsActionRow
-                icon="mic"
-                label={permission === "ask" ? gt`Allow microphone access` : gt`Open Settings`}
-                onPress={
-                  permission === "ask" ? requestPermission : () => void Linking.openSettings()
-                }
-              />
-            </SettingsSection>
-            <Text className="px-2 text-sm text-foreground-muted">
-              {permission === "ask"
-                ? gt`Allow microphone access to record and to see your microphones.`
-                : gt`Turn on microphone access for ${{ product: BASKULE_APP_NAME }} in Settings to use voice input.`}
-            </Text>
-          </>
-        ) : null}
-        <SettingsSection title={gt`Preferred order`}>
+        <SettingsSection
+          title={gt`Microphones`}
+          footer={
+            Platform.OS === "android"
+              ? gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.`
+              : gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.`
+          }
+        >
           {entries.map((entry, index) => {
             const key = microphoneEntryKey(entry);
             const shift =
@@ -206,11 +253,6 @@ export function SettingsVoiceRouteScreen() {
             );
           })}
         </SettingsSection>
-        <Text className="px-2 text-sm text-foreground-muted">
-          {Platform.OS === "android"
-            ? gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.`
-            : gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.`}
-        </Text>
       </ScrollView>
     </SettingsScreen>
   );

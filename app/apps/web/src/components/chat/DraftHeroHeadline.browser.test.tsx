@@ -35,6 +35,12 @@ vi.mock(
   },
 );
 
+// baskule: the plain chat greeting has no project picker; this covers the upstream hero.
+vi.mock(import("~/baskule/flags"), async (original) => {
+  const actual = await original();
+  return { ...actual, baskule: { ...actual.baskule, plainChat: false } };
+});
+
 vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   ...(await original()),
   trackRpcRequestSent: () => {},
@@ -79,4 +85,5 @@ it("starting without a project moves focus to the newly mounted No project trigg
     expect(trigger?.textContent).toBe("No project");
     expect(document.activeElement).toBe(trigger);
   });
+  await expect.element(page.getByRole("combobox", { name: "No project" })).toHaveFocus();
 });

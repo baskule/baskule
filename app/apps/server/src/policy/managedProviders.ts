@@ -140,6 +140,7 @@ export const providerHostEnvironment = (
       configurable: true,
       get: () => environment.PATH ?? environment.Path ?? environment.path,
       set: (value) =>
+        // oxlint-disable-next-line eslint/no-setter-return -- the concise arrow body replaces the accessor with a data property on first write; the value it evaluates to is discarded by the setter
         Object.defineProperty(next, "PATH", {
           value,
           enumerable: true,
@@ -322,9 +323,7 @@ export function makeManagedProviders(
         );
       rules.set(driver, {
         pin,
-        config: pin.locked
-          ? [...pinnedFields(pin), ...(homeLocked ? home.fields : [])]
-          : [],
+        config: pin.locked ? [...pinnedFields(pin), ...(homeLocked ? home.fields : [])] : [],
         fill: pin.locked ? [] : pinnedFields(pin),
         environment: pin.locked ? "locked" : "fill",
       });
@@ -464,10 +463,7 @@ export function makeManagedProviders(
     for (const field of [...rule.config, ...rule.fill]) {
       const value = configValue(next, field);
       const storedValue = configValue(stored, field);
-      if (
-        sameValue(value, pinnedValue(rule.pin, field)) ||
-        sameValue(value, storedValue)
-      ) {
+      if (sameValue(value, pinnedValue(rule.pin, field)) || sameValue(value, storedValue)) {
         if (storedValue === undefined) delete config[field];
         else config[field] = configRecord(stored)[field];
       } else if (rule.config.includes(field)) {

@@ -43,6 +43,7 @@ export function ThreadListFilters(props: {
           selectedEnvironment?.label ??
           (BASKULE_FLAGS.projects ? gt`All environments` : gt`All spaces`)
         }
+        selectionIcon={selectedEnvironment?.icon}
         accessibilityLabel={
           BASKULE_FLAGS.projects ? gt`Filter threads by environment` : gt`Filter chats by space`
         }
@@ -56,6 +57,7 @@ export function ThreadListFilters(props: {
           ...props.environments.map((environment) => ({
             id: JSON.stringify(environment.environmentId),
             title: environment.label,
+            image: environment.icon,
             state:
               environment.environmentId === props.selectedEnvironmentId
                 ? ("on" as const)

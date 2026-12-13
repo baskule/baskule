@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { PreviewSessionSnapshot } from "@t3tools/contracts";
-// @effect-diagnostics globalFetch:off preferSchemaOverJson:off abortControllerInEffect:off - This boundary uses workerd native fetch and a JSON bridge.
+// oxlint-disable effecttsgo/global-fetch, effecttsgo/abort-controller-in-effect -- This boundary uses workerd native fetch and a JSON bridge.
 // Fetch-only edge of the computer-side browser. Merely subscribing or listing never wakes a computer.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -166,6 +166,7 @@ export const makeManager = Effect.gen(function* () {
   ) =>
     run(method, input).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(PreviewSessionSnapshot)),
+      Effect.tapError((cause) => Effect.logDebug("browser bridge call failed", { method, cause })),
       Effect.mapError(
         () =>
           new PreviewSessionLookupError({

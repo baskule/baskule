@@ -46,10 +46,6 @@ vi.mock("../../state/preferences", async () => {
     saveMobilePreferences: { label: "save preferences", run: () => Effect.void },
   };
 });
-vi.mock("./voiceDestination", async () => {
-  const { Atom } = await import("effect/reactivity");
-  return { voiceRouteAtom: Atom.make(null) };
-});
 
 import { setAudioModeAsync } from "expo-audio";
 import type { MicrophoneEntry } from "../../lib/microphonePriority";

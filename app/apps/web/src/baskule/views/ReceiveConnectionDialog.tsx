@@ -101,13 +101,19 @@ export function ReceiveConnectionPanel({
       const value = await decodeQrImage(file);
       if (request !== operation.current) return;
       if (!value)
-        throw new Error(t(msg("No QR code found in this image. Try another image or paste a link.")));
+        throw new Error(
+          t(msg("No QR code found in this image. Try another image or paste a link.")),
+        );
       review(value);
     })().catch(() => {
       if (request === operation.current) {
         setState({ kind: "entry" });
         setError(
-          t(msg("Could not read a connection QR from this image. Try another image or paste a link.")),
+          t(
+            msg(
+              "Could not read a connection QR from this image. Try another image or paste a link.",
+            ),
+          ),
         );
       }
     });
@@ -146,7 +152,11 @@ export function ReceiveConnectionPanel({
           <p className="break-all text-sm font-medium">{reviewState.target.origin}</p>
           <p className="text-xs text-muted-foreground">
             {reviewState.target.code
-              ? t(msg("Continuing uses the one-time link to sign this device in. Only continue if you trust this server."))
+              ? t(
+                  msg(
+                    "Continuing uses the one-time link to sign this device in. Only continue if you trust this server.",
+                  ),
+                )
               : t(msg("You may need to sign in after connecting."))}
           </p>
           <Button
@@ -170,7 +180,11 @@ export function ReceiveConnectionPanel({
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            {t(msg("Scan a Baskule connection QR, import its image, or paste a link. You will confirm the server before connecting."))}
+            {t(
+              msg(
+                "Scan a Baskule connection QR, import its image, or paste a link. You will confirm the server before connecting.",
+              ),
+            )}
           </p>
           {state.kind === "camera" ? (
             <>
@@ -179,7 +193,11 @@ export function ReceiveConnectionPanel({
                 onError={() => {
                   setState({ kind: "entry" });
                   setError(
-                    t(msg("Could not use the camera. Check camera permission, import an image, or paste a link.")),
+                    t(
+                      msg(
+                        "Could not use the camera. Check camera permission, import an image, or paste a link.",
+                      ),
+                    ),
                   );
                 }}
               />

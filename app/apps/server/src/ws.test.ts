@@ -7,59 +7,6 @@ import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
 import { OrchestrationV2ThreadStreamItem } from "@t3tools/contracts";
 import { applyThreadStreamItem } from "../../../packages/client-runtime/src/state/threadStream.ts";
 import { initialThreadStreamState } from "../../../packages/client-runtime/src/state/threadStream.ts";
-import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts";
-import { WsRpcGroup } from "@t3tools/contracts";
-import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
-import * as EventStore from "./orchestration-v2/EventStore.ts";
-import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { OrchestrationV2ThreadFamily } from "@t3tools/contracts";
-import { OrchestrationV2WorktreeThreadIds } from "@t3tools/contracts";
-import * as EventSink from "./orchestration-v2/EventSink.ts";
-import type { OrchestrationV2AppThread } from "@t3tools/contracts";
-import { AuthOrchestrationReadScope } from "@t3tools/contracts";
-import * as ExternalLauncher from "./process/externalLauncher.ts";
-import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
-import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
-import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
-import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
-import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
-import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
-import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
-import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
-import * as Queue from "effect/Queue";
-import { RpcServer } from "effect/rpc";
-import { RpcSerialization } from "effect/rpc";
-import { WS_RPC_SERVER_OPTIONS } from "./ws.ts";
-import { layerWsRpc } from "./ws.ts";
-import { AuthSessionId } from "@t3tools/contracts";
-import * as ServerBrowser from "./preview/ServerBrowser.ts";
-import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
-import type { ServerConfigStreamEvent } from "@t3tools/contracts";
-import { ServerSettingsUpdateResult } from "@t3tools/contracts";
-import { WS_METHODS } from "@t3tools/contracts";
-import * as Keybindings from "./keybindings.ts";
-import { RpcMessage } from "effect/rpc";
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
-import { EnvironmentId } from "@t3tools/contracts";
-import { SERVER_SETTINGS_DEFAULTS_DIGEST } from "@t3tools/contracts";
-import { expandCompactServerConfig } from "@t3tools/contracts";
-import { applyServerSettingsWirePatch } from "@t3tools/contracts";
-import { applyServerProviderDeltas } from "@t3tools/contracts";
-import { expandProviderModelCapabilities } from "@t3tools/contracts";
-import type { OrchestrationV2ProviderSession } from "@t3tools/contracts";
-import { ProviderSessionId } from "@t3tools/contracts";
-import { NodeId } from "@t3tools/contracts";
-import { RunId } from "@t3tools/contracts";
-import type { OrchestrationV2CheckpointScope } from "@t3tools/contracts";
-import { CheckpointScopeId } from "@t3tools/contracts";
-import type { OrchestrationV2Checkpoint } from "@t3tools/contracts";
-import { CheckpointId } from "@t3tools/contracts";
-import { CheckpointRef } from "@t3tools/contracts";
-import * as RpcTest from "effect/rpc/RpcTest";
-import type { OrchestrationV2SearchThreadInput } from "@t3tools/contracts";
-import { AuthSourceControlWriteScope } from "@t3tools/contracts";
-import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import { assert, it } from "@effect/vitest";
 import {
   EventId,
@@ -68,17 +15,10 @@ import {
   ThreadId,
   TurnItemId,
   type OrchestrationV2StoredEvent,
-  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   type OrchestrationProjectShell,
-  type ProviderOptionDescriptor,
 } from "@t3tools/contracts";
-import {
-  DEFAULT_RESOLVED_KEYBINDINGS,
-  KEYBINDINGS_DEFAULTS_DIGEST,
-  mergeWithDefaultKeybindings,
-} from "@t3tools/shared/keybindings";
 import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -283,11 +283,14 @@ function adminUsage(fromParam, toParam) {
     turns: Math.round(totals.turns * part),
     chats: Math.round(totals.chats * part),
   });
-  const bySpace = spaces.values().toArray().map((space, index, all) => ({
-    spaceId: space.id,
-    name: space.name,
-    ...share(1 / all.length),
-  }));
+  const bySpace = spaces
+    .values()
+    .toArray()
+    .map((space, index, all) => ({
+      spaceId: space.id,
+      name: space.name,
+      ...share(1 / all.length),
+    }));
   return {
     from,
     to,
@@ -954,24 +957,27 @@ async function handleApi(req, res, url) {
       const live = url.searchParams.get("status") === "live";
       if (a === "/spaces" && method === "GET") {
         return send(res, 200, {
-          spaces: spaces.values().toArray().map((space) => ({
-            id: space.id,
-            name: space.name,
-            kind: space.kind,
-            createdAt: space.createdAt,
-            memberCount: space.members.length,
-            owner:
-              space.kind === "personal"
-                ? {
-                    userId: space.personalUserId,
-                    name: users.get(space.personalUserId)?.name ?? null,
-                    email: users.get(space.personalUserId)?.email ?? null,
-                  }
-                : undefined,
-            members: space.kind === "team" ? membersOf(space) : undefined,
-            status: live || backends.has(space.id) ? statusOf(space) : null,
-            checkedAt: now(),
-          })),
+          spaces: spaces
+            .values()
+            .toArray()
+            .map((space) => ({
+              id: space.id,
+              name: space.name,
+              kind: space.kind,
+              createdAt: space.createdAt,
+              memberCount: space.members.length,
+              owner:
+                space.kind === "personal"
+                  ? {
+                      userId: space.personalUserId,
+                      name: users.get(space.personalUserId)?.name ?? null,
+                      email: users.get(space.personalUserId)?.email ?? null,
+                    }
+                  : undefined,
+              members: space.kind === "team" ? membersOf(space) : undefined,
+              status: live || backends.has(space.id) ? statusOf(space) : null,
+              checkedAt: now(),
+            })),
         });
       }
       if ((r = /^\/spaces\/([^/]+)\/stop$/.exec(a)) && method === "POST") {
@@ -1041,16 +1047,27 @@ function ensureBackend(spaceId) {
   NodeFS.mkdirSync(NodePath.join(base, "cwd"), { recursive: true });
   const piDirectory = NodePath.join(base, "pi");
   NodeFS.mkdirSync(piDirectory, { recursive: true });
-  NodeFS.writeFileSync(NodePath.join(piDirectory, "models.json"), JSON.stringify({
-    providers: {
-      llm: {
-        baseUrl: "http://127.0.0.1:47702/v1",
-        api: "openai-completions",
-        apiKey: "mock",
-        models: [{ id: "m", name: "Mock model", input: ["text"], contextWindow: 100_000, maxTokens: 4_000 }],
+  NodeFS.writeFileSync(
+    NodePath.join(piDirectory, "models.json"),
+    JSON.stringify({
+      providers: {
+        llm: {
+          baseUrl: "http://127.0.0.1:47702/v1",
+          api: "openai-completions",
+          apiKey: "mock",
+          models: [
+            {
+              id: "m",
+              name: "Mock model",
+              input: ["text"],
+              contextWindow: 100_000,
+              maxTokens: 4_000,
+            },
+          ],
+        },
       },
-    },
-  }));
+    }),
+  );
   NodeFS.writeFileSync(
     NodePath.join(base, "userdata/settings.json"),
     JSON.stringify({

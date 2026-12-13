@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off -- standalone asset/code generation uses native filesystem and CLI output.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- standalone asset/code generation uses native filesystem and CLI output.
 // The outlines in brand/ are the source for every shipped Baskule logo and icon (docs/branding.md).
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

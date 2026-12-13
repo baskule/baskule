@@ -190,6 +190,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
       accentColor: entry.accentColor,
       environment: entry.environment ?? [],
       enabled: resolveProviderInstanceEnabled(entry),
+      usageAccess: Effect.sync(() => usageAccess),
       config: typedConfig,
     })
     .pipe(Effect.provideService(Scope.Scope, childScope), Effect.result);

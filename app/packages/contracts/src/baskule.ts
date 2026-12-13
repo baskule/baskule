@@ -252,5 +252,10 @@ export interface Group {
   permissions: { canCreateSpaces: boolean };
 }
 export type GroupInput = Omit<Group, "id" | "builtin">;
-export const GROUP_ERROR_CODES = ["builtin_group", "group_exists", "invalid_group", "user_not_found"] as const;
+export const GROUP_ERROR_CODES = [
+  "builtin_group",
+  "group_exists",
+  "invalid_group",
+  "user_not_found",
+] as const;
 export type GroupErrorCode = (typeof GROUP_ERROR_CODES)[number];

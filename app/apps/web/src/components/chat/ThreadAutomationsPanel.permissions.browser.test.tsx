@@ -1,7 +1,15 @@
 import { EnvironmentId, ThreadId, ScheduledTaskId, type ScheduledTask } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
-const state = vi.hoisted(() => ({ allowed: true, userId: "alice", toggle: vi.fn(), run: vi.fn() }));
+const state = vi.hoisted(() => ({
+  allowed: true,
+  userId: "alice",
+  userRole: "member",
+  spaceRole: "member",
+  taskEnabled: true,
+  toggle: vi.fn(),
+  run: vi.fn(),
+}));
 vi.mock(import("../../state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentScope: () => state.allowed,
@@ -25,16 +33,19 @@ vi.mock(import("../../state/use-atom-command"), async (importOriginal) => {
 });
 vi.mock(import("../../state/query"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useEnvironmentQuery: (() => ({ data: { tasks: [task] }, error: null })) as never,
+  useEnvironmentQuery: (() => ({
+    data: { tasks: [{ ...task, enabled: state.taskEnabled }] },
+    error: null,
+  })) as never,
 }));
 
 vi.mock("../../baskule/session", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  useBaskuleMe: () => ({ user: { id: state.userId, role: "member" } }),
+  useBaskuleMe: () => ({ user: { id: state.userId, role: state.userRole } }),
 }));
 vi.mock("../../baskule/spaces", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  useSpaceForEnvironment: () => ({ role: "member" }),
+  useSpaceForEnvironment: () => ({ role: state.spaceRole }),
 }));
 
 import { act, render as renderUi } from "../../../test/render";
@@ -54,6 +65,9 @@ const task = {
 async function setup() {
   state.allowed = true;
   state.userId = "alice";
+  state.userRole = "member";
+  state.spaceRole = "member";
+  state.taskEnabled = true;
   state.toggle.mockReset().mockResolvedValue({ _tag: "Success" });
   state.run.mockReset().mockResolvedValue({ _tag: "Success" });
 
@@ -84,6 +98,16 @@ it.each([true, false])("runs scheduled work only with task permission (%s)", asy
   expect(state.run).toHaveBeenCalledTimes(allowed ? 1 : 0);
 });
 
+it("lets the author pause and resume their own task", async () => {
+  await using fixture = await setup();
+  await fixture.renderPanel();
+  await act(async () => fixture.byLabel("Pause Daily review").click());
+  state.taskEnabled = false;
+  await fixture.renderPanel();
+  await act(async () => fixture.byLabel("Resume Daily review").click());
+  expect(state.toggle.mock.calls.map(([request]) => request.input.enabled)).toEqual([false, true]);
+});
+
 it("omits edit and run controls for a different task author", async () => {
   await using fixture = await setup();
   state.userId = "bob";
@@ -91,5 +115,25 @@ it("omits edit and run controls for a different task author", async () => {
   expect(fixture.byLabel("Edit Daily review")).toBeNull();
   expect(fixture.byLabel("Run Daily review now")).toBeNull();
   await act(async () => fixture.byLabel("Pause Daily review").click());
+  expect(state.toggle).not.toHaveBeenCalled();
+});
+
+it.each([
+  { role: "space owner", userRole: "member", spaceRole: "owner" },
+  { role: "admin", userRole: "admin", spaceRole: "member" },
+])("lets a $role pause another member's task but not resume it", async (viewer) => {
+  await using fixture = await setup();
+  state.userId = "bob";
+  state.userRole = viewer.userRole;
+  state.spaceRole = viewer.spaceRole;
+  await fixture.renderPanel();
+  expect(fixture.byLabel("Edit Daily review")).toBeNull();
+  await act(async () => fixture.byLabel("Pause Daily review").click());
+  expect(state.toggle).toHaveBeenCalledOnce();
+
+  state.taskEnabled = false;
+  state.toggle.mockClear();
+  await fixture.renderPanel();
+  await act(async () => fixture.byLabel("Resume Daily review").click());
   expect(state.toggle).not.toHaveBeenCalled();
 });

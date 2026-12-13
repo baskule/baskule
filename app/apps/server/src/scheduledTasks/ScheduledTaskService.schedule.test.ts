@@ -2,13 +2,11 @@ import { RunId } from "@t3tools/contracts";
 import { MessageId } from "@t3tools/contracts";
 import { type OrchestrationV2Run } from "@t3tools/contracts";
 import { type OrchestrationV2ConversationMessage } from "@t3tools/contracts";
-import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
-import { ProjectId } from "@t3tools/contracts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import * as SqlClient from "effect/sql/SqlClient";
-import { ScheduledTaskUpsertInput, ThreadId, type ScheduledTaskError } from "@t3tools/contracts";
+import { ScheduledTaskUpsertInput } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -499,4 +497,54 @@ it.effect(
         expect(yield* Ref.get(sends)).toBe(0);
       }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect("a dispatch that never returns does not stop other due tasks", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-07-01T09:00:00.000Z"));
+    const launched = yield* Ref.make<ReadonlyArray<string>>([]);
+    const layerDependencies = Layer.mergeAll(
+      NodeCrypto.layer,
+      Scheduler.layer,
+      ManagedPolicy.layerTest(),
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+        launch: (input) =>
+          Ref.update(launched, (titles) => [...titles, input.title]).pipe(
+            Effect.andThen(
+              input.title === "Hangs"
+                ? Effect.never
+                : Effect.succeed({ threadId: `thread-${input.title}`, resumed: false } as never),
+            ),
+          ),
+        isNonGitProject: () => Effect.succeed(false),
+      }),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: "/projects",
+        isScratchProject: () => Effect.succeed(false),
+      }),
+      Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+      Layer.mock(SecretRequests.SecretRequests)({}),
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const upsert = (title: string) =>
+        decodeUpsertInput({
+          title,
+          prompt: "Review the open pull requests.",
+          enabled: true,
+          schedule: { type: "interval", everyMs: 60_000 },
+          projectId: "project-hung-dispatch",
+          workspaceStrategy: { type: "root" },
+          modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        }).pipe(Effect.flatMap((input) => service.upsert(input, taskActor)));
+      yield* upsert("Hangs");
+      yield* TestClock.adjust("1 second");
+      yield* upsert("Healthy");
+      // Both are due within one tick; the first one's launch never returns.
+      for (let minute = 0; minute < 5; minute++) yield* TestClock.adjust("61 seconds");
+      expect(yield* Ref.get(launched)).toContain("Healthy");
+    }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

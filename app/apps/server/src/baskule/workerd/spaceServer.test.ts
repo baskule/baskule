@@ -83,6 +83,8 @@ it.live("upgrades the released SpaceCell migration ledger and keeps stored tool 
     expect(yield* migrate).toEqual([
       [132, "DropCommandReceiptSequenceIndex"],
       [133, "StripStoredToolOutputImageBytes"],
+      [134, "RefreshLinkLabelSearchText"],
+      [135, "ScheduledTaskGateScript"],
     ]);
 
     const [item] = yield* updated.client<{ thread_id: string; payload_json: string }>`

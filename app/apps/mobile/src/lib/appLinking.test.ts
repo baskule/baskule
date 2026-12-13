@@ -1,4 +1,3 @@
-import * as NodeModule from "node:module";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { parseConnectTarget } from "../baskule/config";
 import { isMobileRouteEnabled } from "../baskule/flags";
@@ -180,6 +179,7 @@ describe("consumeInitialAppURL", () => {
   it.each([
     "Thread",
     "ThreadFiles",
+    "ThreadReviewComment",
     "ThreadBrowserPreview",
     "ScheduledTasks",
     "ScheduledTaskEditor",

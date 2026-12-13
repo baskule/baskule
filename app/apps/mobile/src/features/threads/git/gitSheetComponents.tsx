@@ -1,5 +1,5 @@
 import { SymbolView } from "../../../components/ui/AppSymbol";
-import { msg, plural, part, select } from "gt-react-native";
+import { msg, plural, part } from "gt-react-native";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
 import { Button } from "../../../components/ui/Button";

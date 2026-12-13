@@ -1,6 +1,6 @@
 // baskule: workerd cannot spawn the upstream isolated office-document parser. Preserve its service key
 // and serve existing text sidecars; uploads retain their originals for the computer's document tools.
-// @effect-diagnostics deterministicKeys:off -- replacement uses the real service key.
+// oxlint-disable effecttsgo/deterministic-keys -- replacement uses the real service key.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

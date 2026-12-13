@@ -222,7 +222,11 @@ function ModelsForm({
       notifySuccess(t(msg("AI settings saved")));
       if (next.reloadPending)
         setError(
-          t(msg("Settings are saved, but some spaces could not reload. Stop them from Admin → General → Overview to apply the AI changes.")),
+          t(
+            msg(
+              "Settings are saved, but some spaces could not reload. Stop them from Admin → General → Overview to apply the AI changes.",
+            ),
+          ),
         );
     })()
       .catch((cause: unknown) => {
@@ -246,7 +250,11 @@ function ModelsForm({
                 label={t(msg("API key"))}
                 description={
                   key === null && !keySavedHere
-                    ? t(msg("Each provider and endpoint has its own key. Leave blank to use a key previously saved for this connection."))
+                    ? t(
+                        msg(
+                          "Each provider and endpoint has its own key. Leave blank to use a key previously saved for this connection.",
+                        ),
+                      )
                     : null
                 }
                 renderControl={(id) => (
@@ -343,7 +351,11 @@ function ModelsForm({
           {custom ? null : (
             <FieldRow
               label={t(msg("Price"))}
-              description={t(msg("USD per million tokens. They estimate costs and cost limits; without them, usage counts tokens only."))}
+              description={t(
+                msg(
+                  "USD per million tokens. They estimate costs and cost limits; without them, usage counts tokens only.",
+                ),
+              )}
               renderControl={() => <PriceSummary cost={ai.model.cost} />}
             />
           )}
@@ -375,7 +387,11 @@ function ModelsForm({
             label={t(msg("Maximum output (tokens)"))}
             error={
               problem === "limits"
-                ? t(msg("Use whole numbers: a context window of at least 1,024 tokens and a smaller maximum output."))
+                ? t(
+                    msg(
+                      "Use whole numbers: a context window of at least 1,024 tokens and a smaller maximum output.",
+                    ),
+                  )
                 : null
             }
             renderControl={(id) => (
@@ -412,13 +428,21 @@ function ModelsForm({
         {custom ? (
           <PageSection
             title={t(msg("Prices"))}
-            description={t(msg("USD per million tokens. They estimate costs and cost limits; without them, usage counts tokens only."))}
+            description={t(
+              msg(
+                "USD per million tokens. They estimate costs and cost limits; without them, usage counts tokens only.",
+              ),
+            )}
           >
             <div className="flex flex-col gap-2 px-3 py-3 sm:px-4">
               <CustomPriceFields value={prices} onChange={setPrices} />
               {problem === "prices" ? (
                 <p className="text-xs text-destructive-foreground">
-                  {t(msg("Enter both the input and output prices as numbers, or leave all prices empty."))}
+                  {t(
+                    msg(
+                      "Enter both the input and output prices as numbers, or leave all prices empty.",
+                    ),
+                  )}
                 </p>
               ) : null}
             </div>
@@ -467,7 +491,11 @@ function ProviderRow({
         ) : providerId === "opencode" ? (
           <span className="flex items-start gap-1.5">
             <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-warning" />
-            {t(msg("Free model hosted by OpenCode. Prompts are sent to OpenCode's servers and may be used to improve their models; subject to OpenCode's terms."))}
+            {t(
+              msg(
+                "Free model hosted by OpenCode. Prompts are sent to OpenCode's servers and may be used to improve their models; subject to OpenCode's terms.",
+              ),
+            )}
           </span>
         ) : providerId === "custom" ? (
           t(msg("Connect an OpenAI-compatible streaming Chat Completions API."))
@@ -708,7 +736,9 @@ function ModelPicker({
             <p className="p-2 text-xs text-destructive-foreground">{shown.message}</p>
           ) : matches.length === 0 ? (
             <p className="p-2 text-xs text-muted-foreground">
-              {search ? t(msg("No model matches your search.")) : t(msg("This key has no chat models."))}
+              {search
+                ? t(msg("No model matches your search."))
+                : t(msg("This key has no chat models."))}
             </p>
           ) : (
             matches.map((entry, index) => (

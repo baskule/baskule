@@ -147,7 +147,9 @@ vi.mock("@effect/atom-react", async () => {
   const { appAtomRegistry } = await import("./atom-registry");
   return { useAtomValue: <A>(atom: Atom.Atom<A>) => appAtomRegistry.get(atom) };
 });
-vi.mock("./entities", () => ({ useServerConfigs: () => new Map() }));
+vi.mock("./entities", () => ({ useEnvironmentServerConfig: () => null }));
+vi.mock("./orchestration", () => ({ orchestrationEnvironment: {} }));
+vi.mock("./query", () => ({ useEnvironmentQuery: () => ({ data: undefined }) }));
 vi.mock("./session", () => ({
   readEnvironmentScope: (environmentId: string, scope: string) =>
     scope === AuthOrchestrationOperateScope && state.grantedEnvironments.has(environmentId),
@@ -342,6 +344,16 @@ describe("mobile task permissions", () => {
     state.grantedEnvironments.add("secondary");
     state.serverConfig = {
       ...state.serverConfig,
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        promptSuggestionsEnabled: false,
+        providerInstances: {
+          [ProviderInstanceId.make("codex")]: {
+            driver: ProviderDriverKind.make("pi"),
+            enabled: true,
+          },
+        },
+      },
       environment: { capabilities: { freshContext: true } },
     } as ServerConfig;
     state.thread.latestRun = { runId: "run" };
@@ -469,6 +481,47 @@ describe("mobile task permissions", () => {
         environmentId: "secondary",
         threadId: "thread",
         text: "Keep my draft",
+      }),
+    );
+  });
+
+  // baskule: Pi is the only agent; an older thread can still name one that is gone.
+  it("sends an empty thread's first message to an installed agent when its stored one is missing", async () => {
+    state.grantedEnvironments.add("secondary");
+    const pi = ProviderInstanceId.make("pi");
+    state.serverConfig = {
+      ...state.serverConfig,
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: { [pi]: { driver: ProviderDriverKind.make("pi"), enabled: true } },
+      },
+      providers: [
+        {
+          instanceId: ProviderInstanceId.make("codex"),
+          driver: ProviderDriverKind.make("codex"),
+          enabled: true,
+          installed: false,
+          status: "error",
+          auth: { status: "unknown" },
+          models: [],
+          slashCommands: [],
+        },
+        {
+          instanceId: pi,
+          driver: ProviderDriverKind.make("pi"),
+          enabled: true,
+          installed: true,
+          status: "ready",
+          auth: { status: "authenticated" },
+          models: [{ slug: "team/model", name: "Team model", isCustom: false }],
+          slashCommands: [],
+        },
+      ],
+    } as unknown as ServerConfig;
+    expect(await useThreadComposerState(NO_SIDE_CHATS).onSendMessage()).toBe("message");
+    expect(state.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modelSelection: expect.objectContaining({ instanceId: pi }),
       }),
     );
   });

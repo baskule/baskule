@@ -96,11 +96,12 @@ export function SettingsNotificationsRouteScreen() {
           <SettingsRow
             icon="bell.badge"
             disabled={busy || state.status === "signed-out" || state.status === "checking"}
-            label={busy
-              ? gt`Checking notifications`
-              : state.status === "registered"
-                ? gt`Refresh registration`
-                : gt`Enable notifications`
+            label={
+              busy
+                ? gt`Checking notifications`
+                : state.status === "registered"
+                  ? gt`Refresh registration`
+                  : gt`Enable notifications`
             }
             onPress={() => {
               if (!busy) {
