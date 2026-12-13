@@ -222,8 +222,7 @@ function useBaskuleAccountRows(spaceCount: number): SettingsListRow[] {
       value: session.serverUrl,
     },
   ];
-  if (BASKULE_FLAGS.extendedSettings)
-    return [...account, environmentsRow(gt`Spaces`, spaceCount)];
+  if (BASKULE_FLAGS.extendedSettings) return [...account, environmentsRow(gt`Spaces`, spaceCount)];
   if (anonymous) return account;
   return [
     ...account,
@@ -388,11 +387,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
           gt`Projects`,
           selectedProjectKey !== null ? { value: projectLabel } : undefined,
         ),
-        serverPage(
-          "SettingsEnvironmentSourceControl",
-          "arrow.triangle.branch",
-          gt`Source control`,
-        ),
+        serverPage("SettingsEnvironmentSourceControl", "arrow.triangle.branch", gt`Source control`),
         serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
       ],
     },

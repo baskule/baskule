@@ -40,7 +40,6 @@ import { Sheet } from "../../components/ui/Sheet";
 import { PdfPreview } from "../../components/PdfPreview";
 import { m } from "../../i18n/messages";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
-import { removeDocumentPickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { useManagedAssetUri } from "../../state/assets";
 import { usePreviewStreamAccess } from "../../state/preview";
@@ -341,17 +340,23 @@ function PreviewStreamDocumentView({
   const [promptText, setPromptText] = useState("");
   const [password, setPassword] = useState("");
   const [fileChooser, setFileChooser] = useState<PreviewStreamFileChooser | null>(null);
+  const [uploadingChooser, setUploadingChooser] = useState<PreviewStreamFileChooser | null>(null);
+  const fileChooserBusy = fileChooser !== null && uploadingChooser === fileChooser;
   const answerFileChooser = (pick: boolean) => {
     const chooser = fileChooser;
-    if (!chooser) return;
-    setFileChooser(null);
-    void sendFilesToPage(chooser, pick, transfer, transferController.current.signal).catch(
-      (cause: unknown) =>
-        Dialog.alert(
-          m(msg("Could not send the files to the page")),
-          cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : undefined,
-        ),
-    );
+    if (!chooser || fileChooserBusy) return;
+    setUploadingChooser(chooser);
+    // A rejected upload leaves the page's chooser open, so keep offering it until one succeeds.
+    void sendFilesToPage(chooser, pick, transfer, transferController.current.signal)
+      .then(
+        () => setFileChooser((current) => (current === chooser ? null : current)),
+        (cause: unknown) =>
+          Dialog.alert(
+            m(msg("Could not send the files to the page")),
+            cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : undefined,
+          ),
+      )
+      .finally(() => setUploadingChooser((current) => (current === chooser ? null : current)));
   };
   const [selectMenu, setSelectMenu] = useState<PreviewStreamSelectMenu | null>(null);
   const command = (input: PreviewStreamInput) => {
@@ -473,11 +478,12 @@ function PreviewStreamDocumentView({
         onUnauthorized: () => observeNativeMessage({ type: "unauthorized" }),
         onGone: () => observeNativeMessage({ type: "gone" }),
         onHostSetup: (setup) => observeNativeMessage({ type: "hostSetup", ...setup }),
+        onUnavailable: (reason) =>
+          observeNativeMessage({ type: "status", status: "error", detail: reason }),
         onClipboard: (text) => observeNativeMessage({ type: "clipboard", text }),
         onDownload: (download) => observeNativeMessage({ type: "download", ...download }),
         onSelectMenu: (menu) => observeNativeMessage({ type: "selectMenu", menu }),
         onFileChooser: (chooser) => observeNativeMessage({ type: "fileChooser", chooser }),
-        onFailure: (detail) => observeNativeMessage({ type: "status", status: "error", detail }),
       },
     });
     nativeBridge.current = bridge;
@@ -600,10 +606,16 @@ function PreviewStreamDocumentView({
             {fileChooser.multiple ? gt`The page asks for files.` : gt`The page asks for a file.`}
           </AppText>
           <View className="flex-row justify-end gap-3">
-            <Button label={gt`Cancel`} tone="text" onPress={() => answerFileChooser(false)} />
+            <Button
+              label={gt`Cancel`}
+              tone="text"
+              disabled={fileChooserBusy}
+              onPress={() => answerFileChooser(false)}
+            />
             <Button
               label={fileChooser.multiple ? gt`Choose files` : gt`Choose file`}
               tone="secondary"
+              disabled={fileChooserBusy}
               onPress={() => answerFileChooser(true)}
             />
           </View>

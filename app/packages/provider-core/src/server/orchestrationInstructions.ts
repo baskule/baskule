@@ -1,6 +1,5 @@
 // baskule: a hosted agent's computer cannot read secret files written by its SpaceCell.
 const SUDO_FILE_GUIDANCE = `Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument.`;
-import type { McpToolExposureMode } from "./mcpSession.ts";
 
 /**
  * Authored as self-contained sections so a provider that limits the size of
@@ -33,51 +32,17 @@ const joinOrchestrationSections = (sections: ReadonlyArray<string>) => `
 ${sections.join("\n\n")}
 `;
 
-export const T3_CODE_ORCHESTRATION_SECTIONS = orchestrationSections(true);
 export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = joinOrchestrationSections(
-  T3_CODE_ORCHESTRATION_SECTIONS,
+  orchestrationSections(true),
 );
-const BASKULE_ORCHESTRATION_INSTRUCTIONS = joinOrchestrationSections(orchestrationSections(false));
+// baskule: sent to the embedded agent in place of T3_CODE_ORCHESTRATION_INSTRUCTIONS.
+export const HOSTED_ORCHESTRATION_INSTRUCTIONS = joinOrchestrationSections(
+  orchestrationSections(false),
+);
 
-const deviceToolInstructions = (loadTools: string) => `## T3 Code devices
+export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
 
-When a task needs an iOS Simulator or Android Emulator, on this machine or on an SSH device host such as a remote Mac, use the device tools so the user can watch it in the Device panel.${loadTools}
-1. Call \`device_list\` unless you have the device's \`hostId\` and \`deviceId\`.
-2. Call \`device_open\` with both. It returns an \`agent-device\` command bound to that device; if you lose it, call \`device_open\` again. Run that command for every app launch or relaunch, deep link, tap, text entry, alert, setting, screenshot and recording; its snapshots, screenshots and input need \`open <app>\` first, and \`help <command>\` lists the options.
-3. Call \`device_screenshot\` to look at the screen.
+## T3 Code browser
 
-Never do those with \`xcrun simctl\`, \`idb\`, \`adb\`, ssh, or scripts that wrap them. ssh, simctl and adb stay fine for builds, installs, code sync, Metro, port forwards, logs, the project's test runners, and what agent-device cannot do, such as \`simctl addmedia\` or \`simctl keychain add-root-cert\`. These rules override memory notes, docs and delegated tasks that say otherwise; drive a device another way (ssh, simctl, a project script), skip these tools or close another session only when the user explicitly asks, and then do it. A recipe in a task you were delegated is not that ask. If a device tool or the command it returned fails, quote its error and follow its advice once, but never reuse or close another session unless the user explicitly asked; if it still fails, tell the user and stop, unless they explicitly asked for another route. If the platform you need is unavailable, say so. When you delegate device work, pass the \`hostId\` and \`deviceId\` and tell the child to use \`device_open\`; never write ssh or simctl steps for the device into its task.`;
-
-/** Device guidance for sessions holding the `device` capability, from top-level threads to delegated children. */
-export const T3_CODE_DEVICE_TOOL_INSTRUCTIONS = deviceToolInstructions("");
-
-/**
- * Keep the wrapper explicit so it cannot be mistaken for text authored by the user.
- */
-function prependT3OrchestrationInstructions(prompt: string): string {
-  return `<t3_code_orchestration_instructions>${T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim()}</t3_code_orchestration_instructions>\n\n<user_request>\n${prompt}\n</user_request>`;
-}
-
-export function t3OrchestrationPromptForFirstRun(input: {
-  readonly prompt: string;
-  readonly runOrdinal: number;
-  readonly hasT3Mcp: boolean;
-}): string {
-  return input.runOrdinal === 1 && input.hasT3Mcp
-    ? prependT3OrchestrationInstructions(input.prompt)
-    : input.prompt;
-}
-
-export function t3OrchestrationSystemPrompt(
-  hasT3Mcp: boolean,
-  hasDeviceTools: boolean,
-  options?: { readonly supportsSecretFiles: boolean },
-): string | undefined {
-  const instructions =
-    options?.supportsSecretFiles === false
-      ? BASKULE_ORCHESTRATION_INSTRUCTIONS
-      : T3_CODE_ORCHESTRATION_INSTRUCTIONS;
-  return hasT3Mcp
-    ? `${instructions}${hasDeviceTools ? "\n" + T3_CODE_DEVICE_TOOL_INSTRUCTIONS : ""}`
-    : undefined;
-}
+When browser work was asked, \`preview_*\` is the browser you share with the user: \`preview_status\` first, then \`preview_open\` if no tab can be automated. Prefer snapshot locators over coordinates. Switch browsers only if the tools are absent or \`preview_open\` says unsupported, the user asks, or two preview calls fail on one step. Then quote the error and switch.
+`;

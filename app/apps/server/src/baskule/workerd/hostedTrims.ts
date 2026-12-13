@@ -1,4 +1,4 @@
-// @effect-diagnostics effectFnOpportunity:off -- inert implementations perform no operations to trace.
+// oxlint-disable effecttsgo/effect-fn-opportunity -- inert implementations perform no operations to trace.
 // Hosted Spaces have no desktop input, power feed, native resource process, or Connect tunnel.
 import { KeybindingsConfigError } from "@t3tools/contracts";
 import {
@@ -107,7 +107,7 @@ export const layerManagedEndpoint = Layer.succeed(
 
 // No Connect address is configured for a Space; the installation front owns reachability.
 export const layerConnectReachability = Layer.succeed(ConnectReachability.ConnectReachability, {
-  latest: Effect.succeedNone,
+  latest: () => Effect.succeedNone,
   check: Effect.map(DateTime.now, (now) =>
     ConnectReachability.classifyReachability(
       {

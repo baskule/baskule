@@ -1,4 +1,3 @@
-import * as Duration from "effect/Duration";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ToolSearchHandlers from "./toolkits/toolSearch/handlers.ts";
 import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
@@ -226,15 +225,16 @@ const isInputRequired = Schema.is(McpSchema.InputRequired);
 // Session tokens are `<payload>.<signature>`; registry tokens are a bare base64url secret.
 const looksLikeProviderToken = (token: string) => token.length > 0 && !token.includes(".");
 
-// Unanswered by then, the request goes on with forge tools listed, as when the lookup fails.
-const FORGE_LOOKUP_WAIT = Duration.seconds(1);
-
 const makeMcpAuthMiddleware = Effect.gen(function* () {
   const registry = yield* McpSessionRegistry.McpSessionRegistry;
   const clients = yield* Effect.serviceOption(McpClientAuthenticator);
   const deferredRegistrations = yield* Effect.serviceOption(McpDeferredRegistrations);
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const runtimeModeCeiling = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
+  const threadGroupsEnabled = serverSettings.getSettings.pipe(
+    Effect.map((settings) => settings.threadGroupsEnabled),
+    Effect.orElseSucceed(() => false),
+  );
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
   // Auth runs once per request, so a response that streams on ends when the outside client's
   // session is revoked or expires. `events/stream` ends itself first with
@@ -259,7 +259,6 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       ),
     );
   };
-  const lookupScope = yield* Effect.scope;
   const authenticateRequest = Effect.fn("McpHttpServer.authenticateRequest")(function* (
     request: HttpServerRequest.HttpServerRequest,
   ) {
@@ -289,7 +288,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     }
     const limited = McpInvocationContext.withRuntimeModeCeiling(invocation, runtimeModeCeiling);
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
-    return { ...limited, origin };
+    return { ...limited, threadGroups: yield* threadGroupsEnabled, origin };
   });
   return Effect.fnUntraced(function* (httpEffect) {
     const request = yield* HttpServerRequest.HttpServerRequest;

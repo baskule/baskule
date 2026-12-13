@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { pcmRecording, transcribeBaskulePcm } from "./transcription";
+import { BASKULE_TRANSCRIPTION_MAX_BYTES } from "@t3tools/contracts/baskule";
+import { BASKULE_RECORDING_MAX_SAMPLES, pcmRecording, transcribeBaskulePcm } from "./transcription";
 import { BaskuleApiError } from "./api";
 
 const transcribe = vi.hoisted(() =>
@@ -83,4 +84,9 @@ it.each([
     code: "transcription-failed",
     message,
   });
+});
+
+it("records past five minutes and stops while the recording still fits one request", () => {
+  expect(BASKULE_RECORDING_MAX_SAMPLES / 16_000 / 60).toBeGreaterThan(13);
+  expect(44 + BASKULE_RECORDING_MAX_SAMPLES * 2).toBeLessThan(BASKULE_TRANSCRIPTION_MAX_BYTES);
 });

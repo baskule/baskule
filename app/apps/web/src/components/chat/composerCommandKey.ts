@@ -18,8 +18,7 @@ import {
   composerSubmissionIntentForKey,
 } from "../../composer-logic";
 import { promptSuggestionToAccept } from "./usePromptSuggestion";
-import { type PreviewAnnotationPayload, type ThreadContextRecord } from "@t3tools/contracts";
-import { type ReviewCommentContext } from "../../reviewCommentContext";
+import { type ThreadContextRecord } from "@t3tools/contracts";
 import { composerTargetKey } from "../../composerDraftStore";
 import {
   type ComposerListEdit,
@@ -250,8 +249,6 @@ export function composerCommandKeyHandler(input: {
         : null;
     const menuIsActive = trigger !== null;
     if (key === "Escape") {
-      // baskule: an open menu closes first, then Escape discards a recording. ProseMirror marks
-      // every Escape in the editor as handled, so the voice input's window listener never sees it.
       if (event.isComposing || event.keyCode === 229) return false;
       if (!menuIsActive && promptSuggestion !== null && promptRef.current.length === 0) {
         dismissPromptSuggestion();
@@ -264,7 +261,8 @@ export function composerCommandKeyHandler(input: {
     if (
       menuIsActive &&
       !event.shiftKey &&
-      (submissionIntent === null || submissionIntent === "foreground")
+      (submissionIntent === null ||
+        (submissionIntent === "foreground" && !event.metaKey && !event.ctrlKey))
     ) {
       const currentItems = composerMenuItemsRef.current;
       const selectedItem = activeComposerMenuItemRef.current ?? currentItems[0];

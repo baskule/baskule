@@ -42,6 +42,24 @@ it("offers pin, snooze and unread in the chat menu", async () => {
   ]);
 });
 
+it("offers the thread window and group entries of Labs and keeps Settle hidden", async () => {
+  const { threadMenu } = await loadHosted();
+  const items = threadMenu.baskuleThreadMenuItems([
+    { id: "popout", label: "Pop out" },
+    { id: "pin", label: "Pin thread" },
+    {
+      id: "organize",
+      label: "Organize",
+      children: [
+        { id: "group", label: "Group" },
+        { id: "settle", label: "Settle thread" },
+      ],
+    },
+    { id: "delete", label: "Delete thread" },
+  ]);
+  expect(items.map((item) => item.label)).toEqual(["Pop out", "Pin", "Group", "Delete"]);
+});
+
 const member: BaskuleMe = {
   authentication: { mode: "authenticated", password: true, providers: [] },
   user: { id: "u1", name: "Ada", email: "ada@example.test", role: "member" },
@@ -83,18 +101,19 @@ it("lists the person's settings sections, scheduled tasks first", async () => {
   );
 });
 
-it("shows Files, Browser and Side chat", async () => {
+it("shows Files, Browser, Subagents and Side chat", async () => {
   const { rightPanel } = await loadHosted();
   const labels = rightPanel
     .baskuleSurfaceActions([
       { label: "Browser" },
       { label: "Terminal" },
       { label: "Files" },
+      { label: "Subagents" },
       { label: "Side chat" },
       { label: "Diff" },
     ])
     .map((action) => action.label);
-  expect(labels).toEqual(["Browser", "Files", "Side chat"]);
+  expect(labels).toEqual(["Browser", "Files", "Subagents", "Side chat"]);
 });
 
 it("names spaces in connection banners", async () => {

@@ -20,7 +20,6 @@ import { AsyncResult } from "effect/reactivity";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { m } from "../i18n/messages";
-import { useEnvironmentQuery } from "./query";
 import { readEnvironmentScope, useEnvironmentScope } from "./session";
 
 import { useAtomCommand } from "./use-atom-command";

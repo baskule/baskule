@@ -67,6 +67,7 @@ const Input = Schema.Union([
 ]);
 const ViewerMessage = Schema.Union([
   Schema.Struct({ type: Schema.Literal("connect"), binding: PreviewBridgeBinding, ...dimensions }),
+  Schema.Struct({ type: Schema.Literal("frameCap"), binding: PreviewBridgeBinding, ...dimensions }),
   Schema.Struct({
     type: Schema.Literal("consumed"),
     binding: PreviewBridgeBinding,
@@ -117,6 +118,7 @@ type NativeViewerPayload =
 
 const MAX_FRAME_BYTES = 8 * 1024 * 1024;
 const CONSUMPTION_TIMEOUT_MS = 15_000;
+const frameSide = (pixels: number) => Math.min(4096, Math.max(1, pixels));
 
 export function createNativePreviewBridge(input: {
   readonly binding: PreviewBridgeBinding;
@@ -157,7 +159,7 @@ export function createNativePreviewBridge(input: {
     inFlight = { id, consumed: frame.consumed };
     timer = setTimeout(() => {
       stop();
-      input.events.onFailure?.(
+      input.events.onUnavailable?.(
         m(msg("Browser viewer stopped consuming frames. Reconnect to try again.")),
       );
     }, CONSUMPTION_TIMEOUT_MS);
@@ -196,8 +198,8 @@ export function createNativePreviewBridge(input: {
         client = createPreviewStreamClient(
           {
             ...input.target,
-            maxWidth: Math.min(4096, Math.max(1, message.width)),
-            maxHeight: Math.min(4096, Math.max(1, message.height)),
+            maxWidth: frameSide(message.width),
+            maxHeight: frameSide(message.height),
           },
           {
             ...input.events,
@@ -206,7 +208,7 @@ export function createNativePreviewBridge(input: {
               if (jpeg.byteLength > MAX_FRAME_BYTES) {
                 consumed();
                 stop();
-                input.events.onFailure?.(m(msg("Browser frame exceeds the viewer limit.")));
+                input.events.onUnavailable?.(m(msg("Browser frame exceeds the viewer limit.")));
                 return;
               }
               if (inFlight) {
@@ -245,6 +247,11 @@ export function createNativePreviewBridge(input: {
         return;
       }
       if (!samePreviewBinding(binding, message.binding)) return;
+      if (
+        message.type === "frameCap" &&
+        !client?.setFrameCap(frameSide(message.width), frameSide(message.height))
+      )
+        input.post({ type: "reconnect", binding });
       if (message.type === "input" && message.controlGeneration === controlGeneration)
         command(message.input);
       if (message.type === "consumed" && inFlight?.id === message.frameId) {

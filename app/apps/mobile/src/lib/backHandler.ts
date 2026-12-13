@@ -3,7 +3,6 @@ import { use, useCallback, useEffect, useEffectEvent, useSyncExternalStore } fro
 import { BackHandler } from "react-native";
 
 import { usePaneRole } from "../components/ui/Pane";
-import { NativeWorkspaceTabActivityContext } from "../native/v5-workspace-context";
 
 /**
  * Android hardware back while `active` and the owning screen is focused.

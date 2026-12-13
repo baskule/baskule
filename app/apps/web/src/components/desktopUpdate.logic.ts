@@ -173,6 +173,10 @@ export function getDesktopUpdateButtonTooltip(
     }
     return state.message ?? resolve(msg("Update failed"));
   }
+  const disabledReason = getDesktopUpdateDisabledReason(state, undefined, resolve);
+  if (disabledReason) {
+    return disabledReason;
+  }
   return resolve(msg("Up to date"));
 }
 

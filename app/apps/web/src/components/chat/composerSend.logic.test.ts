@@ -5,7 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { formatInlineContextReference } from "../../lib/composerContextReferences";
 import { threadContextRecord, threadContextReference } from "../../lib/composerContextRecords";
 import {
-  approvalRedirectNotice,
   loadBalancingSendWarning,
   multipleModelSendBlock,
   referencedThreadContexts,

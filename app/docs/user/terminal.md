@@ -25,6 +25,9 @@ Each terminal retains up to **5,000 lines** and **8 MiB** of scrollback on the s
 | Select all retained output | `Cmd+A`                            | `Ctrl+Shift+A` (`Ctrl+A` stays shell home) |
 | Next / previous terminal   | `Cmd+Shift+]` / `Cmd+Shift+[`      | `Ctrl+Alt+]` / `Ctrl+Alt+[`                |
 
+On web and desktop, press `Cmd+F` on macOS or `Ctrl+Shift+F` on Windows and Linux to find text in the
+focused terminal and its retained scrollback.
+
 On iOS/iPadOS, long-press the terminal to paste or choose **Select Text**.
 
 ## fish shell

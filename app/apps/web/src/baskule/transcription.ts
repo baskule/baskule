@@ -8,6 +8,14 @@ import {
 
 import { BaskuleApiError, baskuleApi } from "./api";
 
+// The audio between reaching the limit and the microphone closing still has to fit.
+const STOP_MARGIN_SAMPLES = 5 * 16_000;
+
+/** The longest recording one request accepts: about 13 and a half minutes of 16 kHz PCM16. */
+export const BASKULE_RECORDING_MAX_SAMPLES =
+  Math.floor((BASKULE_TRANSCRIPTION_MAX_BYTES - 44) / Int16Array.BYTES_PER_ELEMENT) -
+  STOP_MARGIN_SAMPLES;
+
 /** Upstream browser capture produces mono float PCM at 16 kHz; hosted transcription accepts a recording. */
 export function pcmRecording(samples: Float32Array): Blob {
   const buffer = new ArrayBuffer(44 + samples.length * 2);

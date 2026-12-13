@@ -66,9 +66,17 @@ import {
 import { isElectron } from "~/env";
 import { baskuleSurfaceActions } from "~/baskule/rightPanel"; // baskule:
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
-import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore";
+import {
+  isPreviewFileSurface,
+  type RightPanelSurface,
+  type ThreadSurface,
+} from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
-import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
+import {
+  resolveShortcutCommand,
+  shortcutLabelForCommand,
+  type ShortcutMatchContext,
+} from "~/keybindings";
 import { readLocalApi } from "~/localApi";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
@@ -102,7 +110,9 @@ import { preventThumbButtonFocus, takeThumbButtonNavigation } from "./preview/th
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
 
 import { observeResize } from "~/lib/observeResize";
+import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
+import { textDirection } from "~/textDirection";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 export interface RightPanelTabsHandle {
@@ -136,8 +146,8 @@ export interface RightPanelTabsProps {
   onRenameDevice?: (surfaceId: string, title: string) => void;
   onCloseSurface: (surface: RightPanelSurface) => void;
   onCloseSelectedSurfaces: (surfaces: readonly RightPanelSurface[]) => void;
-  /** Moves a subagent, side chat or linked thread tab to the main screen. */
-  onOpenInMainView?: (surface: Extract<RightPanelSurface, { kind: "side-chat" }>) => void;
+  /** Moves a subagent or side chat tab to the main screen. */
+  onOpenInMainView?: (surface: ThreadSurface) => void;
   onCloseOtherSurfaces: (surface: RightPanelSurface) => void;
   onCloseSurfacesToRight: (surface: RightPanelSurface) => void;
   onCloseAllSurfaces: () => void;
@@ -151,6 +161,8 @@ export interface RightPanelTabsProps {
   onAddDiff: () => void;
   onAddFiles: () => void;
   onAddDevice: () => void;
+  /** Absent where subagents are not offered (e.g. non-thread pages). */
+  onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -158,6 +170,8 @@ export interface RightPanelTabsProps {
   diffAvailable: boolean;
   filesAvailable: boolean;
   deviceAvailable: boolean;
+  subagentsAvailable?: boolean;
+  subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
   sideChatAvailable?: boolean;
   /** Overrides the default reason while side chats are available but cannot start. */
   sideChatDisabledReason?: string | null;
@@ -173,9 +187,8 @@ const SURFACE_DISABLED_REASONS = {
   terminal: msg("Terminal surfaces are only available from a project thread."),
   files: msg("Files are only available when a project is open."),
   diff: msg("Diff is only available for server threads in Git repositories."),
-  pullRequest: msg("This thread's branch has no pull request yet."),
-  pullRequests: msg("This thread has no linked items."),
   device: msg("Devices are only available from a thread."),
+  subagents: msg("This thread has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
 
@@ -199,9 +212,8 @@ const SURFACE_UNAVAILABLE_HINTS = {
   terminal: msg("Available when a project is open."),
   files: msg("Available when a project is open."),
   diff: msg("Available for Git repositories."),
-  pullRequest: msg("No pull request on this branch yet."),
-  pullRequests: msg("No linked items available."),
   device: msg("Available from a thread."),
+  subagents: msg("No subagents in this thread yet."),
   sideChat: msg("Available after the first message."),
 } as const;
 
@@ -287,7 +299,7 @@ export function surfaceShortcutTargetsTypingContext(
 }
 
 function DisabledReasonTooltip(props: { reason: string; trigger: ReactElement }) {
-  return <SharedTooltipTrigger render={props.trigger} label={props.reason} />;
+  return <SharedTooltipTrigger render={props.trigger} label={props.reason} disabled={false} />;
 }
 
 function SurfaceMenuItem(props: {
@@ -324,6 +336,8 @@ function RightPanelEmptyState(props: {
   onAddDiff: () => void;
   onAddFiles: () => void;
   onAddDevice: () => void;
+  /** Absent where subagents are not offered. */
+  onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
   browserAvailable: boolean;
@@ -331,6 +345,7 @@ function RightPanelEmptyState(props: {
   diffAvailable: boolean;
   filesAvailable: boolean;
   deviceAvailable: boolean;
+  subagentsAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
 }) {
@@ -372,14 +387,27 @@ function RightPanelEmptyState(props: {
       onClick: props.onAddDiff,
     },
     {
-      label: gt`Device`,
-      description: gt`Watch an iOS Simulator or Android Emulator.`,
+      label: msg("Device"),
+      description: msg("Watch an iOS Simulator or Android Emulator."),
       icon: Smartphone,
       shortcut: "M",
       available: props.deviceAvailable,
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
       onClick: props.onAddDevice,
     },
+    ...(props.onAddSubagents
+      ? [
+          {
+            label: msg("Subagents"),
+            description: msg("Watch and open subagents running for this thread."),
+            icon: Bot,
+            shortcut: "A",
+            available: props.subagentsAvailable,
+            disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.subagents),
+            onClick: props.onAddSubagents,
+          },
+        ]
+      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -402,13 +430,15 @@ function RightPanelEmptyState(props: {
   const highlightIndex =
     availableActions.length === 0 ? -1 : Math.min(highlight, availableActions.length - 1);
 
+  // The panel's own window: a thread pop-out's panel must not take the main window's keys.
+  const view = useOwnerWindow();
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (!props.open) return;
     const action = surfaceShortcutActionForKey(availableActions, event);
     if (!action) return;
-    if (document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return;
+    if (view.document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)) return;
     const target = event.composedPath()[0] ?? event.target;
-    if (target instanceof Element && surfaceShortcutTargetsTypingContext(target)) return;
+    if (isElementOfAnyWindow(target) && surfaceShortcutTargetsTypingContext(target)) return;
     event.preventDefault();
     event.stopPropagation();
     action.onClick();
@@ -416,9 +446,9 @@ function RightPanelEmptyState(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for surface shortcuts while the menu is mounted
   useEffect(() => {
     const handler = (event: KeyboardEvent) => handleShortcut(event);
-    window.addEventListener("keydown", handler, true);
-    return () => window.removeEventListener("keydown", handler, true);
-  }, []);
+    view.addEventListener("keydown", handler, true);
+    return () => view.removeEventListener("keydown", handler, true);
+  }, [view]);
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -495,7 +525,8 @@ function RightPanelEmptyState(props: {
                   onClick={action.onClick}
                   className={cn(
                     "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60",
-                    isHighlighted(action) && "bg-accent/60",
+                    isHighlighted(action) &&
+                      "bg-accent/60 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
                   )}
                 >
                   {actionIcon(action, "size-4")}
@@ -580,9 +611,11 @@ function surfaceTitle(
         terminalLabelsById.get(surface.activeTerminalId) ??
         getTerminalLabel(surface.activeTerminalId, resolve)
       );
+    case "subagents":
+      return resolve(msg("Subagents"));
     case "device":
       return surface.title ?? surface.target?.name ?? resolve(msg("Device"));
-    case "side-chat":
+    case "thread":
       // Until the thread's own title loads.
       return resolve(msg("Thread"));
     case "preview": {
@@ -636,12 +669,14 @@ function SurfaceIcon({
   previewCapturedUrl,
   theme,
   environmentId,
+  subagentsStatus,
 }: {
   surface: RightPanelSurface;
   previewUrl: string | null;
   previewCapturedUrl: string | null;
   theme: "light" | "dark";
   environmentId: EnvironmentId | null;
+  subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
 }) {
   switch (surface.kind) {
     case "preview":
@@ -661,7 +696,22 @@ function SurfaceIcon({
       );
     case "terminal":
       return <TerminalSquare className="size-3 shrink-0" />;
-    case "side-chat":
+    case "subagents":
+      return (
+        <>
+          <Bot className="size-3 shrink-0" />
+          {subagentsStatus ? (
+            <span
+              className={cn(
+                "absolute -top-0.5 -right-0.5 size-1.5 rounded-full",
+                subagentsStatus === "running" ? "bg-muted-foreground" : "bg-info",
+              )}
+              aria-hidden
+            />
+          ) : null}
+        </>
+      );
+    case "thread":
       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
     case "device":
       return surface.target?.platform === "ios" ? (
@@ -816,6 +866,7 @@ function RightPanelTab(
     previewCapturedUrl: string | null;
     theme: "light" | "dark";
     environmentId: EnvironmentId | null;
+    subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
     renaming: boolean;
     canRename: boolean;
     ownsDesktopTitleBar: boolean;
@@ -855,7 +906,7 @@ function RightPanelTab(
     };
   }, [groupTranslation, tabListRef]);
   const sideChatShell = useQuietThreadShell(
-    surface.kind === "side-chat" && props.environmentId !== null
+    surface.kind === "thread" && props.environmentId !== null
       ? scopeThreadRef(props.environmentId, surface.threadId)
       : null,
   );
@@ -866,6 +917,17 @@ function RightPanelTab(
         ? sideChatShell.title
         : formatSubagentDisplayTitle(sideChatShell.title);
   const sideChatState = sideChatTabState(sideChatShell);
+  const subagentsTabState =
+    surface.kind !== "subagents" ||
+    props.subagentsStatus === null ||
+    props.subagentsStatus === undefined
+      ? null
+      : props.subagentsStatus === "approval"
+        ? "needs approval"
+        : props.subagentsStatus === "user_input"
+          ? "needs input"
+          : "running";
+  const tabActivityState = sideChatState ?? subagentsTabState;
   const content = (
     <>
       <PanelTabCloseButton label={gt`Close ${{ title }}`} onClick={() => onClose(surface)}>
@@ -875,6 +937,7 @@ function RightPanelTab(
           previewCapturedUrl={props.previewCapturedUrl}
           theme={props.theme}
           environmentId={props.environmentId}
+          subagentsStatus={props.subagentsStatus}
         />
         {props.pending ? (
           <span
@@ -943,13 +1006,16 @@ function RightPanelTab(
               className="cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md"
               aria-pressed={props.active || props.selected}
               aria-label={
-                sideChatState === null
+                tabActivityState === null
                   ? undefined
-                  : gt`${{ title }}, ${{ state: messages(SIDE_CHAT_STATE_LABELS[sideChatState]) }}`
+                  : gt`${{ title }}, ${{ state: messages(SIDE_CHAT_STATE_LABELS[tabActivityState]) }}`
               }
               onClick={(event) => onActivate(surface, event.shiftKey)}
             >
-              <span className={cn("truncate", isPreviewFileSurface(surface) && "italic")}>
+              <span
+                className={cn("truncate", isPreviewFileSurface(surface) && "italic")}
+                dir={sideChatShell === null ? undefined : textDirection(title)}
+              >
                 {title}
               </span>
             </button>
@@ -1113,13 +1179,25 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       onClick: props.onAddDiff,
     },
     {
-      label: gt`Device`,
+      label: msg("Device"),
       icon: Smartphone,
       shortcut: "M",
       available: props.deviceAvailable,
       disabledReason: messages(SURFACE_DISABLED_REASONS.device),
       onClick: props.onAddDevice,
     },
+    ...(props.onAddSubagents
+      ? [
+          {
+            label: msg("Subagents"),
+            icon: Bot,
+            shortcut: "A",
+            available: props.subagentsAvailable === true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.subagents),
+            onClick: props.onAddSubagents,
+          },
+        ]
+      : []),
     ...(props.onAddSideChat
       ? [
           {
@@ -1138,8 +1216,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
 
   if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
 
+  // The panel is open whenever this button shows, so the label resolves the binding as open.
+  const addSurfaceShortcutLabel = shortcutLabelForCommand(props.keybindings, "rightPanel.new", {
+    context: { rightPanelOpen: true, terminalFocus: false },
+  });
+
+  // The panel's own window: a thread pop-out's panel must not take the main window's keys.
+  const view = useOwnerWindow();
   const addSurfaceMenuBlocked = () =>
-    !addSurfaceMenuOpen && document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
+    !addSurfaceMenuOpen && view.document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
   const onNewSurfaceKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing) return;
     if (
@@ -1165,13 +1250,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
   useEffect(() => {
     if (props.open === false || !canAddSurface) return;
-    document.addEventListener("keydown", onNewSurfaceKeyDown, true);
-    const unsubscribe = window.desktopBridge?.onMenuAction(onMenuAction);
+    view.document.addEventListener("keydown", onNewSurfaceKeyDown, true);
+    // The browser page that forwards the action is in the main window.
+    const unsubscribe =
+      view === window ? window.desktopBridge?.onMenuAction(onMenuAction) : undefined;
     return () => {
-      document.removeEventListener("keydown", onNewSurfaceKeyDown, true);
+      view.document.removeEventListener("keydown", onNewSurfaceKeyDown, true);
       unsubscribe?.();
     };
-  }, [props.open, canAddSurface]);
+  }, [props.open, canAddSurface, view]);
 
   const handleAddSurfaceMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const action = surfaceShortcutActionForKey(addSurfaceActions, event.nativeEvent);
@@ -1193,7 +1280,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (surfaceIndex < 0) return;
 
     const items: ContextMenuItem<TabContextMenuAction>[] = [];
-    if (surface.kind === "side-chat" && props.onOpenInMainView) {
+    if (surface.kind === "thread" && props.onOpenInMainView) {
       items.push({ id: "open-in-main-view", label: gt`Open in main view` });
     }
     if (isPreviewFileSurface(surface) && props.onKeepFile) {
@@ -1252,7 +1339,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     );
     switch (action) {
       case "open-in-main-view":
-        if (surface.kind === "side-chat") {
+        if (surface.kind === "thread") {
           props.onOpenInMainView?.(surface);
         }
         break;
@@ -1413,7 +1500,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       onMouseUp={(event) =>
         takeThumbButtonNavigation(
           event,
-          focusedSurface?.kind === "preview" ? dispatchPreviewAction : undefined,
+          focusedSurface?.kind === "preview"
+            ? (action) => dispatchPreviewAction(action, view)
+            : undefined,
         )
       }
     >
@@ -1484,6 +1573,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                       previewCapturedUrl={favicon.capturedUrl}
                       theme={resolvedTheme}
                       environmentId={props.environmentId}
+                      subagentsStatus={props.subagentsStatus}
                       renaming={renamingDevice === surface.id}
                       canRename={props.onRenameDevice !== undefined}
                       ownsDesktopTitleBar={ownsDesktopTitleBar}
@@ -1500,19 +1590,30 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
               </SortableTabList>
               {props.open !== false && canAddSurface ? (
                 <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
-                  <MenuTrigger
-                    ref={addSurfaceTriggerRef}
+                  <SharedTooltipTrigger
                     render={
-                      <Button
-                        aria-label={gt`Add panel surface`}
-                        className="shrink-0"
-                        size="icon-xs"
-                        variant="ghost-muted"
+                      <MenuTrigger
+                        ref={addSurfaceTriggerRef}
+                        render={
+                          <Button
+                            aria-label={gt`Add panel surface`}
+                            className="shrink-0"
+                            size="icon-xs"
+                            variant="ghost-muted"
+                          />
+                        }
                       />
                     }
+                    label={
+                      addSurfaceShortcutLabel
+                        ? gt`Add panel surface (${{ shortcut: addSurfaceShortcutLabel }})`
+                        : gt`Add panel surface`
+                    }
+                    side="bottom"
+                    disabled={addSurfaceMenuOpen}
                   >
                     <Plus className="size-3.5" />
-                  </MenuTrigger>
+                  </SharedTooltipTrigger>
                   <MenuPopup
                     align="start"
                     side="bottom"
@@ -1645,12 +1746,14 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddDiff={props.onAddDiff}
             onAddFiles={props.onAddFiles}
             onAddDevice={props.onAddDevice}
+            onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}
             filesAvailable={props.filesAvailable}
             deviceAvailable={props.deviceAvailable}
+            subagentsAvailable={props.subagentsAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}
           />

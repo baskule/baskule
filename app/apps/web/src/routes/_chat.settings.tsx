@@ -26,6 +26,7 @@ import { SETTINGS_DEVICE_ONLY_PATHS } from "../components/settings/SettingsScope
 import { SettingsPageContainer } from "../components/settings/settingsLayout";
 import { useRenderedSettingsPathname } from "../components/settings/useRenderedSettingsPathname";
 import {
+  redirectSettingsEntry,
   retainSettingsScope,
   validateSettingsRouteSearch,
 } from "../components/settings/settingsScopeNavigation";
@@ -33,7 +34,6 @@ import {
   getSettingsSearchTargetScope,
   getThreadAutoSettlementSearchAvailability,
   isSettingsSearchScopeAvailable,
-  movedSettingsPath,
 } from "../components/settings/settingsSearch";
 
 function RestoreDeviceDefaultsButton({ onRestored }: { onRestored: () => void }) {
@@ -102,7 +102,12 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
       </SettingsScopeNotice>
     );
   }
-  if (SETTINGS_DEVICE_ONLY_PATHS.has(pathname) || pathname === "/settings/projects") {
+  // Scheduled tasks shows disconnected machines itself and must keep an open editor's draft.
+  if (
+    SETTINGS_DEVICE_ONLY_PATHS.has(pathname) ||
+    pathname === "/settings/projects" ||
+    pathname === "/settings/scheduled-tasks"
+  ) {
     return children;
   }
   if (scope.kind === "unavailable")
@@ -211,20 +216,15 @@ function SettingsRouteLayout() {
 export const Route = createFileRoute("/_chat/settings")({
   validateSearch: validateSettingsRouteSearch,
   search: { middlewares: [retainSettingsScope] },
-  beforeLoad: async ({ location }) => {
-    if (location.pathname === "/settings") {
-      throw redirect({
-        to: baskule.hideSettings ? firstBaskuleSettingsPath() : "/settings/general",
-        replace: true,
-      });
-    }
+  beforeLoad: async (context) => {
     // baskule: only Baskule's settings pages are reachable; T3's moved-page links do not apply.
-    if (baskule.hideSettings) {
-      if (!isBaskuleSettingsPage(location.pathname)) throw redirect({ to: "/", replace: true });
-      return;
+    if (!baskule.hideSettings) return redirectSettingsEntry(context);
+    if (context.location.pathname === "/settings") {
+      throw redirect({ to: firstBaskuleSettingsPath(), replace: true });
     }
-    const moved = movedSettingsPath(location.pathname, location.hash);
-    if (moved) throw redirect({ to: moved, search: true, hash: true, replace: true });
+    if (!isBaskuleSettingsPage(context.location.pathname)) {
+      throw redirect({ to: "/", replace: true });
+    }
   },
   component: SettingsRouteLayout,
 });

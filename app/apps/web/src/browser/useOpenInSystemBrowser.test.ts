@@ -1,7 +1,7 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { useOpenInSystemBrowser } from "./useOpenInSystemBrowser";
+import { openInSystemBrowser } from "./useOpenInSystemBrowser";
 
 const { openExternal, resolveReachableExternalServerUrl } = vi.hoisted(() => ({
   openExternal: vi.fn(),
@@ -23,7 +23,7 @@ it.each([
   "vscode://file/tmp/test.ts",
   "https://example.test/",
 ])("opens %s directly from a connected environment", async (url) => {
-  await useOpenInSystemBrowser(environmentId)(url);
+  await openInSystemBrowser(environmentId, url);
 
   expect(resolveReachableExternalServerUrl).not.toHaveBeenCalled();
   expect(openExternal).toHaveBeenCalledExactlyOnceWith(url);
@@ -34,7 +34,7 @@ it("resolves a loopback web URL through its environment", async () => {
   const reachable = "http://192.168.1.25:3000/";
   resolveReachableExternalServerUrl.mockReturnValue(reachable);
 
-  await useOpenInSystemBrowser(environmentId)(url);
+  await openInSystemBrowser(environmentId, url);
 
   expect(resolveReachableExternalServerUrl).toHaveBeenCalledExactlyOnceWith(environmentId, url);
   expect(openExternal).toHaveBeenCalledExactlyOnceWith(reachable);

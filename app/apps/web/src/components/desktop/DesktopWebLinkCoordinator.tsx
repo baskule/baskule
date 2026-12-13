@@ -38,22 +38,22 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
+function routeThreadRef(routeParams: Record<string, string | undefined>): ScopedThreadRef | null {
+  const target = resolveThreadRouteTarget(routeParams);
+  if (target === null) return null;
+  if (target.kind === "server") return target.threadRef;
+  const session = useComposerDraftStore.getState().getDraftSession(target.draftId);
+  if (!session || session.promotedTo) return null;
+  return scopeThreadRef(session.environmentId, session.threadId);
+}
 /**
  * HTML files are served by this machine's environment, so only its threads can
  * take them.
  */
 function threadShowingBrowser(
-  routeParams: Record<string, string | undefined>,
+  threadRef: ScopedThreadRef | null,
   fileEnvironmentId: EnvironmentId | null,
 ): ScopedThreadRef | null {
-  const target = resolveThreadRouteTarget(routeParams);
-  if (target === null) return null;
-  let threadRef = target.kind === "server" ? target.threadRef : null;
-  if (target.kind === "draft") {
-    const session = useComposerDraftStore.getState().getDraftSession(target.draftId);
-    if (!session || session.promotedTo) return null;
-    threadRef = scopeThreadRef(session.environmentId, session.threadId);
-  }
   if (threadRef === null || !isPreviewAvailableFor(threadRef.environmentId)) return null;
   if (fileEnvironmentId !== null && threadRef.environmentId !== fileEnvironmentId) return null;
   const surface = selectActiveRightPanelSurface(
@@ -71,7 +71,7 @@ function UpstreamDesktopWebLinkCoordinator() {
   const router = useRouter();
   const gt = useGT();
   const primaryEnvironment = usePrimaryEnvironment();
-  const { scratchEnvironmentId, openScratchProject } = useScratchProject();
+  const { scratchEnvironmentId, scratchWorkspaceRootFor, openScratchProject } = useScratchProject();
   const openThread = useNewThreadHandler();
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   const createAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
@@ -134,8 +134,14 @@ function UpstreamDesktopWebLinkCoordinator() {
     });
   };
 
-  const startThread = async (url: string): Promise<ScopedThreadRef | null> => {
-    const environmentId = scratchEnvironmentId(primaryEnvironment?.environmentId ?? null);
+  const startThread = async (
+    url: string,
+    activeEnvironmentId: EnvironmentId | null,
+  ): Promise<ScopedThreadRef | null> => {
+    const environmentId =
+      activeEnvironmentId !== null && scratchWorkspaceRootFor(activeEnvironmentId) !== null
+        ? activeEnvironmentId
+        : scratchEnvironmentId(primaryEnvironment?.environmentId ?? null);
     if (environmentId === null) {
       reportFailure(url);
       return null;
@@ -160,11 +166,15 @@ function UpstreamDesktopWebLinkCoordinator() {
       reportFailure(url);
       return;
     }
+    const primaryEnvironmentId = primaryEnvironment?.environmentId ?? null;
+    const activeThreadRef = routeThreadRef(routeParams);
     const threadRef =
-      threadShowingBrowser(
-        routeParams,
-        isFile ? (primaryEnvironment?.environmentId ?? null) : null,
-      ) ?? (await startThread(url));
+      threadShowingBrowser(activeThreadRef, isFile ? primaryEnvironmentId : null) ??
+      (await startThread(
+        url,
+        // Files need this machine's environment; a webpage follows the thread on screen.
+        isFile ? primaryEnvironmentId : (activeThreadRef?.environmentId ?? null),
+      ));
     if (threadRef === null) return;
     const result = isFile
       ? httpBaseUrl === null
@@ -196,7 +206,8 @@ function UpstreamDesktopWebLinkCoordinator() {
     }
     const appPath = promptLinkAppPath(url);
     if (appPath !== null) {
-      await router.navigate({ href: appPath });
+      // router.navigate would reserialize the prompt query before history keeps it.
+      router.history.push(appPath);
       return;
     }
     await openInBrowser(url);

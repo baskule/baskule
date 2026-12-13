@@ -1,7 +1,4 @@
-import {
-  type ProviderInstanceId,
-  type UnifiedSettings,
-} from "@t3tools/contracts";
+import { type ProviderInstanceId, type UnifiedSettings } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
 import { mergeEnvironmentSettings } from "../../hooks/useSettings";

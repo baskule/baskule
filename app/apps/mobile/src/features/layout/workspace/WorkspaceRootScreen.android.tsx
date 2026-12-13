@@ -1,4 +1,3 @@
-import { AndroidHomeFabLayout } from "../../home/AndroidHomeFab";
 import { useAndroidFloatingTabs } from "../../settings/appearance/AppearancePreferencesProvider";
 import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
 import { useEnabledNavigationTabs } from "./navigation-tabs";
@@ -47,10 +46,6 @@ function WorkspaceRoot() {
   const enabled = useEnabledNavigationTabs();
   const insets = useSafeAreaInsets();
   const { fabClearance, fabSize } = useAndroidControlSizing();
-  const paneInsets = useMemo(
-    () => (layout.usesSplitView || floatingTabsEnabled ? insets : { ...insets, bottom: 0 }),
-    [layout.usesSplitView, floatingTabsEnabled, insets],
-  );
   // Keep context references stable across tab switches so hidden panes do not re-render.
   const paneContext = useMemo(() => {
     const bottomClearance = layout.usesSplitView

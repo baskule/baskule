@@ -33,6 +33,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import {
+  easDeviceHostRemoved,
   easSessionLimits,
   newEasDeviceHost,
   parseEasDeviceHostDraft,
@@ -154,6 +155,11 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
             environmentId={props.environmentId}
             host={editing.host}
             isNew={editing.isNew}
+            removed={
+              !editing.isNew &&
+              environment?.serverConfig != null &&
+              easDeviceHostRemoved([hosts], editing.host.id)
+            }
             busy={busy}
             onSave={(host) => void save(host, false)}
             onClose={() => setEditing(null)}
@@ -174,6 +180,8 @@ function EasDeviceHostEditor(props: {
   environmentId: EnvironmentId;
   host: EasDeviceHostConfig;
   isNew: boolean;
+  /** Another client or an agent removed the host being edited, and saving would add it back. */
+  removed: boolean;
   busy: boolean;
   onSave: (host: EasDeviceHostConfig) => void;
   onClose: () => void;
@@ -288,7 +296,7 @@ function EasDeviceHostEditor(props: {
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            if (valid && !props.busy) props.onSave(next);
+            if (valid && !props.busy && !props.removed) props.onSave(next);
           }}
         >
           <DialogHeader>
@@ -446,12 +454,17 @@ function EasDeviceHostEditor(props: {
                 {problem}
               </p>
             )}
+            {props.removed ? (
+              <p className="text-xs text-destructive" role="alert">
+                {t(msg("This device host no longer exists."))}
+              </p>
+            ) : null}
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={props.busy} onClick={props.onClose}>
               {t(msg("Cancel"))}
             </Button>
-            <Button type="submit" disabled={props.busy || !valid}>
+            <Button type="submit" disabled={props.busy || !valid || props.removed}>
               {props.busy ? <Spinner size="xs" /> : null} {t(msg("Save host"))}
             </Button>
           </DialogFooter>

@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   MessageId,
@@ -111,7 +112,7 @@ it.effect(
         IdAllocator.layer,
         ProviderContinuationRequests.layer,
         threads,
-      );
+      ).pipe(Layer.provideMerge(NodeCrypto.layerSecureRandom));
       yield* Effect.gen(function* () {
         const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
         yield* requests.offer({

@@ -1,4 +1,4 @@
-// @effect-diagnostics effectFnOpportunity:off -- forwarding adapters retain the underlying service spans.
+// oxlint-disable effecttsgo/effect-fn-opportunity -- forwarding adapters retain the underlying service spans.
 import { deferredService } from "./deferredService.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -22,6 +22,7 @@ export const layerProviderRegistry = Layer.effect(
       rebuildMissingAndRefresh: Effect.flatMap(service, (s) => s.rebuildMissingAndRefresh),
       refresh: (provider) => Effect.flatMap(service, (s) => s.refresh(provider)),
       refreshInstance: (id) => Effect.flatMap(service, (s) => s.refreshInstance(id)),
+      prepareUpdate: (ids) => Effect.flatMap(service, (s) => s.prepareUpdate(ids)),
       refreshAfterUpdate: (provider, id) =>
         Effect.flatMap(service, (s) => s.refreshAfterUpdate(provider, id)),
       refreshWorkspaceSnapshot: (input) =>
@@ -30,7 +31,8 @@ export const layerProviderRegistry = Layer.effect(
       invalidateModelCaches: (input) =>
         Effect.flatMap(service, (s) => s.invalidateModelCaches(input)),
       refreshModelCatalog: Effect.flatMap(service, (s) => s.refreshModelCatalog),
-      refreshUsageLimits: (id) => Effect.flatMap(service, (s) => s.refreshUsageLimits(id)),
+      refreshUsageLimits: (id, options) =>
+        Effect.flatMap(service, (s) => s.refreshUsageLimits(id, options)),
       getProviderMaintenanceCapabilitiesForInstance: (id, provider, options) =>
         Effect.flatMap(service, (s) =>
           s.getProviderMaintenanceCapabilitiesForInstance(id, provider, options),

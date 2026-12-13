@@ -119,6 +119,8 @@ export interface McpInvocationScope {
   readonly thread: McpThreadCaller | undefined;
   readonly client: McpClientCaller | undefined;
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
+  /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
+  readonly threadGroups?: boolean;
   readonly origin?: string | undefined;
   /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
@@ -158,6 +160,12 @@ export const hiddenFromSubagents = (): boolean => {
   return scope?.thread?.subagent !== true;
 };
 
+/** `McpSchema.EnabledWhen` for thread group tools. Discovery only: the handler refuses the call too. */
+export const hiddenWhileThreadGroupsOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.threadGroups === true;
+};
 export type McpCapabilityError<C extends McpCapability> = C extends "preview"
   ? PreviewAutomationUnavailableError
   : McpCapabilityUnavailableError;

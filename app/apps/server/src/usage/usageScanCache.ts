@@ -214,7 +214,6 @@ export function decodeScanCache(
     provider: UsageProviderKind,
   ): UsageRecord[] | null => {
     const records: UsageRecord[] = [];
-    const supportsUnresolvedTier = version >= 7;
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (!Array.isArray(row) || row.length < 11) return null;

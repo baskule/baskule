@@ -3,14 +3,12 @@ import { mFallback } from "gt-react";
 import { SETTINGS_NAV_LABELS } from "./settingsSearch";
 import { SETTINGS_SECTION_LABELS } from "./settingsSearch";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId } from "@t3tools/contracts";
 
 import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
   isSettingsSearchScopeAvailable,
   searchSettings,
-  SETTINGS_SEARCH_ITEMS,
   type SettingsSearchItem,
 } from "./settingsSearch";
 const ITEMS: ReadonlyArray<SettingsSearchItem> = [
@@ -96,6 +94,20 @@ describe("searchSettings", () => {
       localeLowerCase.mockRestore();
     }
     expect(searchSettings("xyzzy")).toEqual([]);
+  });
+
+  it("finds settings by the section heading they sit under", () => {
+    const ids = (query: string) => searchSettings(query).map((item) => item.id);
+    expect(ids("creation")).toEqual(
+      expect.arrayContaining([
+        "storage-worktrees-location",
+        "worktree-submodules",
+        "start-from-origin",
+      ]),
+    );
+    expect(ids("confirmations")).toEqual(
+      expect.arrayContaining(["unpin-confirmation", "terminal-close-confirmation"]),
+    );
   });
 
   it("matches query words across fields and ranks the strongest result first", () => {

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- process ownership must be recorded synchronously.
+// oxlint-disable effecttsgo/node-builtin-import -- process ownership must be recorded synchronously.
 import * as NodeFS from "node:fs";
 
 export interface PosixProcessIdentity {

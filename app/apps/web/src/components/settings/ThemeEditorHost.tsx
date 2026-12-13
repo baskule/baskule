@@ -68,9 +68,7 @@ export function ThemeEditorHost() {
         stackedThreadToast({
           type: "success",
           title: `${savedTheme.label} saved`,
-          description: wasActive
-            ? gt`Your changes are now active.`
-            : gt`Your changes are saved.`,
+          description: wasActive ? gt`Your changes are now active.` : gt`Your changes are saved.`,
         }),
       );
       return true;

@@ -132,9 +132,9 @@ beforeEach(() => {
   state.write.mockReset();
   state.session = null;
   state.preparedConnectionAtom = Atom.make({ _tag: "Some", value: state.connection });
-  state.executeQuery.mockReset().mockResolvedValue(
-    AsyncResult.success({ relativeUrl: "/api/assets/image.png", expiresAt: 1 }),
-  );
+  state.executeQuery
+    .mockReset()
+    .mockResolvedValue(AsyncResult.success({ relativeUrl: "/api/assets/image.png", expiresAt: 1 }));
   state.phase = "connected";
   state.assetQuery.mockReset().mockReturnValue(state.assetAtom);
   state.mint

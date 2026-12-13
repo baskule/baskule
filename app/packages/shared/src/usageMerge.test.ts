@@ -12,7 +12,6 @@ import * as Schema from "effect/Schema";
 
 import { mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
 
-const encodeSummary = Schema.encodeSync(UsageSummary);
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
 function bucket(overrides: Partial<UsageBucket> = {}): UsageBucket {

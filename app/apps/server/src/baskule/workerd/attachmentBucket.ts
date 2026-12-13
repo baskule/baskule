@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off globalRandom:off -- Native workerd storage boundary.
 export interface AttachmentBucket {
   get(
     key: string,

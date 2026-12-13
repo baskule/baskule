@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-manual-effect-runtime-in-tests -- each SpaceCell owns a ManagedRuntime in one shared isolate; isolation is only provable across two of them. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { ChatAttachmentId, EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
@@ -56,7 +57,10 @@ it("keeps attachments, MCP credentials and overlapping workspace leases inside e
         WorkspaceLeases.layer,
         Path.layer,
         Layer.succeed(FileSystem.FileSystem, files.fileSystem),
-        Layer.mock(ServerConfig.ServerConfig)({ attachmentsDir, attachmentFs: files.attachmentFs } as never),
+        Layer.mock(ServerConfig.ServerConfig)({
+          attachmentsDir,
+          attachmentFs: files.attachmentFs,
+        } as never),
         Layer.succeed(DocumentText.DocumentText, { ensure: () => Effect.undefined }),
       ),
     );

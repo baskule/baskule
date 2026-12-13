@@ -161,12 +161,8 @@ const makeIdentity = Effect.gen(function* () {
     ),
   );
 
-  const environmentIdRaw = yield* Effect.gen(function* () {
-    const persisted = yield* readPersistedEnvironmentId;
-    if (persisted) {
-      return persisted;
-    }
-
+  let environmentIdRaw = yield* readPersistedEnvironmentId;
+  if (!environmentIdRaw) {
     const generated = yield* random.uuidV4();
     yield* persistEnvironmentId(generated, "create");
     let winner = yield* readPersistedEnvironmentId;
@@ -180,8 +176,8 @@ const makeIdentity = Effect.gen(function* () {
         environmentIdPath: serverConfig.environmentIdPath,
       });
     }
-    return winner;
-  });
+    environmentIdRaw = winner;
+  }
 
   const environmentId = EnvironmentId.make(environmentIdRaw);
   return ServerEnvironmentIdentity.of({
@@ -235,6 +231,7 @@ export const make = Effect.gen(function* () {
       connectionProbe: true,
       attachmentUploads: true,
       accessTokenRenewal: true,
+      sessionKeyPairing: true,
       questionAttachments: true,
       fileAttachments: { maxUploadBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES },
       pullRequests: false,
@@ -285,6 +282,8 @@ export const make = Effect.gen(function* () {
       projectCloneTracking: true,
       projectOrganization: policy?.methods.has(W.projectsMutate) ?? true, // baskule: follow hosted policy.
       ignoredFileListing: true,
+      // baskule: a gate script needs a shell on the server's host, which a space does not have.
+      ...(policy === undefined ? { scheduledTaskGateScripts: true } : {}),
       voiceTranscription: false,
       cloudVoiceTranscription: false,
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),
@@ -294,6 +293,7 @@ export const make = Effect.gen(function* () {
         : {}),
       ...(desktopAppUpdate ? { desktopAppUpdate: true } : {}),
       serverBrowser: true,
+      threadGroups: policy?.commands.has("thread.group.set") ?? true, // baskule: follow hosted policy.
       mcpApprovalCodes: true,
       shellThreadFamilies: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,

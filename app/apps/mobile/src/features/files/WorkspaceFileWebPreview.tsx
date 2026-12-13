@@ -11,6 +11,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { FilePreviewLoading } from "./FilePreviewFeedback";
 import { LoadingStrip } from "../../components/ui/LoadingStrip";
 import { PdfPreview } from "../../components/PdfPreview";
+import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { useLocalHtmlDocument } from "../../lib/useLocalHtmlDocument";
 import { isPdfPreviewUri } from "../../lib/pdfPreview";
 import { webViewDecelerationRate } from "../../lib/webViewDecelerationRate";
@@ -82,7 +83,13 @@ function DocumentWebPreview(props: { readonly uri: string }) {
           allowsFullscreenVideo
           allowsInlineMediaPlayback
           setSupportMultipleWindows={false}
-          onShouldStartLoadWithRequest={(request) => request.url.split("#", 1)[0] === html.document}
+          onShouldStartLoadWithRequest={(request) => {
+            if (request.isTopFrame !== false && /^https?:/i.test(request.url)) {
+              void tryOpenWebLink(request.url, "file-preview");
+              return false;
+            }
+            return request.url.split("#", 1)[0] === html.document;
+          }}
           startInLoadingState
           onLoadProgress={(event) => {
             setLoadProgress(event.nativeEvent.progress);

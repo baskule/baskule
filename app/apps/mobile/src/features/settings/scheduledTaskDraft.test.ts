@@ -5,9 +5,13 @@ import {
   type ServerConfig,
   ProviderInstanceId,
   ProjectId,
+  ScheduledTaskId,
+  ThreadId,
+  type ScheduledTask,
 } from "@t3tools/contracts";
 import {
   changeDraftProject,
+  editDraft,
   defaultScheduledTaskProject,
   resolveScheduledTaskSaveTarget,
   scheduledTaskDefaultModel,
@@ -129,6 +133,63 @@ describe("scheduled task model defaults", () => {
         { id: projectId },
       ),
     ).toEqual(projectSelection);
+  });
+});
+
+describe("scheduled task worktree base", () => {
+  const rootTask = {
+    id: ScheduledTaskId.make("task"),
+    title: "Review issues",
+    prompt: "Review open issues",
+    enabled: true,
+    schedule: { type: "interval", everyMs: 60_000 },
+    projectId: ProjectId.make("project"),
+    threadId: null,
+    workspaceStrategy: { type: "root" },
+    modelSelection: { instanceId: ProviderInstanceId.make("pi"), model: "gpt-5.4" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    createdBy: "user",
+    creationSource: "mobile",
+    createdAt: "2026-09-17T00:00:00.000Z",
+    updatedAt: "2026-09-17T00:00:00.000Z",
+    nextRunAt: null,
+    lastRunAt: null,
+    lastRunStatus: "never",
+    lastRunError: null,
+    runCount: 0,
+  } satisfies ScheduledTask;
+
+  it("clears the old project's base branch and checkout when the project changes", () => {
+    const other = ProjectId.make("other");
+    const worktree = editDraft({
+      ...rootTask,
+      workspaceStrategy: { type: "worktree", baseRef: "release", startFromOrigin: false },
+    });
+    expect(changeDraftProject(worktree, rootTask.projectId)).toBe(worktree);
+    expect(changeDraftProject(worktree, other)).toMatchObject({
+      projectId: other,
+      workspace: "worktree",
+      baseRef: "",
+      startFromOrigin: false,
+    });
+    const checkout = editDraft({
+      ...rootTask,
+      workspaceStrategy: { type: "existing_worktree", worktreePath: "/work/project-a" },
+    });
+    const movedCheckout = changeDraftProject(checkout, other);
+    expect(movedCheckout).toMatchObject({ workspace: "existing_worktree", checkoutPath: "" });
+    expect(changeDraftProject(movedCheckout, rootTask.projectId).checkoutPath).toBe(
+      "/work/project-a",
+    );
+    const bound = editDraft({
+      ...rootTask,
+      threadId: ThreadId.make("thread-bound"),
+      threadMode: "continue",
+    });
+    const moved = changeDraftProject(bound, other);
+    expect(moved.threadId).toBeNull();
+    expect(changeDraftProject(moved, rootTask.projectId).threadId).toBe("thread-bound");
   });
 });
 

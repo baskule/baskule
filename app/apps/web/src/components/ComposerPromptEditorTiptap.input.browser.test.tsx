@@ -757,3 +757,26 @@ it.each([true])(
     await vi.waitFor(() => expect(editor.getText()).toBe("DrXaft"));
   },
 );
+
+it("leaves an Escape the composer does not use to the window", async () => {
+  const seen: boolean[] = [];
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") seen.push(event.defaultPrevented);
+  };
+  window.addEventListener("keydown", onKeyDown);
+  try {
+    let claims = false;
+    await using _screen = await render(
+      <Composer value="" richTextEnabled skills={[]} onCommandKeyDown={() => claims} />,
+    );
+    document.querySelector<HTMLElement>('[data-testid="composer-editor"]')!.focus();
+    await userEvent.keyboard("{Escape}");
+    expect(seen).toEqual([false]);
+
+    claims = true;
+    await userEvent.keyboard("{Escape}");
+    expect(seen).toEqual([false]);
+  } finally {
+    window.removeEventListener("keydown", onKeyDown);
+  }
+});

@@ -115,8 +115,7 @@ function getSelectedTraits(
 ) {
   const caps = getProviderModelCapabilities(models, model, provider);
   const modelIsUnavailable =
-    hasRuntimeModelCatalog(provider) &&
-    resolveSelectableModel(provider, model, models) === null;
+    hasRuntimeModelCatalog(provider) && resolveSelectableModel(provider, model, models) === null;
   const descriptors = modelIsUnavailable
     ? buildUnavailableModelOptionDescriptors(modelOptions, resolve)
     : getProviderOptionDescriptors({
@@ -220,12 +219,7 @@ export function getReasoningTraitStep(input: {
   reportedModelSelection: ModelSelection | null | undefined;
   direction: 1 | -1;
 }) {
-  const selected = getSelectedTraits(
-    input.provider,
-    input.models,
-    input.model,
-    input.modelOptions,
-  );
+  const selected = getSelectedTraits(input.provider, input.models, input.model, input.modelOptions);
   if (selected.modelIsUnavailable) return null;
   const descriptor = selected.selectDescriptors.find(isReasoningSelect);
   const choices = descriptor ? selectableProviderOptionChoices(descriptor) : [];
@@ -295,7 +289,7 @@ export function useTraitsSelection({
     models,
     model,
     modelOptions,
-      resolve,
+    resolve,
   });
   return {
     ...selected,

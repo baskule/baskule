@@ -1,5 +1,4 @@
 import type { M } from "gt-i18n";
-import { type M as MFunctionType } from "gt-i18n";
 import { mFallback, msg } from "gt-i18n";
 import type {
   GitRunStackedActionInput,

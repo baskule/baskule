@@ -1,4 +1,9 @@
-import { BASKULE_RELEASE, EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
+import {
+  BASKULE_RELEASE,
+  EnvironmentId,
+  ORCHESTRATION_PROTOCOL_VERSION,
+  ThreadId,
+} from "@t3tools/contracts";
 import { it as effectIt } from "@effect/vitest";
 import { PlatformConnectionSource } from "@t3tools/client-runtime/platform";
 import * as Deferred from "effect/Deferred";
@@ -8,6 +13,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { FetchHttpClient } from "effect/http";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { closeThreadPopoutsOutside, useThreadPopoutStore } from "../threadPopoutStore";
 import { baskuleApi, type BaskuleMe } from "./api";
 import * as session from "./session";
 import {
@@ -241,6 +247,30 @@ describe("revoked active space", () => {
     expect(activeSpaceWasRemoved(previous, [personal], "/personal-env/chat-id")).toBe(false);
     expect(activeSpaceWasRemoved(previous, [personal], "/admin")).toBe(false);
   });
+});
+
+it("closes the thread windows of a space that was left and keeps the others", () => {
+  const popout = (environmentId: string) => ({
+    key: `${environmentId}:chat`,
+    name: environmentId,
+    threadRef: {
+      environmentId: EnvironmentId.make(environmentId),
+      threadId: ThreadId.make("chat"),
+    },
+    window: { close: vi.fn() } as unknown as Window,
+    chat: {} as HTMLElement,
+    popups: {} as HTMLElement,
+    ChatView: (() => null) as never,
+    stopMirroringStyles: vi.fn(),
+  });
+  const left = popout("team-env");
+  const kept = popout("personal-env");
+  useThreadPopoutStore.setState({ popouts: [left, kept] });
+  closeThreadPopoutsOutside(new Set([EnvironmentId.make("personal-env")]));
+  expect(useThreadPopoutStore.getState().popouts).toEqual([kept]);
+  expect(left.window.close).toHaveBeenCalledOnce();
+  expect(kept.window.close).not.toHaveBeenCalled();
+  useThreadPopoutStore.setState({ popouts: [] });
 });
 
 it("keeps desktop HTTP on the bundled scheme and sockets on the hosted installation", () => {

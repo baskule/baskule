@@ -611,7 +611,8 @@ describe("orchestrator MCP toolkit", () => {
               },
             },
             layerRegistry,
-          ).pipe(Layer.provide(layerContinuationProbe));
+            { continuationRequests: layerContinuationProbe },
+          );
           const layerOrchestration = Layer.merge(
             layerOrchestrator,
             ThreadManagementService.layer.pipe(
@@ -1161,7 +1162,7 @@ describe("orchestrator MCP toolkit", () => {
             const remainder = yield* decodeThreadReadResult(remainderCall.structuredContent).pipe(
               Effect.orDie,
             );
-            expect(remainder.items[0]?.nextTextOffset).toBeNull();
+            expect(remainder.items[0]?.nextTextOffset).toBeUndefined();
             const expectedChildResult =
               "Secondary completed: Complete before a parent reads this child result directly.";
             expect(firstChunk.text + (remainder.items[0]?.text ?? "")).toBe(expectedChildResult);

@@ -17,9 +17,9 @@ const readyPi: ServerProvider = {
 
 describe("getOnboardingProviderState", () => {
   it("treats authenticated providers as ready only when their provider status is ready", () => {
-    expect(
-      getOnboardingProviderState({ ...readyPi, auth: { status: "authenticated" } }),
-    ).toBe("ready");
+    expect(getOnboardingProviderState({ ...readyPi, auth: { status: "authenticated" } })).toBe(
+      "ready",
+    );
     expect(
       getOnboardingProviderState({
         ...readyPi,
@@ -49,8 +49,8 @@ describe("getOnboardingProviderState", () => {
   });
 
   it("offers installation only when an enabled provider is missing", () => {
-    expect(
-      getOnboardingProviderState({ ...readyPi, installed: false, status: "error" }),
-    ).toBe("install");
+    expect(getOnboardingProviderState({ ...readyPi, installed: false, status: "error" })).toBe(
+      "install",
+    );
   });
 });

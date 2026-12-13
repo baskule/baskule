@@ -38,6 +38,14 @@ const SETTINGS_SEARCH_TERMS = {
   ],
   SettingsAppearance: [
     ...(BASKULE_FLAGS.extendedSettings ? [] : LANGUAGE_SEARCH_TERMS),
+    msg({ context: "settings search keyword" })`show usage consumed`,
+    msg({ context: "settings search keyword" })`usage limits`,
+    msg({ context: "settings search keyword" })`usage bars`,
+    msg({ context: "settings search keyword" })`bar direction`,
+    msg({ context: "settings search keyword" })`used`,
+    msg({ context: "settings search keyword" })`remaining`,
+    msg({ context: "settings search keyword" })`quota`,
+    msg({ context: "settings search keyword" })`percent`,
     msg({ context: "settings search keyword" })`theme`,
     msg({ context: "settings search keyword" })`dark mode`,
     msg({ context: "settings search keyword" })`light mode`,
@@ -186,7 +194,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`project folders`,
     msg({ context: "settings search keyword" })`fast worktree checkout`,
     msg({ context: "settings search keyword" })`clone cache`,
-    msg({ context: "settings search keyword" })`agent feedback`,
+    msg({ context: "settings search keyword" })`background compaction`,
   ],
   SettingsEnvironmentMaintenance: [
     msg({ context: "settings search keyword" })`updates`,

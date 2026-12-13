@@ -66,11 +66,19 @@ export function ConnectLinkView({
             {busy ? t(msg("Connecting…")) : t(msg("Connect this browser"))}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {t(msg("Sign this browser in as the person who created this link. This replaces any account currently signed in here."))}
+            {t(
+              msg(
+                "Sign this browser in as the person who created this link. This replaces any account currently signed in here.",
+              ),
+            )}
           </p>
           <p className="break-all text-sm">{window.location.origin}</p>
           <p className="text-sm text-muted-foreground">
-            {t(msg("This browser stays signed in independently. Signing out of your phone does not sign this browser out."))}
+            {t(
+              msg(
+                "This browser stays signed in independently. Signing out of your phone does not sign this browser out.",
+              ),
+            )}
           </p>
           {error ? (
             <p role="alert" className="text-sm text-destructive-foreground">

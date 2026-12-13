@@ -4,48 +4,28 @@
   "0d4569fb5cff90e0": "Ricerca di una versione più recente…",
   "be924a534cb8ecc5": [
     "La versione ",
-    [
-      "version"
-    ],
+    ["version"],
     " è disponibile. Potrebbe contenere una correzione."
   ],
-  "72dea87608e4858d": [
-    "Aggiorna alla versione ",
-    [
-      "version"
-    ]
-  ],
+  "72dea87608e4858d": ["Aggiorna alla versione ", ["version"]],
   "f5d6ce2d99bfd656": [
     "Download della versione ",
-    [
-      "version"
-    ],
+    ["version"],
     ". T3 Code si riavvierà al termine."
   ],
   "0bd4046617777107": [
     "Download della versione ",
-    [
-      "version"
-    ],
+    ["version"],
     " (",
-    [
-      "percent"
-    ],
+    ["percent"],
     "%). T3 Code si riavvierà al termine."
   ],
   "bf2b26aeee1552f1": [
     "La versione ",
-    [
-      "version"
-    ],
+    ["version"],
     " si è avviata correttamente su questo computer. Scaricala e installala per tornare a quella versione."
   ],
-  "518893f91e445430": [
-    "Scarica la versione ",
-    [
-      "version"
-    ]
-  ],
+  "518893f91e445430": ["Scarica la versione ", ["version"]],
   "60372d4553a730fd": "Scarica un’altra versione dalla pagina delle release.",
   "c53bda742e62e95f": "Apri le release",
   "d9798df2bfdb7606": "I criteri gestiti dalla tua organizzazione hanno impedito l’avvio di T3 Code. Invia i dettagli qui sotto al tuo amministratore IT.",
@@ -55,13 +35,9 @@
   "8ac85f6f6b935f15": "Il server non ha prodotto alcun output.",
   "c7854618856ecd2f": [
     "Versione ",
-    [
-      "version"
-    ],
+    ["version"],
     ". T3 Code riproverà in background. Log: ",
-    [
-      "logDir"
-    ]
+    ["logDir"]
   ],
   "4f12f349194f1c68": "Il backend WSL non è ancora disponibile",
   "1f0546c43b56fda7": "Per questo avvio T3 Code userà il backend Windows e riproverà con WSL al prossimo avvio.",
@@ -70,54 +46,34 @@
   "f2fcf18e12c0e62e": "Un altro server T3 Code, ad esempio il servizio in background, usa questa directory dati oppure è configurata una versione precedente del servizio. Arresta quel server o prova `t3 update`. Se il vecchio launcher non riesce ad aggiornarsi, esegui `t3 service uninstall` e, se vuoi, reinstalla il servizio con `t3 service install` da una CLI aggiornata. Usa `npx t3@latest` se `t3` manca o non è aggiornato e passa a ogni comando la directory dati del servizio con `--base-dir`. Poi riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarlo al server in esecuzione.",
   "f8a451b31416092a": [
     "Il servizio in background di T3 Code usa questa directory dati (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", porta ",
-    [
-      "port"
-    ],
+    ["port"],
     ", versione ",
-    [
-      "version"
-    ],
+    ["version"],
     "). Arrestalo con `t3 service uninstall`, indicando questa directory con `--base-dir`, poi riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarlo al server in esecuzione."
   ],
   "d330689bf4d09b3c": [
     "Il servizio in background di T3 Code usa questa directory dati (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", porta ",
-    [
-      "port"
-    ],
+    ["port"],
     "). Arrestalo con `t3 service uninstall`, indicando questa directory con `--base-dir`, poi riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarlo al server in esecuzione."
   ],
   "57a607f86f2e172e": [
     "Un altro server T3 Code (ad esempio `t3 serve` o un server avviato tramite SSH) usa questa directory dati (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", porta ",
-    [
-      "port"
-    ],
+    ["port"],
     ", versione ",
-    [
-      "version"
-    ],
+    ["version"],
     "). Se un’app T3 Code su un altro computer lo ha avviato tramite SSH, lo riavvierà. Rimuovi o disconnetti l’ambiente SSH da quell’app, oppure chiudila. Poi arresta il server e riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarlo al server in esecuzione."
   ],
   "ced465c680b76749": [
     "Un altro server T3 Code (ad esempio `t3 serve` o un server avviato tramite SSH) usa questa directory dati (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", porta ",
-    [
-      "port"
-    ],
+    ["port"],
     "). Se un’app T3 Code su un altro computer lo ha avviato tramite SSH, lo riavvierà. Rimuovi o disconnetti l’ambiente SSH da quell’app, oppure chiudila. Poi arresta il server e riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarlo al server in esecuzione."
   ],
   "90ccaf218f2b1927": "Configura la registrazione dello schermo",
@@ -129,206 +85,81 @@
   "8930286b4c6e67d8": "Nessuna autorità attendibile ha emesso questo certificato.",
   "fafa28a9a0c86ad8": "Questo certificato non corrisponde a questo indirizzo.",
   "534feb3050ddeb82": "Il certificato è scaduto o non è ancora valido.",
-  "b5c3a0e2519a5be0": [
-    [
-      "origin"
-    ],
-    " chiede di usare la fotocamera e il microfono"
-  ],
-  "b1ae3d5ae4066f18": [
-    [
-      "origin"
-    ],
-    " chiede di usare il microfono"
-  ],
-  "fae6dfa023d0a4a4": [
-    [
-      "origin"
-    ],
-    " chiede di usare la fotocamera"
-  ],
+  "b5c3a0e2519a5be0": [["origin"], " chiede di usare la fotocamera e il microfono"],
+  "b1ae3d5ae4066f18": [["origin"], " chiede di usare il microfono"],
+  "fae6dfa023d0a4a4": [["origin"], " chiede di usare la fotocamera"],
   "e40f031651081437": "macOS ha bloccato l’accesso di Baskule alla fotocamera e al microfono",
   "3b36b5882d588456": "macOS ha bloccato l’accesso di Baskule al microfono",
   "4011ab5262567b55": "macOS ha bloccato l’accesso di Baskule alla fotocamera",
   "c345d00924a92be1": "Apri",
   "744985ab3a0d1e4e": "Annulla",
-  "7fbe6d61df6b59b8": [
-    "Aprire questo link ",
-    [
-      "protocol"
-    ],
-    "?"
-  ],
-  "e2bde7802b0fb8b2": [
-    "Una pagina del browser vuole aprire un’altra applicazione:\n\n",
-    [
-      "url"
-    ]
-  ],
+  "7fbe6d61df6b59b8": ["Aprire questo link ", ["protocol"], "?"],
+  "e2bde7802b0fb8b2": ["Una pagina del browser vuole aprire un’altra applicazione:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Considera attendibile e ricorda",
-  "1c99bdb4ea717497": [
-    "Il certificato di ",
-    [
-      "host"
-    ],
-    " non è attendibile"
-  ],
-  "cf80c5ce72c27154": [
-    "Rilasciato a: ",
-    [
-      "name"
-    ]
-  ],
-  "b6276c40af82225c": [
-    "Rilasciato da: ",
-    [
-      "name"
-    ]
-  ],
-  "d6aea91e5a2a33c0": [
-    "Validità: ",
-    [
-      "start"
-    ],
-    " – ",
-    [
-      "end"
-    ]
-  ],
-  "b6885e2f5a4dda1a": [
-    "Impronta digitale: ",
-    [
-      "fingerprint"
-    ]
-  ],
+  "1c99bdb4ea717497": ["Il certificato di ", ["host"], " non è attendibile"],
+  "cf80c5ce72c27154": ["Rilasciato a: ", ["name"]],
+  "b6276c40af82225c": ["Rilasciato da: ", ["name"]],
+  "d6aea91e5a2a33c0": ["Validità: ", ["start"], " – ", ["end"]],
+  "b6885e2f5a4dda1a": ["Impronta digitale: ", ["fingerprint"]],
   "adb80c5e0028772a": "Consideralo attendibile solo se sai che appartiene al sito. Eliminando i cookie di questo profilo del browser eliminerai anche l’approvazione.",
-  "08b5d738539b7463": [
-    "Impossibile considerare attendibile il certificato di ",
-    [
-      "host"
-    ]
-  ],
+  "08b5d738539b7463": ["Impossibile considerare attendibile il certificato di ", ["host"]],
   "ee00a5e4bf95c9bf": "T3 Code non ha potuto salvare questa approvazione. La pagina rimane bloccata. Verifica che ci sia spazio sul disco e che si possa scrivere nella cartella dei dati, poi riprova.",
   "68efd8afc5acda41": "Consenti",
   "b99b41c2bbd45a69": "Blocca",
-  "50f30c68d9047924": [
-    [
-      "origin"
-    ],
-    " vuole conoscere la tua posizione"
-  ],
-  "d2531b5fc19c58b3": [
-    [
-      "origin"
-    ],
-    " vuole accedere al testo e alle immagini negli appunti"
-  ],
+  "50f30c68d9047924": [["origin"], " vuole conoscere la tua posizione"],
+  "d2531b5fc19c58b3": [["origin"], " vuole accedere al testo e alle immagini negli appunti"],
   "e65bbe9fcd576a10": "OK",
   "07102859470d84dd": "Consenti l’accesso a Baskule in Impostazioni di Sistema › Privacy e sicurezza, quindi riavvia Baskule.",
-  "2605288cfd106cc8": [
-    "Anteprima · ",
-    [
-      "title"
-    ]
-  ],
+  "3dc72d36f773ee32": "Esci",
+  "21da1557b49dac2b": "Resta",
+  "91e43e48467582a4": "Uscire da questa pagina?",
+  "024cc23f99870bbd": "Le modifiche apportate potrebbero non essere salvate.",
+  "2605288cfd106cc8": ["Anteprima · ", ["title"]],
   "5fc83e63e028cfed": "Anteprima del browser",
   "9a977b37cce7d9ea": "Passkey senza nome",
   "8cfcc2b2943aae3e": "Scegli una passkey",
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stabile",
   "401d077e95c45668": "Hai già l’ultima versione.",
-  "8fad8b3d58041567": [
-    "T3 Code ",
-    [
-      "version"
-    ],
-    " è la versione più recente disponibile."
-  ],
+  "8fad8b3d58041567": ["T3 Code ", ["version"], " è la versione più recente disponibile."],
   "bc180ba81f137d59": "Aggiornamento disponibile",
   "a26766a65f6111e3": "È disponibile una nuova versione di T3 Code.",
-  "e63b9fa18a099b0c": [
-    "T3 Code ",
-    [
-      "version"
-    ],
-    " è disponibile."
-  ],
-  "ea99dc48faea2f7d": [
-    "Stai usando T3 Code ",
-    [
-      "version"
-    ],
-    "."
-  ],
+  "e63b9fa18a099b0c": ["T3 Code ", ["version"], " è disponibile."],
+  "ea99dc48faea2f7d": ["Stai usando T3 Code ", ["version"], "."],
   "716c7a6c7bba40ad": "Scarica",
   "e821adbeb7085e2f": "Più tardi",
   "6b1b0f96f8c91702": "Download dell’aggiornamento in corso",
   "c9d7dc5db1cde9e3": "È già in corso il download di una nuova versione di T3 Code.",
-  "5145d26d268fab9c": [
-    "Il download di T3 Code ",
-    [
-      "version"
-    ],
-    " è già in corso."
-  ],
+  "5145d26d268fab9c": ["Il download di T3 Code ", ["version"], " è già in corso."],
   "e53efea34895f488": "Aggiornamento pronto",
   "5565c71b971fc3dd": "Una nuova versione di T3 Code è pronta per l’installazione.",
-  "302750b9666e25e9": [
-    "T3 Code ",
-    [
-      "version"
-    ],
-    " è pronto per l’installazione."
-  ],
+  "302750b9666e25e9": ["T3 Code ", ["version"], " è pronto per l’installazione."],
   "20e91b9d22c2f46f": "T3 Code si riavvierà per installarlo. Le attività in corso saranno interrotte.",
   "2a756fa33474e953": "Riavvia",
   "ff98238d55935e08": "Ricerca degli aggiornamenti non riuscita",
   "fd5639b545281ae6": "Impossibile cercare aggiornamenti.",
   "e370358afa225f8f": [
     "La versione ",
-    [
-      "build"
-    ],
+    ["build"],
     " non può aggiornarsi da sola dal canale ",
-    [
-      "saved"
-    ],
+    ["saved"],
     ". Torna al canale ",
-    [
-      "build"
-    ],
+    ["build"],
     " o usa Verifica accanto a Canale di aggiornamento per riprovare il passaggio al canale ",
-    [
-      "saved"
-    ],
+    ["saved"],
     "."
   ],
   "1f5f812f6dfbddce": "Si è verificato un errore sconosciuto. Riprova più tardi.",
   "21f3082feec7a4a3": "Aggiornamenti non disponibili",
   "f50c240922fc42a6": "Gli aggiornamenti automatici non sono disponibili al momento.",
-  "461d2709ee66419a": [
-    "Informazioni su ",
-    [
-      "appName"
-    ]
-  ],
+  "461d2709ee66419a": ["Informazioni su ", ["appName"]],
   "7899be6b2ab267c9": "Cerca aggiornamenti...",
   "87111169e6f002e4": "Impostazioni...",
   "4a68edd86ac8138e": "Servizi",
-  "ea5807311cde5ccb": [
-    "Nascondi ",
-    [
-      "appName"
-    ]
-  ],
+  "ea5807311cde5ccb": ["Nascondi ", ["appName"]],
   "ed6261c81e85b1be": "Nascondi altri",
   "683ee862a8f20cb3": "Mostra tutto",
-  "3b81d07d6c446645": [
-    "Esci da ",
-    [
-      "appName"
-    ]
-  ],
+  "3b81d07d6c446645": ["Esci da ", ["appName"]],
   "0d91c5bf1f88e860": "File",
   "3d4f5cfdfbc1ee83": "Chiudi strumenti per sviluppatori",
   "2fc9e196cf9b50a6": "Chiudi finestra",

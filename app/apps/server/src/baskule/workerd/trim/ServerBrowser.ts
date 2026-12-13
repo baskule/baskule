@@ -4,7 +4,7 @@
 // `RemoteState` is provided. Without a computer (no computerd configured), there is no browser to launch.
 // The real module's local Playwright implementation (~110 KiB with its page and context helpers) is dropped.
 // The service key is the real module's, on purpose (stubs keep the replaced module's identity).
-// @effect-diagnostics deterministicKeys:off
+// oxlint-disable effecttsgo/deterministic-keys -- replacement uses the real service key.
 import { PreviewClearProfileError } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

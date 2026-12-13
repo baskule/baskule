@@ -27,10 +27,12 @@ export function groupName(group: { readonly name: string; readonly builtin?: "ev
 }
 
 const GROUP_ERRORS: Record<GroupErrorCode, () => string> = {
-  builtin_group: () => resolveMessage(msg("Everyone always includes every person, and keeps its name.")),
+  builtin_group: () =>
+    resolveMessage(msg("Everyone always includes every person, and keeps its name.")),
   group_exists: () => resolveMessage(msg("A group with this name already exists.")),
   invalid_group: () => resolveMessage(msg("Some details aren't valid. Check them and try again.")),
-  user_not_found: () => resolveMessage(msg("One of these people no longer exists. Reload the page and try again.")),
+  user_not_found: () =>
+    resolveMessage(msg("One of these people no longer exists. Reload the page and try again.")),
 };
 
 const isGroupErrorCode = (code: string | null): code is GroupErrorCode =>

@@ -107,32 +107,36 @@ export const layer = Layer.effect(
               AND json_extract(b.payload_json, '$.startedAt') IS NULL
               AND json_extract(b.payload_json, '$.restartContinuationOfRunId') IS NULL
             )
-            -- Mirrors isScheduledFreshRun: the run's first prompt, else its userMessageId's row.
+            -- Mirrors isScheduledFreshRun: the run's first prompt, else its userMessageId's row. Older SQLite
+            -- (Node 22 ships 3.51) rejects an outer column in a subquery's ORDER BY, so the lookups are separate.
             AND (
-              SELECT json_extract(ti.payload_json, '$.scheduledTaskId')
-              FROM orchestration_v2_projection_turn_items AS ti
-              WHERE ti.thread_id = b.thread_id
-                AND ti.type = 'user_message'
-                AND ti.turn_item_id = COALESCE(
-                  (
-                    SELECT prompt.turn_item_id
-                    FROM orchestration_v2_projection_turn_items AS prompt
-                    WHERE prompt.thread_id = b.thread_id
-                      AND prompt.type = 'user_message'
-                      AND prompt.run_id = b.run_id
-                    ORDER BY prompt.ordinal
-                    LIMIT 1
-                  ),
-                  (
-                    SELECT prompt.turn_item_id
-                    FROM orchestration_v2_projection_turn_items AS prompt
-                    WHERE prompt.thread_id = b.thread_id
-                      AND prompt.type = 'user_message'
-                      AND json_extract(prompt.payload_json, '$.messageId') = json_extract(b.payload_json, '$.userMessageId')
-                    ORDER BY prompt.ordinal
-                    LIMIT 1
-                  )
+              CASE
+                WHEN EXISTS (
+                  SELECT 1
+                  FROM orchestration_v2_projection_turn_items AS own
+                  WHERE own.thread_id = b.thread_id
+                    AND own.type = 'user_message'
+                    AND own.run_id = b.run_id
                 )
+                THEN (
+                  SELECT json_extract(ti.payload_json, '$.scheduledTaskId')
+                  FROM orchestration_v2_projection_turn_items AS ti
+                  WHERE ti.thread_id = b.thread_id
+                    AND ti.type = 'user_message'
+                    AND ti.run_id = b.run_id
+                  ORDER BY ti.ordinal
+                  LIMIT 1
+                )
+                ELSE (
+                  SELECT json_extract(ti.payload_json, '$.scheduledTaskId')
+                  FROM orchestration_v2_projection_turn_items AS ti
+                  WHERE ti.thread_id = b.thread_id
+                    AND ti.type = 'user_message'
+                    AND json_extract(ti.payload_json, '$.messageId') = json_extract(b.payload_json, '$.userMessageId')
+                  ORDER BY ti.ordinal
+                  LIMIT 1
+                )
+              END
             ) IS NULL
         )
         SELECT context.item_id AS "itemId", context.server, context.tool, context.text,

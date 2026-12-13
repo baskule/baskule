@@ -47,8 +47,7 @@
     "generate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-uniwind-themes.mts",
     "generate:highlights": "node scripts/generate-highlights.mts",
     "generate:nitro": "cd modules/t3-highlights && nitrogen",
-    "test": "vp test run --project unit --project react",
-    "typecheck": "effect-tsgo tsrs --noEmit"
+    "test": "vp test run --project unit --project react"
   },
   "dependencies": {
     "@clerk/expo": "catalog:",
@@ -66,6 +65,7 @@
     "@material/material-color-utilities": "0.3.0",
     "@pierre/diffs": "catalog:",
     "@pierre/highlights": "catalog:",
+    "@react-native-async-storage/async-storage": "3.1.1",
     "@react-native-menu/menu": "^2.0.0",
     "@react-navigation/elements": "2.9.45",
     "@react-navigation/native": "7.5.1",
@@ -118,7 +118,9 @@
     "expo-video": "58.0.14",
     "expo-web-browser": "~58.1.0",
     "expo-widgets": "58.0.29",
+    "gt-i18n": "2.0.0-samsara.15",
     "gt-react-native": "12.0.0-samsara.15",
+    "nanoid": "^5.1.16",
     "pele": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -139,10 +141,7 @@
     "remark-parse": "catalog:",
     "tailwind-merge": "^3.5.0",
     "unified": "catalog:",
-    "uniwind": "1.13.2",
-    "@react-native-async-storage/async-storage": "3.1.1",
-    "gt-i18n": "2.0.0-samsara.15",
-    "nanoid": "^5.1.16"
+    "uniwind": "1.13.2"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

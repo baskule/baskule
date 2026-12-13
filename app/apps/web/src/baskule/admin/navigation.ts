@@ -161,7 +161,9 @@ const ADMIN_SECTIONS: ReadonlyArray<AdminSection> = [
       {
         id: "browse",
         label: msg("Browse"),
-        description: msg("Plugins from the Anthropic, Cursor and xAI catalogs and connected app platforms."),
+        description: msg(
+          "Plugins from the Anthropic, Cursor and xAI catalogs and connected app platforms.",
+        ),
         icon: BlocksIcon,
         component: page(() => import("./plugins/BrowsePage"), "BrowsePage"),
         detail: detail(() => import("./plugins/AddPluginPage"), "AddPluginPage"),

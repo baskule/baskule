@@ -1,3 +1,4 @@
+import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
 import { defaultInstanceIdForDriver } from "@t3tools/contracts";
 import type { McpServerName } from "@t3tools/contracts";
 import type { McpServerProjectOverride } from "@t3tools/contracts";
@@ -5,6 +6,7 @@ import { mcpServerSecretNames } from "./mcpServerSecrets.ts";
 import { forgetMissingMcpServerSecrets } from "./mcpServerSecrets.ts";
 import { materializeMcpServerSecrets } from "./mcpServerSecrets.ts";
 import { planMcpServerSecrets } from "./mcpServerSecrets.ts";
+import { redactMcpServerSecrets } from "./mcpServerSecrets.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
   ProviderDriverKind,
@@ -13,7 +15,6 @@ import {
   ModelSelection,
   ProjectId,
   ProjectScript,
-  PROVIDER_DISPLAY_NAMES,
   keepUnknownOverrideKeys,
   ProjectSettingsOverrides,
   type ProviderInstanceMutation,
@@ -37,7 +38,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Predicate from "effect/Predicate";
 import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -47,7 +47,6 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
 import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import * as ServerConfig from "./config.ts";
 import { type DeepPartial, deepMerge } from "@t3tools/shared/Struct";
@@ -77,30 +76,6 @@ const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
-/**
- * Old settings files can hold both flags with conflicting values; an explicit false on either
- * side wins so a user's disable is never silently undone.
- */
-
-// Older builds named these providers "Cursor" and "Grok". The flag is saved with the next write,
-// so the rename happens once and users can pick those names again.
-function migrateProviderDisplayNames(settings: ServerSettings): ServerSettings {
-  if (settings.providerDisplayNamesMigrated) return settings;
-  const providerInstances = Object.fromEntries(
-    Object.entries(settings.providerInstances).map(([instanceId, instance]) => [
-      instanceId,
-      (instance.driver === "cursor" && instance.displayName === "Cursor") ||
-      (instance.driver === "grok" && instance.displayName === "Grok")
-        ? {
-            ...instance,
-            displayName: PROVIDER_DISPLAY_NAMES[instance.driver] ?? instance.displayName,
-          }
-        : instance,
-    ]),
-  );
-  return { ...settings, providerInstances, providerDisplayNamesMigrated: true };
-}
-
 const normalizeServerSettings = (
   settings: ServerSettings,
 ): Effect.Effect<ServerSettings, ServerSettingsError> =>
@@ -123,9 +98,36 @@ export function redactServerSettingsForClient(settings: ServerSettings): ServerS
       ? { value: "", redacted: secret.redacted || secret.value.length > 0 }
       : { value: secret.value, redacted: false },
   );
-  return mapSettingsSecretValues(redacted, (value) =>
+  const shaped = mapSettingsSecretValues(redacted, (value) =>
     isSecretReference(value) ? SECRET_REDACTED : value,
   );
+  return redactMcpServerSecrets({
+    ...shaped,
+    observability: mapObservabilityUrls(shaped.observability, redactConfiguredUrl),
+  });
+}
+
+const mapObservabilityUrls = (
+  observability: ServerSettings["observability"],
+  f: (url: string, key: keyof ServerSettings["observability"]) => string,
+): ServerSettings["observability"] => ({
+  otlpTracesUrl: f(observability.otlpTracesUrl, "otlpTracesUrl"),
+  otlpMetricsUrl: f(observability.otlpMetricsUrl, "otlpMetricsUrl"),
+  otlpLogsUrl: f(observability.otlpLogsUrl, "otlpLogsUrl"),
+});
+
+/** A client shown a saved OTLP URL redacted can send that form back; it keeps the saved URL. */
+function withEchoedObservabilityUrls(
+  current: ServerSettings,
+  next: ServerSettings,
+): ServerSettings {
+  return {
+    ...next,
+    observability: mapObservabilityUrls(next.observability, (url, key) => {
+      const saved = current.observability[key];
+      return url !== saved && url === redactConfiguredUrl(saved) ? saved : url;
+    }),
+  };
 }
 
 function withEchoedSecretReferences(current: ServerSettings, next: ServerSettings): ServerSettings {
@@ -347,6 +349,22 @@ const PersistedServerSettings = Schema.Struct({
 // Parse first and decode second, so a managed policy can fill its defaults in between.
 const decodeSettingsFileJsonExit = Schema.decodeUnknownExit(fromLenientJson(Schema.Unknown));
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServerSettings);
+
+/** Why the server rejects the settings file on disk and runs on defaults, if it does. */
+export const readServerSettingsFileFailure = Effect.gen(function* () {
+  const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const fs = yield* FileSystem.FileSystem;
+  const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
+  const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
+  if (Option.isNone(raw)) return Option.none<{ settingsPath: string; reason: string }>();
+  const { failure } = decodeSettingsFile(raw.value, managed);
+  if (failure === undefined) return Option.none();
+  const squashed = Cause.squash(failure);
+  return Option.some({
+    settingsPath,
+    reason: squashed instanceof Error ? squashed.message : String(squashed),
+  });
+}).pipe(Effect.withSpan("ServerSettings.readServerSettingsFileFailure"));
 const LegacySourceControlSettingsJson = fromLenientJson(
   Schema.Struct({
     bitbucket: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
@@ -356,93 +374,6 @@ const LegacySourceControlSettingsJson = fromLenientJson(
 const decodeLegacySourceControlSettingsJsonExit = Schema.decodeUnknownExit(
   LegacySourceControlSettingsJson,
 );
-
-/**
- * An MCP server written the way other agents' configs and server docs write one, as
- * `{command, args, env}` or `{url, headers, oauth}`, read as T3's shape. Headers (often a login)
- * and the OAuth client secret read as sensitive: clients see them redacted, and saving the
- * redacted entry moves the value to the secret store.
- */
-function readMcpServerSnippet(entry: unknown): unknown {
-  if (!Predicate.isObject(entry) || "transport" in entry) return entry;
-  const variables = (values: unknown, sensitive?: true) =>
-    Predicate.isObject(values)
-      ? Object.entries(values).map(([name, value]) => ({
-          name,
-          value,
-          ...(sensitive && { sensitive }),
-        }))
-      : values;
-  const enabled = "enabled" in entry ? { enabled: entry.enabled } : {};
-  if (typeof entry.command === "string") {
-    const { args, env } = entry;
-    const transport = { type: "stdio", command: entry.command, args, env: variables(env) };
-    return { ...enabled, transport: withoutUndefined(transport) };
-  }
-  // Google's docs and some editors write `serverUrl`.
-  const url = typeof entry.url === "string" ? entry.url : entry.serverUrl;
-  if (typeof url === "string") {
-    const { oauth } = entry;
-    const transport = {
-      type: "http",
-      url,
-      headers: variables(entry.headers, true),
-      oauth:
-        Predicate.isObject(oauth) && typeof oauth.clientSecret === "string"
-          ? { ...oauth, clientSecret: { value: oauth.clientSecret, sensitive: true } }
-          : oauth,
-    };
-    return { ...enabled, transport: withoutUndefined(transport) };
-  }
-  return entry;
-}
-
-const withoutUndefined = (value: Record<string, unknown>) =>
-  Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined));
-
-function readMcpServerSnippets(file: unknown): unknown {
-  if (!Predicate.isObject(file)) return file;
-  const servers = (value: unknown) =>
-    Predicate.isObject(value)
-      ? Object.fromEntries(
-          Object.entries(value).map(([name, entry]) => [name, readMcpServerSnippet(entry)]),
-        )
-      : value;
-  const projects = file.projectSettingsOverrides;
-  return withoutUndefined({
-    ...file,
-    mcpServers: servers(file.mcpServers),
-    projectSettingsOverrides: Predicate.isObject(projects)
-      ? Object.fromEntries(
-          Object.entries(projects).map(([id, overrides]) => [
-            id,
-            Predicate.isObject(overrides) && overrides.mcpServers !== undefined
-              ? { ...overrides, mcpServers: servers(overrides.mcpServers) }
-              : overrides,
-          ]),
-        )
-      : projects,
-  });
-}
-
-/** Drivers read `config.binaryPath` only, so one written beside `driver` moves into `config`. */
-function readInstanceBinaryPaths(file: unknown): unknown {
-  if (!Predicate.isObject(file) || !Predicate.isObject(file.providerInstances)) return file;
-  const providerInstances = Object.fromEntries(
-    Object.entries(file.providerInstances).map(([id, instance]) => {
-      if (!Predicate.isObject(instance) || typeof instance.binaryPath !== "string") {
-        return [id, instance];
-      }
-      const { binaryPath, ...rest } = instance;
-      const config = rest.config ?? {};
-      if (!Predicate.isObject(config) || Array.isArray(config) || config.binaryPath !== undefined) {
-        return [id, instance];
-      }
-      return [id, { ...rest, config: { ...config, binaryPath } }];
-    }),
-  );
-  return { ...file, providerInstances };
-}
 
 /**
  * A settings file as the server reads it: its settings, or the defaults when the file or its
@@ -475,6 +406,7 @@ function decodeSettingsFile(
           defaultRuntimeMode: "approval-required",
           sidebarAutoSettleAfterDays: null,
           sidebarAutoSettleOnMerge: false,
+          promptSuggestionsEnabled: false,
         };
   return { settings, legacy: Exit.isSuccess(legacy) ? legacy.value : undefined, failure };
 }
@@ -1224,7 +1156,10 @@ const make = Effect.gen(function* () {
         }
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
-        const updated = withEchoedSecretReferences(current, yield* update(current));
+        const updated = withEchoedObservabilityUrls(
+          current,
+          withEchoedSecretReferences(current, yield* update(current)),
+        );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.
         const vetted = managed.vetWrite(current, yield* normalizeServerSettings(updated), patch);
         if (vetted._tag === "Locked") {

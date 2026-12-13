@@ -3,7 +3,7 @@
 // key; the state is "disabled" with no hosts or devices, and every operation fails. Drops ~180 KiB (hosts, hub,
 // Expo/EAS clients, SSH scripts).
 // The service key is the real module's, on purpose (stubs keep the replaced module's identity).
-// @effect-diagnostics deterministicKeys:off
+// oxlint-disable effecttsgo/deterministic-keys -- replacement uses the real service key.
 import {
   type DeviceServiceState,
   DeviceOperationError,

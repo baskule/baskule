@@ -177,21 +177,29 @@ export default function WordDocument(props: {
     bookmarks.pending = undefined;
   };
   return (
-    <OfficePages
-      pages={opened.pages}
-      paint={opened.paint}
-      kind="page"
-      scrollRef={scroll}
-      onError={onError}
-      renderOverlay={(index) => (
-        <WordTextLayer
-          engine={opened.engine}
-          index={index}
-          page={opened.pages[index]}
-          follow={follow}
-        />
-      )}
-    />
+    <div
+      ref={view}
+      tabIndex={-1}
+      className="flex min-h-0 flex-1 flex-col outline-none"
+      onKeyDown={selectRenderedContentOnSelectAll}
+      onScrollCapture={cancelFollowingOnMove}
+    >
+      <OfficePages
+        pages={opened.pages}
+        paint={opened.paint}
+        kind="page"
+        scrollRef={scroll}
+        onError={onError}
+        renderOverlay={(index) => (
+          <WordTextLayer
+            engine={opened.engine}
+            index={index}
+            page={opened.pages[index]}
+            follow={follow}
+          />
+        )}
+      />
+    </div>
   );
 }
 

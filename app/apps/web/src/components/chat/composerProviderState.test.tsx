@@ -6,13 +6,7 @@ import {
   type ProviderOptionSelection,
   type ServerProviderModel,
 } from "@t3tools/contracts";
-import { getProviderOptionDescriptors, withImplicitFastModeDefault } from "@t3tools/shared/model";
-import { getProviderModelCapabilities } from "../../providerModels";
-import {
-  getComposerProviderState,
-  getComposerReasoningStep,
-  resolveComposerTraitsInput,
-} from "./composerProviderState";
+import { getComposerProviderState, getComposerReasoningStep } from "./composerProviderState";
 const PROVIDER: ProviderDriverKind = ProviderDriverKind.make("pi");
 const MODEL = "test-model";
 

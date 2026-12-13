@@ -1,5 +1,8 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { type SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
+import {
+  resolveSideThreadOpenTarget,
+  type SideThreadOpenIntent,
+} from "@t3tools/client-runtime/side-thread";
 import type {
   OrchestrationV2ThreadShell,
   ScopedThreadRef,
@@ -8,11 +11,13 @@ import type {
 
 import type { ToolCallDiffTarget } from "../diffPanelStore";
 
-import { useRightPanelStore } from "../rightPanelStore";
+import { isElementOfAnyWindow } from "./ownerWindow";
+import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
+import { isThreadPoppedOut } from "../threadPopoutStore";
 
 /** Whether an event started in the side chat pane (`data-side-chat-pane`), which the main chat ignores. */
 export function isInSideChatPane(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("[data-side-chat-pane]") !== null;
+  return isElementOfAnyWindow(target) && target.closest("[data-side-chat-pane]") !== null;
 }
 
 /**
@@ -28,27 +33,65 @@ export interface SideChatParentPanel {
 }
 
 /**
- * Where opening `threadRef` should route. A side chat shows as a tab of its parent, so this opens
- * that tab and returns the parent; any other thread returns `threadRef`.
+ * Where opening `threadRef` should route. A side chat opens as a tab of its parent and returns the
+ * parent; any other thread returns `threadRef`. So does the side chat of a parent in a thread
+ * pop-out, which shows no such tab, and for a click in a pop-out (`fromPopout`) a side chat in
+ * its own window, which the pop-out's router raises. The main window keeps the parent.
  */
 export function resolveThreadOpenRoute(
   threadRef: ScopedThreadRef,
   thread: Pick<OrchestrationV2ThreadShell, "lineage"> | null,
+  fromPopout: boolean,
 ): ScopedThreadRef {
   const parentThreadId = thread?.lineage.sideChat === true ? thread.lineage.parentThreadId : null;
   if (parentThreadId === null) return threadRef;
   const parentRef = scopeThreadRef(threadRef.environmentId, parentThreadId);
-  useRightPanelStore.getState().openSideChat(parentRef, threadRef.threadId);
+  if (isThreadPoppedOut(parentRef) || (fromPopout && isThreadPoppedOut(threadRef))) {
+    return threadRef;
+  }
+  useRightPanelStore.getState().openThread(parentRef, threadRef.threadId);
   return parentRef;
 }
 
-/** Opens a related thread in the main view; side chats keep their parent panel. */
+/**
+ * Whether `panelRef`'s right panel can show `threadRef` as a tab: a thread of the same environment
+ * that is not the one the panel belongs to. A thread pop-out shows one conversation, so its panel
+ * takes none.
+ */
+function canOpenThreadInPanel(
+  threadRef: ScopedThreadRef,
+  panelRef: ScopedThreadRef | null,
+): panelRef is ScopedThreadRef {
+  if (panelRef === null) return false;
+  const host = rightPanelHostRef(panelRef);
+  return (
+    host.environmentId === threadRef.environmentId &&
+    host.threadId !== threadRef.threadId &&
+    !isThreadPoppedOut(host)
+  );
+}
+
+/**
+ * Opens a side chat or subagent where the click asked: as a tab beside `panelRef`, the thread the
+ * click happened in, or on the main screen through `navigate`. Returns where it went.
+ */
 export function openSideThread(input: {
   readonly threadRef: ScopedThreadRef;
   readonly panelRef: ScopedThreadRef | null;
   readonly intent: SideThreadOpenIntent;
   readonly navigate: (threadRef: ScopedThreadRef) => void;
 }): SideThreadOpenTarget {
-  input.navigate(input.threadRef);
-  return "main";
+  const { threadRef, panelRef } = input;
+  const target = resolveSideThreadOpenTarget({
+    // baskule: no setting; the panel is upstream's default and the modifier opens the main view.
+    preference: "panel",
+    intent: input.intent,
+    panelAvailable: canOpenThreadInPanel(threadRef, panelRef),
+  });
+  if (target === "panel" && panelRef !== null) {
+    useRightPanelStore.getState().openThread(panelRef, threadRef.threadId);
+  } else {
+    input.navigate(threadRef);
+  }
+  return target;
 }

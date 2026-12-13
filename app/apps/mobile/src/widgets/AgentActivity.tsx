@@ -77,7 +77,7 @@ function AgentActivity(
   props: AgentActivityProps,
   environment: LiveActivityEnvironment,
 ): LiveActivityLayout {
-  ("widget");
+  "widget";
 
   const text = props.text;
   // Hierarchical foregrounds inherit system tint and vibrancy.

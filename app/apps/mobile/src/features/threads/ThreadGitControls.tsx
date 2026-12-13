@@ -1,4 +1,4 @@
-import { msg, useGT, useMessages, plural, part, select } from "gt-react-native";
+import { msg, useGT, useMessages, plural, part } from "gt-react-native";
 import { BASKULE_FLAGS } from "../../baskule/flags";
 import * as Dialog from "../../components/ui/Dialog";
 import type { AppBarMenu } from "../../components/ui/AppBar.types";

@@ -1,4 +1,3 @@
-import * as Stream from "effect/Stream";
 import { AuthPreviewOperateScope } from "@t3tools/contracts";
 import { AuthRelayReadScope } from "@t3tools/contracts";
 import { AuthRelayWriteScope } from "@t3tools/contracts";

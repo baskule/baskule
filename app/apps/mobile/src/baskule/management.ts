@@ -27,7 +27,8 @@ export async function openBaskuleManagement(
       credentials: "omit",
       redirect: "error",
     });
-    if (!response.ok) throw new Error(resolveMessage(msg("Could not sign the browser in. Try again.")));
+    if (!response.ok)
+      throw new Error(resolveMessage(msg("Could not sign the browser in. Try again.")));
     const code = parseCode(await response.json());
     if (!code.code || code.expiresAt <= Date.now())
       throw new Error(resolveMessage(msg("The connection link expired. Try again.")));

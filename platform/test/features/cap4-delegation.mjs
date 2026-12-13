@@ -4,7 +4,8 @@ import {
 } from "./lib.mjs";
 import { BASKULE_ALLOWED_MCP_TOOLS } from "../../../app/apps/server/src/baskule/rpcPolicy.ts";
 
-const ALLOWED = [...BASKULE_ALLOWED_MCP_TOOLS].sort();
+// Thread groups are off in managed settings, so their allowed tool is not offered.
+const ALLOWED = [...BASKULE_ALLOWED_MCP_TOOLS].filter((name) => name !== "t3_thread_group").sort();
 const T3_TOOL_PREFIX = /^(?:mcp__t3[-_]code__|t3-code-[^_]+_)/;
 
 const delegate = (task, title) =>

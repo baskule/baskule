@@ -1,6 +1,7 @@
+// oxlint-disable effecttsgo/node-builtin-import -- the suite seeds and grows real
+// transcript trees on disk, outside the service's Effect FileSystem.
 import * as FileSystem from "effect/FileSystem";
 import * as Clock from "effect/Clock";
-// @effect-diagnostics nodeBuiltinImport:off -- integration fixtures use native Node I/O.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -229,8 +230,8 @@ describe("UsageService", () => {
       );
       const summary = yield* service.readSummary(WINDOW);
       const sources = summary.sources.filter((source) => source.fingerprint.provider === "pi");
-      const expectedRoots = yield* Effect.promise(() =>
-        Promise.all(histories.map(({ root }) => NodeFSP.realpath(root))),
+      const expectedRoots = yield* Effect.forEach(histories, ({ root }) =>
+        Effect.promise(() => NodeFSP.realpath(root)),
       );
       assert.deepStrictEqual(
         sources.map((source) => source.fingerprint.resolvedHomePath).sort(),

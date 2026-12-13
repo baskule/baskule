@@ -80,7 +80,11 @@ function OrganizationForm({ initial }: { readonly initial: BaskuleAdminSettings 
               max={1440}
               value={idleMinutes}
               onChange={(e) => setIdleMinutes(e.currentTarget.value)}
-              hint={t(msg("Computers with active work stay running. A stopped computer starts again on the next task."))}
+              hint={t(
+                msg(
+                  "Computers with active work stay running. A stopped computer starts again on the next task.",
+                ),
+              )}
               required
             />
           </div>

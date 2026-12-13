@@ -1,4 +1,3 @@
-import * as ManagedSettings from "./managedSettings.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -144,7 +143,12 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
             ...base,
             settings: {
               providerInstances: {
-                value: { pi: { driver: "pi", environment: [{ name: "MODEL_KEY", value: "corp-key", sensitive: true }] } },
+                value: {
+                  pi: {
+                    driver: "pi",
+                    environment: [{ name: "MODEL_KEY", value: "corp-key", sensitive: true }],
+                  },
+                },
                 locked: true,
               },
             },
@@ -342,9 +346,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         disallowedDriverReason(policy.summary, ProviderDriverKind.make("other")),
         "Example Corp's policy does not allow the other provider.",
       );
-      assert.isUndefined(
-        disallowedDriverReason(policy.summary, ProviderDriverKind.make("pi")),
-      );
+      assert.isUndefined(disallowedDriverReason(policy.summary, ProviderDriverKind.make("pi")));
     }),
   );
 

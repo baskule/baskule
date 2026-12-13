@@ -1,6 +1,6 @@
 // SpaceCells have no machine policy files or registry. Baskule's membership and RPC policy
 // enforce hosted capabilities; keep upstream policy consumers on one explicit unmanaged service.
-// @effect-diagnostics deterministicKeys:off -- replacement uses the real service key.
+// oxlint-disable effecttsgo/deterministic-keys -- replacement uses the real service key.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

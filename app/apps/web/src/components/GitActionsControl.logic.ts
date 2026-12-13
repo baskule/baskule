@@ -7,7 +7,7 @@ import type {
 } from "@t3tools/contracts";
 import { summarizeChangedFiles } from "@t3tools/shared/changedFileKind";
 import { isTemporaryWorktreeBranch } from "@t3tools/shared/git";
-import { msg, select } from "gt-react";
+import { msg } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import {
   buildMenuItems as gitMenuItems,

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ServerProviderModel } from "@t3tools/contracts";
 
-import {
-  nextProviderEnvironmentWithFieldValue,
-} from "./ProviderInstanceCard";
+import { nextProviderEnvironmentWithFieldValue } from "./ProviderInstanceCard";
 
 describe("provider environment helpers", () => {
   const cursorApiKeyField = {

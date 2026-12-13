@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Expo evaluates this synchronous Node configuration before the app runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- Expo evaluates this synchronous Node configuration before the app runtime.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { mFallback } from "gt-i18n";

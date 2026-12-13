@@ -19,6 +19,7 @@ const harness = vi.hoisted(() => ({
   stopped: vi.fn(),
   hosted: false,
   getMicrophoneId: (): string => "unset",
+  recordingFull: (): void => {},
   transcript: undefined as Promise<string> | undefined,
   accountListeners: new Set<() => void>(),
 }));
@@ -70,7 +71,12 @@ vi.mock("./runEnvironmentSpeech", () => ({
   }),
 }));
 vi.mock("./browserVoiceInput", () => ({
-  createBrowserVoiceInputPlatform: (input: { hosted: boolean; getMicrophoneId: () => string }) => {
+  createBrowserVoiceInputPlatform: (input: {
+    hosted: boolean;
+    getMicrophoneId: () => string;
+    onRecordingFull: () => void;
+  }) => {
+    harness.recordingFull = input.onRecordingFull;
     harness.hosted = input.hosted;
     harness.getMicrophoneId = input.getMicrophoneId;
     return {
@@ -159,10 +165,11 @@ it.each(["cancel", "chat switch", "account switch"])(
     });
     if (action === "cancel") await act(() => harness.voice.cancel());
     else if (action === "chat switch") await screen.rerender(<Composer chat="two" />);
-    else await act(() => {
-      harness.me = { voiceInput: true, user: { id: "bob" } };
-      for (const listener of harness.accountListeners) listener();
-    });
+    else
+      await act(() => {
+        harness.me = { voiceInput: true, user: { id: "bob" } };
+        for (const listener of harness.accountListeners) listener();
+      });
     await act(() => {
       pending.resolve("late transcript");
     });
@@ -171,3 +178,15 @@ it.each(["cancel", "chat switch", "account switch"])(
     expect(harness.draft).toBe("Draft");
   },
 );
+
+it("stops a hosted recording that fills one request and keeps what was said", async () => {
+  const pending = setup();
+  await using _screen = await render(<Composer chat="one" />);
+  await act(() => harness.voice.start());
+  await act(() => harness.recordingFull());
+  expect(harness.stopped).toHaveBeenCalledOnce();
+  await act(() => {
+    pending.resolve("a long dictation");
+  });
+  await vi.waitFor(() => expect(harness.draft).toContain("a long dictation"));
+});

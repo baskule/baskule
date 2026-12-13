@@ -1,4 +1,5 @@
 import type * as Digest from "effect/crypto/Digest";
+import type * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as SqlClient from "effect/sql/SqlClient";
 import type * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import {
@@ -40,6 +41,7 @@ type ProviderInstanceRegistryHydrationEnv =
   | BackgroundPolicy.BackgroundPolicy
   | ServerConfig.ServerConfig
   | SqlClient.SqlClient
+  | SecureRandom.SecureRandom
   | Digest.Digest;
 
 export const deriveProviderInstanceConfigMap = (
@@ -113,10 +115,12 @@ export const layer: Layer.Layer<
     // Subscribe before the seed read so saves during registry construction are queued.
     const settingsChanges = yield* serverSettings.subscribeChanges;
     const initialSettings: ServerSettings | undefined = yield* serverSettings.getSettings.pipe(
-      Effect.tapError((error) => Effect.logWarning("Provider settings unavailable at startup", {
-        operation: error.operation,
-        cause: error.cause,
-      })),
+      Effect.tapError((error) =>
+        Effect.logWarning("Provider settings unavailable at startup", {
+          operation: error.operation,
+          cause: error.cause,
+        }),
+      ),
       Effect.orElseSucceed(() => undefined),
     );
     const initialConfigMap =

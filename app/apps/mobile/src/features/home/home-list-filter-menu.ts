@@ -1,22 +1,26 @@
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
-import { BASKULE_FLAGS } from "../../baskule/flags";
-
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
 import { msg } from "gt-react-native";
 
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
+import { BASKULE_FLAGS } from "../../baskule/flags";
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 
 export interface HomeListFilterMenuEnvironment {
   readonly environmentId: EnvironmentId;
   readonly label: string;
+  readonly icon: (typeof ENVIRONMENT_MACHINE_SYMBOLS)[EnvironmentMachineKind];
 }
 
-export function homeListFilterEnvironments(environments: ReadonlyArray<WorkspaceEnvironment>) {
+export function homeListFilterEnvironments(
+  environments: ReadonlyArray<WorkspaceEnvironment>,
+  machineByEnvironmentId: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>,
+) {
   return orderPinnedEnvironmentsFirst(
     Arr.sort(
       environments
@@ -24,6 +28,9 @@ export function homeListFilterEnvironments(environments: ReadonlyArray<Workspace
         .map((environment) => ({
           environmentId: environment.environmentId,
           label: environment.environmentLabel,
+          icon: ENVIRONMENT_MACHINE_SYMBOLS[
+            machineByEnvironmentId.get(environment.environmentId) ?? "server"
+          ],
           connectionState: environment.connectionState,
           isPinned: environment.isPinned,
         })),
@@ -62,15 +69,13 @@ export function buildHomeListFilterMenuItems(
               title: BASKULE_FLAGS.projects
                 ? resolve(msg("All environments"))
                 : resolve(msg("All spaces")),
-              subtitle: BASKULE_FLAGS.projects
-                ? resolve(msg("Show threads from every environment"))
-                : resolve(msg("Show chats from every space")),
               selected: props.selectedEnvironmentId === null,
               onPress: () => props.onEnvironmentChange(null),
             },
             ...visible.environments.map((environment) => ({
               id: `environment:${environment.environmentId}`,
               title: environment.label,
+              icon: environment.icon,
               selected: props.selectedEnvironmentId === environment.environmentId,
               onPress: () => props.onEnvironmentChange(environment.environmentId),
             })),
@@ -87,7 +92,6 @@ export function buildHomeListFilterMenuItems(
         {
           id: "project:all",
           title: resolve(msg("All projects")),
-          subtitle: resolve(msg("Show threads from every project")),
           selected: props.selectedProjectKey === null,
           onPress: () => props.onProjectChange(null),
         },

@@ -539,4 +539,20 @@ describe("prepareTurnAttachments", () => {
       );
     }),
   );
+
+  it.effect("checks the HTTP origin when the native upload is rejected", () =>
+    Effect.gen(function* () {
+      mocks.upload.mockRejectedValue(new Error("connection lost"));
+
+      expect(
+        (yield* Effect.flip(prepare({ environmentId, attachments: [file] }))).message,
+      ).toContain("connection lost");
+      expect(mocks.runAtomCommand).toHaveBeenCalledWith(
+        expect.anything(),
+        mocks.checkHttpOrigin,
+        environmentId,
+        expect.anything(),
+      );
+    }),
+  );
 });

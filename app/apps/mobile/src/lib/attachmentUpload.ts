@@ -243,14 +243,25 @@ async function uploadFileBytes(
         encoding: "base64",
       });
     }
-    const result = await fetchNativeFile({
-      url,
-      transfer,
-      method: "POST",
-      body: await file.bytes(),
-      contentType: composerAttachmentWireMimeType(attachment),
-      signal,
-    });
+    const body = await file.bytes();
+    // Native uploads to an origin that stopped accepting connections can hang without rejecting.
+    const stallTimer = setInterval(() => onTransportFailure?.(), UPLOAD_STALL_CHECK_MS);
+    let result: Awaited<ReturnType<typeof fetchNativeFile>>;
+    try {
+      result = await fetchNativeFile({
+        url,
+        transfer,
+        method: "POST",
+        body,
+        contentType: composerAttachmentWireMimeType(attachment),
+        signal,
+      });
+    } catch (cause) {
+      if (!signal.aborted) onTransportFailure?.();
+      throw cause;
+    } finally {
+      clearInterval(stallTimer);
+    }
     if (result.status < 200 || result.status >= 300) {
       throw new Error(
         m(
@@ -314,6 +325,12 @@ export const uploadComposerAttachment = Effect.fn("uploadComposerAttachment")(fu
     try: () => captureTransferOrigin(environmentId),
     catch: attachmentUploadError,
   });
+  const checkHttpOrigin = () => {
+    void runAtomCommand(appAtomRegistry, attachmentEnvironment.checkHttpOrigin, environmentId, {
+      reportFailure: false,
+      reportDefect: false,
+    });
+  };
   const result = yield* runAttachmentUploadCycle({
     registry: appAtomRegistry,
     createUploadUrl: attachmentEnvironment.createUploadUrl,
@@ -333,7 +350,15 @@ export const uploadComposerAttachment = Effect.fn("uploadComposerAttachment")(fu
     transport: (url) =>
       Effect.tryPromise({
         try: (signal) =>
-          uploadFileBytes(environmentId, attachment, url, signal, origin, onProgress),
+          uploadFileBytes(
+            environmentId,
+            attachment,
+            url,
+            signal,
+            origin,
+            onProgress,
+            checkHttpOrigin,
+          ),
         catch: attachmentUploadError,
       }),
   });

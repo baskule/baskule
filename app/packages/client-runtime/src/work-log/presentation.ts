@@ -238,11 +238,13 @@ function resolveT3McpToolPresentation(
     sentence === undefined
       ? `${fallbackVerb} ${target}`
       : typeof number === "number" && target !== detail && sentence.changeRequest !== undefined
-        ? resolve(sentence.changeRequest({
-            status: statusKey,
-            changeRequest: "PR",
-            number: String(number),
-          }))
+        ? resolve(
+            sentence.changeRequest({
+              status: statusKey,
+              changeRequest: "PR",
+              number: String(number),
+            }),
+          )
         : resolve(sentence.detail({ status: statusKey }));
   return {
     displayName,
@@ -840,6 +842,7 @@ function summarizedSteps(
 export function summarizeToolGroup(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
   resolve: M = mFallback,
+  locale?: string,
 ): {
   summary: string;
   hasFailure: boolean;
@@ -938,8 +941,15 @@ export function summarizeToolGroup(
       ),
     );
   }
+  // German capitalizes nouns mid-sentence, so only the non-noun starts in the German
+  // catalog's summary labels are lowercased; keep this list in step with that catalog.
+  const isGerman = /^de(?:-|$)/i.test(locale ?? "");
+  const lowercaseGermanLead =
+    /^(?:An|Auf|Nach|Beobachtet|Eingereihte|Geplante|Offene|Verknüpft(?:e)?|Versucht|Set up)\b/u;
   const sentenceLabels = labels.map((label, index) =>
-    index === 0 ? label : label.charAt(0).toLowerCase() + label.slice(1),
+    index === 0 || (isGerman && !lowercaseGermanLead.test(label))
+      ? label
+      : label.charAt(0).toLowerCase() + label.slice(1),
   );
   const summary = joinClauses(sentenceLabels, resolve);
   return { summary, hasFailure: summaries.some((group) => group.failedCount > 0) };
@@ -1057,7 +1067,7 @@ export function liveThoughtLine(markdown: string): string {
   const heading = /^\s*\*\*([^*\r\n]+)\*\*[ \t]*\r?(?:\n|$)/.exec(markdown)?.[1];
   const text = stripBoldMarkers(
     (heading ?? markdown)
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/!?\[([^\]]*)\]\((?:\\.|[^\\()]|\((?:\\.|[^\\()])*\))*\)/g, "$1")
       .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+\.)[ \t]+/gm, ""),
   )
     .replace(/`+|~~/g, "")

@@ -1,4 +1,3 @@
-// @effect-diagnostics globalFetch:off -- Local CLI HTTP transport uses the platform fetch implementation.
 import { discardResponseBody, responsePayloads } from "@t3tools/shared/mcpResponsePayloads";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

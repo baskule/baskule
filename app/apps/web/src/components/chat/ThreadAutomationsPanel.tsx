@@ -1,4 +1,5 @@
 import { useBaskuleMe } from "../../baskule/session";
+import { useSpaceForEnvironment } from "../../baskule/spaces";
 
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -8,6 +9,7 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon } from "lucide-react";
 import { useState } from "react";
+import { textDirection } from "~/textDirection";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -86,6 +88,10 @@ export function ThreadAutomationsPanel(props: {
 
   const isAuthor = (task: ScheduledTask) =>
     Boolean(me && task.author?.id && task.author.id === me.user.id);
+  const space = useSpaceForEnvironment(props.environmentId);
+  // baskule: an admin or the space's owner can pause anyone's task; only its author can resume it.
+  const canToggle = (task: ScheduledTask) =>
+    isAuthor(task) || (task.enabled && (me?.user.role === "admin" || space?.role === "owner"));
 
   const tasksQuery = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} }),
@@ -215,36 +221,41 @@ export function ThreadAutomationsPanel(props: {
               }
               side="left"
             >
-              <span className="block truncate text-sm font-medium text-foreground/80">
+              <span
+                className="block truncate text-sm font-medium text-foreground/80"
+                dir={textDirection(task.title)}
+              >
                 {task.title}
               </span>
               <p className="truncate text-2xs text-muted-foreground">
                 {taskScheduleLine(task, timestampFormat, tasksQuery.data?.timeZone, m)}
               </p>
             </SharedTooltipTrigger>
-            <SharedTooltipTrigger
-              render={
-                <ThreadDetailsControl
-                  size="icon-xs"
-                  variant="ghost"
-                  part="icon"
-                  aria-label={gt`Edit ${{ title: task.title }}`}
-                  onClick={() =>
-                    void navigate({
-                      to: "/settings/scheduled-tasks",
-                      search: { environmentId: props.environmentId, taskId: task.id },
-                    })
-                  }
-                >
-                  <PencilIcon className="size-3.5" />
-                </ThreadDetailsControl>
-              }
-              label={
-                <>
-                  <T>Edit automation</T>
-                </>
-              }
-            />
+            {isAuthor(task) ? (
+              <SharedTooltipTrigger
+                render={
+                  <ThreadDetailsControl
+                    size="icon-xs"
+                    variant="ghost"
+                    part="icon"
+                    aria-label={gt`Edit ${{ title: task.title }}`}
+                    onClick={() =>
+                      void navigate({
+                        to: "/settings/scheduled-tasks",
+                        search: { environmentId: props.environmentId, taskId: task.id },
+                      })
+                    }
+                  >
+                    <PencilIcon className="size-3.5" />
+                  </ThreadDetailsControl>
+                }
+                label={
+                  <>
+                    <T>Edit automation</T>
+                  </>
+                }
+              />
+            ) : null}
             {/* Webhook tasks need a request from their URL. */}
             {task.schedule.type === "webhook" || !isAuthor(task) ? null : (
               <SharedTooltipTrigger
@@ -271,7 +282,7 @@ export function ThreadAutomationsPanel(props: {
             )}
             <Switch
               checked={task.enabled}
-              disabled={!canOperate || busyTaskId !== null}
+              disabled={!canOperate || busyTaskId !== null || !canToggle(task)}
               aria-label={
                 task.enabled
                   ? gt`Pause ${{ title: task.title }}`

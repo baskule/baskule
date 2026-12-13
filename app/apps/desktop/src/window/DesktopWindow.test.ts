@@ -27,6 +27,7 @@ vi.mock("electron", async (importOriginal) => ({
         bounds: { x: 0, y: 0, width: 1920, height: 1080 },
       },
     ]),
+    getDisplayMatching: vi.fn(() => ({ workAreaSize: { width: 1024, height: 1040 } })),
   },
 }));
 
@@ -114,6 +115,7 @@ function makeFakeBrowserWindow() {
   const window = {
     close: vi.fn(),
     focus: vi.fn(),
+    getBackgroundColor: vi.fn(() => "#000000"),
     getBounds: vi.fn(() => ({ x: 0, y: 0, width: 1100, height: 780 })),
     getNormalBounds: vi.fn(() => ({ x: 0, y: 0, width: 1100, height: 780 })),
     isDestroyed: vi.fn(() => false),
@@ -356,6 +358,7 @@ function layerTest(input: {
             }),
           openSystemSettings: () => Effect.succeed(true),
           copyText: input.onCopyText ?? (() => Effect.void),
+          showItemInFolder: () => Effect.void,
         } satisfies ElectronShell.ElectronShell["Service"]),
         layerElectronTheme,
         layerElectronWindow,
@@ -383,120 +386,6 @@ function layerTest(input: {
     Layer.merge(DesktopState.layer),
   );
 }
-
-const makeSplashScenario = (createOutcomes: readonly (Electron.BrowserWindow | null)[]) =>
-  Effect.gen(function* () {
-    const createdWindows = yield* Ref.make<Electron.BrowserWindow[]>([]);
-    const createCalls = yield* Ref.make(0);
-    const mainWindow = yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none());
-    const revealedWindows = yield* Ref.make<Electron.BrowserWindow[]>([]);
-    const fallbackWindow = createOutcomes.find(
-      (window): window is Electron.BrowserWindow => window !== null,
-    );
-
-    const currentMainOrFirst = Effect.gen(function* () {
-      const registered = yield* Ref.get(mainWindow);
-      if (Option.isSome(registered)) {
-        return registered;
-      }
-      const created = yield* Ref.get(createdWindows);
-      return Option.fromNullishOr(created[0] ?? null);
-    });
-
-    const electronWindowShape = {
-      create: () =>
-        Effect.gen(function* () {
-          const index = yield* Ref.getAndUpdate(createCalls, (count) => count + 1);
-          const outcome = createOutcomes[index] ?? null;
-          if (outcome === null) {
-            return yield* new ElectronWindow.ElectronWindowCreateError({
-              options: {
-                title: null,
-                width: null,
-                height: null,
-                minWidth: null,
-                minHeight: null,
-                show: null,
-                modal: null,
-                frame: null,
-                transparent: null,
-                backgroundColor: null,
-                webPreferences: {
-                  preload: null,
-                  partition: null,
-                  backgroundThrottling: null,
-                  sandbox: null,
-                  contextIsolation: null,
-                  nodeIntegration: null,
-                  webviewTag: null,
-                },
-              },
-              cause: new Error("simulated window-open failure"),
-            });
-          }
-          yield* Ref.update(createdWindows, (windows) => [...windows, outcome]);
-          return outcome;
-        }),
-      main: Ref.get(mainWindow),
-      currentMainOrFirst,
-      focusedMainOrFirst: currentMainOrFirst,
-      setMain: (window) => Ref.set(mainWindow, Option.some(window)),
-      clearMain: () => Ref.set(mainWindow, Option.none()),
-      prepareReveal: () => Effect.succeed(false),
-      reveal: (window) => Ref.update(revealedWindows, (windows) => [...windows, window]),
-      sendAll: () => Effect.void,
-      destroyAll: Effect.void,
-      syncAllAppearance: (sync) =>
-        fallbackWindow ? sync(fallbackWindow, { titleBarOverlay: true }) : Effect.void,
-    } satisfies ElectronWindow.ElectronWindow["Service"];
-
-    const layer = DesktopWindow.layer.pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          layerDesktopAssets,
-          Layer.succeed(DesktopRendererHistory.DesktopRendererHistory, {
-            register: () => Effect.void,
-            recordMetrics: () => Effect.void,
-            shutdown: Effect.void,
-          }),
-          layerDesktopEnvironment,
-          DesktopAppSettings.layerTest(),
-          layerDesktopClientSettings,
-          layerDesktopServerExposure,
-          DesktopState.layer,
-          layerElectronApp,
-          Layer.succeed(ElectronMenu.ElectronMenu, {
-            pasteAndMatchStyle: Effect.void,
-            setApplicationMenu: () => Effect.void,
-            showContextMenu: () => Effect.succeedNone,
-            popupTemplate: () => Effect.void,
-          }),
-          Layer.succeed(ElectronShell.ElectronShell, {
-            openExternal: () => Effect.succeed(true),
-            openSystemSettings: () => Effect.succeed(true),
-            copyText: () => Effect.void,
-          } satisfies ElectronShell.ElectronShell["Service"]),
-          layerElectronTheme,
-          Layer.succeed(ElectronWindow.ElectronWindow, electronWindowShape),
-          Layer.succeed(DesktopPrimaryPaste.DesktopPrimaryPaste, { enabled: true }),
-          Layer.mock(PreviewPasskeys.PreviewPasskeys)({
-            bridgeEnabled: false,
-            installSessionHandlers: () => {},
-            attachGuest: () => () => {},
-          }),
-          Layer.mock(PreviewManager.PreviewManager)({
-            getBrowserSession: () => Effect.succeed({} as Electron.Session),
-            setMainWindow: () => Effect.void,
-            isBrowserPartition: (partition) => partition.startsWith("persist:baskule-preview-"),
-            getBrowserPartition: () => Effect.succeed("persist:baskule-preview-test"),
-          }),
-        ),
-      ),
-      Layer.merge(DesktopState.layer),
-    );
-
-    return { layer, createCalls, mainWindow, revealedWindows } as const;
-  });
 
 const captureOne = DesktopSnapShotId.make("11111111-1111-4111-8111-111111111111");
 const captureTwo = DesktopSnapShotId.make("22222222-2222-4222-8222-222222222222");
@@ -1044,6 +933,25 @@ describe("DesktopWindow", () => {
         yield* Effect.promise(() => Promise.resolve());
 
         assert.deepEqual(openedExternalUrls, ["https://example.com/docs"]);
+
+        // A thread pop-out needs a ticket for its exact name, and a ticket buys one window.
+        const popout = {
+          url: "about:blank",
+          frameName: "t3-thread-popout:1",
+        } as Electron.HandlerDetails;
+        assert.deepEqual(openHandler(popout), { action: "deny" });
+        yield* desktopWindow.allowThreadPopout("t3-thread-popout:1");
+        assert.deepEqual(openHandler({ ...popout, frameName: "other" }), { action: "deny" });
+        const admitted = openHandler(popout);
+        assert.strictEqual(admitted.action, "allow");
+        // It has the main window's title bar, and fits a display narrower than its default size.
+        const options =
+          admitted.action === "allow" ? admitted.overrideBrowserWindowOptions : undefined;
+        assert.deepEqual(
+          [options?.width, options?.height, options?.titleBarStyle],
+          [1024, 800, "hiddenInset"],
+        );
+        assert.deepEqual(openHandler(popout), { action: "deny" });
 
         const answerPermission = vi.mocked(
           fakeWindow.window.webContents.session.setPermissionRequestHandler,

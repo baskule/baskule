@@ -1,8 +1,16 @@
 import { hydratePartialDiff } from "@pierre/diffs";
 import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
+import {
+  formatComposerContextReference,
+  projectComposerContextForProvider,
+} from "@t3tools/shared/composerContextReferences";
+import { isFileQuoteReviewComment } from "@t3tools/shared/reviewCommentFormat";
 import { describe, expect, it } from "vite-plus/test";
 
-import { reviewCommentContextLabel } from "./lib/composerContextRecords";
+import {
+  reviewCommentContextLabel,
+  reviewCommentContextRecord,
+} from "./lib/composerContextRecords";
 import {
   buildDiffReviewComment,
   buildFileReviewComment,
@@ -11,6 +19,7 @@ import {
   formatReviewCommentFence,
   resolveDiffReviewAnchor,
   resolveDiffReviewPosition,
+  restoreDiffReviewCommentRange,
 } from "./reviewCommentContext";
 
 describe("review comment context parsing", () => {
@@ -249,5 +258,85 @@ describe("review comment context parsing", () => {
     expect(
       resolveDiffReviewAnchor(fileDiff, { start: 2, side: "additions", end: 22 }, true),
     ).toEqual({ position: { kind: "added", newLine: 22 } });
+  });
+  it("restores a queued diff comment on the lines it quotes after the diff refreshes", () => {
+    const patch = (key: string, hunk: string[]) =>
+      parsePatchFiles(
+        [
+          "diff --git a/src/app.ts b/src/app.ts",
+          "--- a/src/app.ts",
+          "+++ b/src/app.ts",
+          ...hunk,
+        ].join("\n"),
+        { cacheKeyPrefix: `review-restore-${key}` },
+      )[0]!.files[0]!;
+    const before = patch("before", ["@@ -0,0 +1,3 @@", "+dup", "+keep", "+dup"]);
+    const commentOn = (line: number) =>
+      buildDiffReviewComment({
+        id: "comment",
+        sectionId: "diff",
+        sectionTitle: "Diff",
+        filePath: "src/app.ts",
+        fileDiff: before,
+        range: { start: line, side: "additions", end: line },
+        text: "check this",
+      })!;
+    const at = (line: number) => ({
+      start: line,
+      side: "additions",
+      end: line,
+      endSide: "additions",
+    });
+
+    const shifted = patch("shifted", ["@@ -0,0 +1,5 @@", "+new", "+new", "+dup", "+keep", "+dup"]);
+    expect(restoreDiffReviewCommentRange(shifted, commentOn(2))).toEqual(at(4));
+    // Deleted rows above shift row indices, not line numbers; the nearer copy must not win.
+    const unmoved = patch("unmoved", [
+      "@@ -1,3 +1,3 @@",
+      "-x",
+      "-y",
+      "-z",
+      "+dup",
+      "+keep",
+      "+dup",
+    ]);
+    expect(restoreDiffReviewCommentRange(unmoved, commentOn(3))).toEqual(at(3));
+  });
+
+  it("builds a zero-note multi-line file quote as a File excerpt with inferred language", () => {
+    const quote = buildFileReviewComment({
+      id: "quote-1",
+      filePath: "src/config.ts",
+      startLine: 2,
+      endLine: 4,
+      text: "   ",
+      contents: [
+        "import { defineConfig } from 'vite';",
+        "export default defineConfig({",
+        "  base: '/',",
+        "});",
+      ].join("\n"),
+    });
+
+    expect(quote).toMatchObject({
+      sectionId: "file:src/config.ts",
+      sectionTitle: "File excerpt",
+      rangeLabel: "L2 to L4",
+      text: "",
+      fenceLanguage: "ts",
+      diff: "export default defineConfig({\n  base: '/',\n});",
+    });
+    expect(isFileQuoteReviewComment(quote)).toBe(true);
+    expect(reviewCommentContextLabel(quote)).toBe("config.ts L2 to L4");
+    const record = reviewCommentContextRecord(quote);
+    const payload = projectComposerContextForProvider({
+      text: `Please check ${formatComposerContextReference(record)}`,
+      records: [record],
+    });
+    expect(payload).toContain("file: src/config.ts");
+    expect(payload).toContain("range: L2 to L4 (1-3)");
+    expect(payload).toContain("section: File excerpt");
+    expect(payload).not.toContain("\ncomment:");
+    expect(payload).toContain("ts:\n  export default defineConfig({");
   });
 });

@@ -142,6 +142,49 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
+  // baskule: every released installation is at 133, with 131 and the other excluded ids never recorded.
+  it.effect("upgrades a released database from 133 and reopens it without redoing work", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const released = migrationManifest.filter(([id]) => id <= 133);
+      yield* runMigrations({ toMigrationInclusive: 133 });
+      assert.deepStrictEqual(yield* history, released);
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_messages (
+          message_id, thread_id, role, streaming, created_at, updated_at, payload_json, search_text
+        ) VALUES (
+          'linked', 'thread:released', 'user', 0, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z',
+          ${JSON.stringify({
+            text: String.raw`See [v1\.2](https://release.test)`,
+            author: { id: "user:ada", name: "Ada" },
+          })}, NULL
+        )
+      `;
+
+      assert.deepStrictEqual(yield* runMigrations(), [
+        [134, "RefreshLinkLabelSearchText"],
+        [135, "ScheduledTaskGateScript"],
+      ]);
+
+      const [message] = yield* sql<{ readonly author: string; readonly search_text: string }>`
+        SELECT json_extract(payload_json, '$.author.name') AS author, search_text
+        FROM orchestration_v2_projection_messages WHERE message_id = 'linked'
+      `;
+      assert.deepStrictEqual({ ...message }, { author: "Ada", search_text: "See v1.2" });
+      const columns = yield* sql<{ readonly name: string; readonly notnull: number }>`
+        SELECT name, "notnull" FROM pragma_table_info('scheduled_tasks') WHERE name = 'gate_script'
+      `;
+      assert.deepStrictEqual(
+        columns.map((column) => ({ ...column })),
+        [{ name: "gate_script", notnull: 0 }],
+      );
+      assert.deepStrictEqual(yield* history, migrationManifest);
+
+      yield* sql`PRAGMA query_only = ON`;
+      assert.deepStrictEqual(yield* runMigrations(), []);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
   it.effect("strips image bytes stored before #49136 from tool rows with a viewedImagePath", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

@@ -1,6 +1,5 @@
 import { useMessages, msg } from "gt-react";
 
-
 // baskule: compact run-status glyph for the flat chat list (replaces pin/PR/terminal/provider badges).
 import { CircleAlertIcon, LoaderCircleIcon, MessageCircleQuestionIcon } from "lucide-react";
 

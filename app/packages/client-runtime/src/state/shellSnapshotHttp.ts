@@ -131,43 +131,44 @@ export class ShellSnapshotLoader extends Context.Service<
 
 export const layerWithStartupSnapshot = (
   takeStartupSnapshot?: (prepared: PreparedConnection, options?: ShellSnapshotOptions) => unknown,
-): Layer.Layer<ShellSnapshotLoader, never, HttpClient.HttpClient> => Layer.effect(
-  ShellSnapshotLoader,
-  Effect.gen(function* () {
-    const httpClient = yield* HttpClient.HttpClient;
-    // Resolve the DPoP signer optionally: it is only needed for relay/DPoP
-    // connections, so the loader must not hard-require it.
-    const signer = yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner);
-    const remoteAuthorization = yield* Effect.serviceOption(
-      RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
-    );
-    return ShellSnapshotLoader.of({
-      load: Effect.fn("ShellSnapshotLoader.load")(function* (prepared, options) {
-        const startup = takeStartupSnapshot?.(prepared, options);
-        if (startup !== undefined) {
-          const decoded = yield* decodeShellAnswer(startup).pipe(Effect.option);
-          if (Option.isSome(decoded)) return decoded;
-        }
-        return yield* fetchEnvironmentShellSnapshot({
-          prepared,
-          signer,
-          remoteAuthorization,
-          ...options,
-        }).pipe(
-          Effect.map(Option.some<ShellHttpAnswer>),
-          Effect.provideService(HttpClient.HttpClient, httpClient),
-          Effect.catchCause((cause) =>
-            Effect.logWarning(
-              "Could not load the environment shell snapshot over HTTP; using the socket snapshot instead.",
-            ).pipe(
-              Effect.annotateLogs({ cause: Cause.pretty(cause) }),
-              Effect.as(Option.none<ShellHttpAnswer>()),
+): Layer.Layer<ShellSnapshotLoader, never, HttpClient.HttpClient> =>
+  Layer.effect(
+    ShellSnapshotLoader,
+    Effect.gen(function* () {
+      const httpClient = yield* HttpClient.HttpClient;
+      // Resolve the DPoP signer optionally: it is only needed for relay/DPoP
+      // connections, so the loader must not hard-require it.
+      const signer = yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner);
+      const remoteAuthorization = yield* Effect.serviceOption(
+        RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
+      );
+      return ShellSnapshotLoader.of({
+        load: Effect.fn("ShellSnapshotLoader.load")(function* (prepared, options) {
+          const startup = takeStartupSnapshot?.(prepared, options);
+          if (startup !== undefined) {
+            const decoded = yield* decodeShellAnswer(startup).pipe(Effect.option);
+            if (Option.isSome(decoded)) return decoded;
+          }
+          return yield* fetchEnvironmentShellSnapshot({
+            prepared,
+            signer,
+            remoteAuthorization,
+            ...options,
+          }).pipe(
+            Effect.map(Option.some<ShellHttpAnswer>),
+            Effect.provideService(HttpClient.HttpClient, httpClient),
+            Effect.catchCause((cause) =>
+              Effect.logWarning(
+                "Could not load the environment shell snapshot over HTTP; using the socket snapshot instead.",
+              ).pipe(
+                Effect.annotateLogs({ cause: Cause.pretty(cause) }),
+                Effect.as(Option.none<ShellHttpAnswer>()),
+              ),
             ),
-          ),
-        );
-      }),
-    });
-  }),
-);
+          );
+        }),
+      });
+    }),
+  );
 
 export const layer = layerWithStartupSnapshot();

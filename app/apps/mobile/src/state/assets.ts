@@ -213,6 +213,16 @@ export function useRefreshAssetUrl(
   resource: AssetResource | null,
   disposition?: "attachment",
 ): () => Promise<string | null> {
+  const refresh = useRefreshAssetUrlSuccess(environmentId, resource, disposition);
+  return async () => (await refresh())?.url ?? null;
+}
+
+/** {@link useRefreshAssetUrl} that also returns the server's file revision. */
+export function useRefreshAssetUrlSuccess(
+  environmentId: EnvironmentId | null,
+  resource: AssetResource | null,
+  disposition?: "attachment",
+) {
   const connection = usePreparedConnection(environmentId);
   const httpBaseUrl = connection._tag === "Some" ? connection.value.httpBaseUrl : null;
   const origin = useTransferOrigin(environmentId);
@@ -254,7 +264,7 @@ export function useRefreshAssetUrl(
     });
     if (!file) return null;
     files.current.add(file);
-    return file.uri;
+    return { ...state, url: file.uri };
   };
 }
 

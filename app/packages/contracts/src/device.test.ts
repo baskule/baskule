@@ -1,12 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Schema } from "effect";
-import {
-  DeviceBootError,
-  DeviceServiceState,
-  EasDeviceHostConfig,
-  EasDeviceHostConfigs,
-  SshDeviceHostConfigs,
-} from "./device.ts";
+import { DeviceServiceState, EasDeviceHostConfig } from "./device.ts";
 import { secretSettingsFields } from "./settings.ts";
 const encodeState = Schema.encodeSync(DeviceServiceState);
 const decodeState = Schema.decodeUnknownSync(DeviceServiceState);

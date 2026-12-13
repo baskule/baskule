@@ -70,9 +70,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
         rows.map((row) => {
           const { item } = row;
           const openTarget =
-            item.kind === "subagent"
-              ? subagentThreadTarget(row, target.environmentId)
-              : null;
+            item.kind === "subagent" ? subagentThreadTarget(row, target.environmentId) : null;
           return (
             <BackgroundWorkRow
               key={item.taskId}

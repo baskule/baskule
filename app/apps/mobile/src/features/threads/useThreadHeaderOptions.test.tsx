@@ -59,7 +59,6 @@ describe("Baskule thread header", () => {
               title="Chat"
               subtitle=""
               hasThreadCwd
-              cwd="/sandbox/space"
               inspectorMode={filesOpen ? "files" : null}
               onOpenFilesInspector={harness.openFiles}
               gitControls={{

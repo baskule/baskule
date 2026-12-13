@@ -1,5 +1,5 @@
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
-// @effect-diagnostics globalFetch:off globalDate:off -- workerd lifecycle callbacks use native platform I/O and timestamps.
+// oxlint-disable effecttsgo/global-fetch, effecttsgo/global-date -- workerd lifecycle callbacks use native platform I/O and timestamps.
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { BaskulePushHost, currentPushNotification } from "../push.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
@@ -248,7 +248,9 @@ export const createSpaceSqlClient = (storage: DoSql.DoSqlStorage): Promise<DoSql
 
 const encodeDescriptor = Schema.encodeSync(Schema.toCodecJson(ExecutionEnvironmentDescriptor));
 const encodeShell = Schema.encodeSync(
-  Schema.toCodecJson(Schema.Union([OrchestrationV2ShellHttpSnapshot, OrchestrationV2ShellResumable])),
+  Schema.toCodecJson(
+    Schema.Union([OrchestrationV2ShellHttpSnapshot, OrchestrationV2ShellResumable]),
+  ),
 );
 
 /** Reuse the same persisted environment ID and descriptor as the live server. */
@@ -268,20 +270,26 @@ export const readSpaceDescriptor = async (
   const host = Layer.mergeAll(
     Layer.succeed(FileSystem.FileSystem, files.fileSystem),
     Layer.succeed(BaskuleRpcPolicy, BASKULE_POLICY),
-    Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, makePiSpawner(
-      async () => new Response(null, { status: 404 }),
-    )),
+    Layer.succeed(
+      ChildProcessSpawner.ChildProcessSpawner,
+      makePiSpawner(async () => new Response(null, { status: 404 })),
+    ),
     Path.layer,
     NodeCrypto.layer,
   );
   const config = serverConfigFor(baseDir, "Warn", undefined, { otlpTracesUrl: undefined, spaceId });
   const descriptor = await Effect.runPromise(
-    Effect.flatMap(ServerEnvironment.ServerEnvironment, (environment) => environment.getDescriptor).pipe(
-      Effect.provide(ServerEnvironment.layer.pipe(
-        Layer.provide(ServerSecretStore.layer),
-        Layer.provide(config),
-        Layer.provide(host),
-      )),
+    Effect.flatMap(
+      ServerEnvironment.ServerEnvironment,
+      (environment) => environment.getDescriptor,
+    ).pipe(
+      Effect.provide(
+        ServerEnvironment.layer.pipe(
+          Layer.provide(ServerSecretStore.layer),
+          Layer.provide(config),
+          Layer.provide(host),
+        ),
+      ),
     ),
     { scheduler: new Scheduler.MixedScheduler("sync") },
   );
@@ -305,21 +313,26 @@ export const readSpaceShell = (
   if (
     request.headers.get(ORCHESTRATION_PROTOCOL_HEADER) !== ORCHESTRATION_PROTOCOL_VERSION_TEXT ||
     !parseBaskuleIdentity(request.headers.get(BASKULE_IDENTITY_HEADER)) ||
-    ["resumeFrom", "omitIdleSubagents", "omitOlderSettled"].some((key) => query.getAll(key).length > 1)
-  ) return Promise.resolve(undefined);
+    ["resumeFrom", "omitIdleSubagents", "omitOlderSettled"].some(
+      (key) => query.getAll(key).length > 1,
+    )
+  )
+    return Promise.resolve(undefined);
 
   const sql = database.client;
   const answer = Effect.gen(function* () {
     const tables = yield* sql`SELECT name FROM sqlite_master WHERE type = 'table'
       AND (name IN ('effect_sql_migrations', 'orchestration_events') OR name LIKE 'orchestration_v2_%') LIMIT 1`;
     if (tables.length === 0) {
-      return Response.json(encodeShell({
-        schemaVersion: ProjectionStore.ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
-        snapshotSequence: 0,
-        projects: [],
-        threads: [],
-        archivedThreads: [],
-      }));
+      return Response.json(
+        encodeShell({
+          schemaVersion: ProjectionStore.ORCHESTRATION_V2_PROJECTION_SCHEMA_VERSION,
+          snapshotSequence: 0,
+          projects: [],
+          threads: [],
+          archivedThreads: [],
+        }),
+      );
     }
     if (!(yield* isCurrentInjectedSchema())) return undefined;
     const projection = yield* ProjectionStore.ProjectionStoreV2;
@@ -340,16 +353,23 @@ export const readSpaceShell = (
           omitIdleSubagents: query.get("omitIdleSubagents") === "1",
           omitOlderSettled: query.get("omitOlderSettled") === "1",
         },
-      }).pipe(Effect.map(({ snapshot }) => ({
-        ...snapshot,
-        projectIdentities: projectIdentitiesDigest(snapshot.projects),
-      }))),
+      }).pipe(
+        Effect.map(({ snapshot }) => ({
+          ...snapshot,
+          projectIdentities: projectIdentitiesDigest(snapshot.projects),
+        })),
+      ),
     });
     return Response.json(encodeShell(result));
   });
-  return Effect.runPromise(answer.pipe(
-    Effect.provide(shellReadLayers.pipe(Layer.provideMerge(Layer.succeed(SqlClient.SqlClient, sql)))),
-  ), { scheduler: new Scheduler.MixedScheduler("sync") });
+  return Effect.runPromise(
+    answer.pipe(
+      Effect.provide(
+        shellReadLayers.pipe(Layer.provideMerge(Layer.succeed(SqlClient.SqlClient, sql))),
+      ),
+    ),
+    { scheduler: new Scheduler.MixedScheduler("sync") },
+  );
 };
 
 const runtimeDependencies = layerRuntimeDependencies.pipe(
@@ -515,6 +535,7 @@ export const createSpaceServer = async (config: SpaceServerConfig): Promise<Spac
     Layer.provide(layerApplicationObservability),
     Layer.provide(ServiceLauncherClient.layer),
     Layer.provide(ManagedPolicy.layer),
+    Layer.provide(ProcessRunner.layer),
     Layer.provideMerge(serverConfig),
     Layer.provideMerge(platform),
     // Microtasks retain T3’s scheduler across native event boundaries.

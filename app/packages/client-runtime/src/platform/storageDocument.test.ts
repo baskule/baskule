@@ -8,13 +8,8 @@ import {
   BearerConnectionProfile,
   BearerConnectionRegistration,
   RelayConnectionRegistration,
-  SshConnectionProfile,
 } from "../connection/catalog.ts";
-import {
-  BearerConnectionTarget,
-  RelayConnectionTarget,
-  SshConnectionTarget,
-} from "../connection/model.ts";
+import { BearerConnectionTarget, RelayConnectionTarget } from "../connection/model.ts";
 
 import {
   ConnectionCatalogDocument,

@@ -1258,9 +1258,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
           notifiedSubagentThreadId !== undefined ? "link" : canExpand ? "button" : undefined
         }
         accessibilityLabel={
-          failed
-            ? gt`${{ preview: accessiblePreview }}, tool call failed`
-            : accessiblePreview
+          failed ? gt`${{ preview: accessiblePreview }}, tool call failed` : accessiblePreview
         }
         accessibilityHint={
           notifiedSubagentThreadId !== undefined

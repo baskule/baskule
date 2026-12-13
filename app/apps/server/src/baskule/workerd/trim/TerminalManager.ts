@@ -3,7 +3,7 @@
 // The services that still hold a TerminalManager (setup scripts, thread settlement and cleanup, storage cleanup)
 // see a manager with no sessions: closing is a no-op, subscriptions never fire, opening fails.
 // The service key is the real module's, on purpose (stubs keep the replaced module's identity).
-// @effect-diagnostics deterministicKeys:off
+// oxlint-disable effecttsgo/deterministic-keys -- replacement uses the real service key.
 import {
   TerminalCwdError,
   TerminalCwdNotDirectoryError,

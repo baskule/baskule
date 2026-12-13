@@ -20,6 +20,8 @@ the RPC mode and session path. Update an installer-managed Pi with `pi update`.
 ## Sessions and tools
 
 - Pi discovers models and their supported thinking levels and service tiers.
+- Claude Fable 5.2, Claude Mythos 5.2, and Claude Opus 5.5 on Anthropic's Messages API also
+  offer **Fast**. It costs more per token. **Standard** leaves the endpoint's default.
 - Resume, rollback, and same-instance forks use Pi's session files. When you
   switch an existing conversation to Pi, T3 can replay its visible conversation
   through a [portable handoff](./portable-handoffs.md).

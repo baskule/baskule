@@ -7,7 +7,6 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 
 import {
   resolveEnvironmentMachineKind,
-  type ProjectId,
   type ScopedThreadRef,
   type VcsStatusResult,
 } from "@t3tools/contracts";

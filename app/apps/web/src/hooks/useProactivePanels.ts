@@ -2,18 +2,19 @@ import type { RunId, ScopedThreadRef } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useEffect, useRef } from "react";
 import { useDiffPanelStore } from "../diffPanelStore";
-import { useRightPanelStore } from "../rightPanelStore";
+import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanelStore";
 import type { TurnDiffSummary } from "../types";
 import {
   observeProactivePanelUserChoice,
+  resolveProactiveSubagentsOfferRevision,
   resolveProactiveTurnDiffAction,
+  shouldOpenProactiveSubagents,
   shouldOpenProactiveTurnDiff,
 } from "../components/ChatView.logic";
 
 /**
- * Opens the right panel on its own when there is something new to look at: a
- * change request linked to the thread, or the diff of a turn that just
- * completed. A panel the user opened or closed since wins; see
+ * Opens the right panel on its own when there is something new to look at:
+ * subagents, or the diff of a turn that just completed. A panel the user opened or closed since wins; see
  * observeProactivePanelUserChoice.
  */
 export function useProactivePanels(input: {
@@ -27,6 +28,9 @@ export function useProactivePanels(input: {
   readonly latestRunSettled: boolean;
   readonly turnDiffSummaries: ReadonlyArray<TurnDiffSummary>;
   readonly isGitRepo: boolean | undefined;
+  readonly subagentsKey: string | null;
+  readonly activeSubagentsKey: string | null;
+  readonly hasActiveSubagents: boolean;
   readonly onDiffPanelOpen: (() => void) | undefined;
 }) {
   const {
@@ -39,6 +43,9 @@ export function useProactivePanels(input: {
     latestRunSettled,
     turnDiffSummaries,
     isGitRepo,
+    subagentsKey: proactiveSubagentsKey,
+    activeSubagentsKey: proactiveActiveSubagentsKey,
+    hasActiveSubagents,
     onDiffPanelOpen,
   } = input;
   const proactivePanelObservationRef = useRef<ReturnType<
@@ -46,7 +53,7 @@ export function useProactivePanels(input: {
   > | null>(null);
   const threadKey = threadRef ? scopedThreadKey(threadRef) : null;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens proactive surfaces in the right panel store as runs and linked PRs change
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens proactive surfaces in the right panel store as runs and subagents change
   useEffect(() => {
     if (threadKey === null || threadRef === null) {
       proactivePanelObservationRef.current = null;
@@ -59,9 +66,38 @@ export function useProactivePanels(input: {
       userActionRevision: panels.getUserActionRevision(threadRef),
     });
     proactivePanelObservationRef.current = observation;
-    const { runningTurnId: previousRunningTurnId, userActionRevision } = observation;
+    const {
+      runningTurnId: previousRunningTurnId,
+      subagentsKey: previousSubagentsKey,
+      userActionRevision,
+    } = observation;
     if (!clientSettingsHydrated) return;
     const proactivePanelsEnabled = proactivePanelsEnabledSetting;
+    const eligibleSubagents =
+      proactivePanelsEnabled &&
+      shouldOpenProactiveSubagents(previousSubagentsKey, proactiveSubagentsKey);
+    // Defer subagents while thread detail loads, so transient shell keys cannot preempt projection ids.
+    const shouldDeferSubagents = proactivePanelsEnabled && threadDetailLoading;
+    proactivePanelObservationRef.current = {
+      ...observation,
+      subagentsKey: shouldDeferSubagents ? previousSubagentsKey : proactiveSubagentsKey,
+    };
+    if (eligibleSubagents && proactiveSubagentsKey !== null && !shouldDeferSubagents) {
+      // A newly spawned active subagent reopens a closed panel mid-turn without stealing focus from an open tab.
+      const subagentsOfferRevision = resolveProactiveSubagentsOfferRevision({
+        previousSubagentsKey,
+        nextSubagentsKey: proactiveSubagentsKey,
+        activeSubagentsKey: proactiveActiveSubagentsKey,
+        panelIsOpen: selectActiveRightPanelSurface(panels.byThreadKey, threadRef) !== null,
+        observedUserActionRevision: userActionRevision,
+        currentUserActionRevision: panels.getUserActionRevision(threadRef),
+      });
+      panels.openProactive(
+        threadRef,
+        { kind: "subagents", key: proactiveSubagentsKey },
+        subagentsOfferRevision,
+      );
+    }
     if (threadDetailLoading) return;
 
     const settledTurnId = latestRunSettled ? (activeLatestRun?.runId ?? null) : null;
@@ -73,7 +109,10 @@ export function useProactivePanels(input: {
     })
       ? settledTurnId
       : null;
-    const eligibleCompletion = proactivePanelsEnabled && newlyCompletedTurnId !== null;
+    const shouldDeferCompletionForSubagents =
+      proactivePanelsEnabled && newlyCompletedTurnId !== null && hasActiveSubagents;
+    const eligibleCompletion =
+      proactivePanelsEnabled && newlyCompletedTurnId !== null && !hasActiveSubagents;
     const completedCheckpoint = eligibleCompletion
       ? turnDiffSummaries.find((checkpoint) => checkpoint.runId === newlyCompletedTurnId)
       : undefined;
@@ -85,8 +124,11 @@ export function useProactivePanels(input: {
       : "ignore";
     proactivePanelObservationRef.current = {
       ...proactivePanelObservationRef.current,
-      // Preserve first-entry eligibility while capabilities, checkpoint or repository load.
-      runningTurnId: diffAction === "defer" ? previousRunningTurnId : activeRunningTurnId,
+      // Preserve first-entry eligibility while active subagents, checkpoint or repository load.
+      runningTurnId:
+        diffAction === "defer" || shouldDeferCompletionForSubagents
+          ? previousRunningTurnId
+          : activeRunningTurnId,
     };
     if (diffAction !== "open" || newlyCompletedTurnId === null) return;
     if (
@@ -98,17 +140,20 @@ export function useProactivePanels(input: {
     ) {
       return;
     }
-    useDiffPanelStore.getState().selectGitScope(threadRef, "branch");
+    useDiffPanelStore.getState().selectDefaultScope(threadRef);
     onDiffPanelOpen?.();
   }, [
     activeLatestRun?.runId,
     activeLatestRun?.status,
     activeRunningTurnId,
     clientSettingsHydrated,
+    hasActiveSubagents,
     isGitRepo,
     latestRunSettled,
     onDiffPanelOpen,
     proactivePanelsEnabledSetting,
+    proactiveActiveSubagentsKey,
+    proactiveSubagentsKey,
     threadDetailLoading,
     threadKey,
     threadRef,

@@ -4,8 +4,6 @@ import { defineConfig, normalizePath } from "vite-plus";
 import "vite-plus/test/config";
 
 const reactTests = [
-  "src/features/browser/LocalPreviewRouteScreen.test.tsx",
-  "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/threads/ThreadGuestShareSheet.test.tsx",
   "src/features/threads/useSubmitAfterNativeImages.test.tsx",
   "src/features/threads/git/GitBranchesSheet.test.tsx",
@@ -27,9 +25,10 @@ const reactTests = [
   "src/features/diffs/nativeReviewDiffSurface.test.tsx",
   "src/components/ui/Dialog.android.test.tsx",
   "src/components/ui/AppBar.android.test.tsx",
-  "src/components/ui/ListToggleRow.test.tsx",
+  "src/components/ui/AppBar.test.tsx",
   "src/components/ui/SearchField.test.tsx",
   "src/features/files/ZipArchiveView.test.tsx",
+  "src/features/files/WorkspaceFileWebPreview.test.tsx",
   "src/features/settings/SettingsServerControlsRouteScreen.test.tsx",
   "src/features/settings/SettingsScheduledTasksRouteScreen.test.tsx",
   "src/features/settings/components/BranchNamingSettings.test.tsx",
@@ -39,7 +38,6 @@ const reactTests = [
   "src/features/threads/NewTaskDraftRouteScreen.test.tsx",
   "src/features/threads/NewTaskRouteScreen.test.tsx",
   "src/features/threads/HtmlRenderWebView.test.tsx",
-  "src/features/threads/use-visible-second-clock.test.tsx",
   "src/features/threads/useThreadHeaderOptions.test.tsx",
   "src/lib/assetImageDimensions.test.tsx",
   "src/lib/useLocalHtmlDocument.test.tsx",
@@ -58,7 +56,6 @@ const reactTests = [
   "src/features/connection/ConnectionsNewRouteScreen.test.tsx",
   "src/features/devices/device-stream.browser.test.ts",
   "src/features/keyboard/keyboardControllerState.test.tsx",
-  "src/widgets/SubscriptionUsageCoordinator.test.tsx",
 ];
 
 const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", import.meta.url)))}/`;

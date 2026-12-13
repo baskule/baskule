@@ -11,14 +11,18 @@ import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 
 const loadThreadRouteView = () =>
-  import("../components/ThreadRouteView").then(({ ThreadRouteView }) => ({ default: ThreadRouteView }));
+  import("../components/ThreadRouteView").then(({ ThreadRouteView }) => ({
+    default: ThreadRouteView,
+  }));
 const ThreadRouteView = lazy(loadThreadRouteView);
 
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
   const { shownTarget, modalOpen } = useShownThreadRouteTarget();
   const draftEnvironmentId = useComposerDraftStore((store) =>
-    shownTarget?.kind === "draft" ? store.getDraftSession(shownTarget.draftId)?.environmentId : undefined,
+    shownTarget?.kind === "draft"
+      ? store.getDraftSession(shownTarget.draftId)?.environmentId
+      : undefined,
   );
   const environmentId =
     shownTarget?.kind === "server" ? shownTarget.threadRef.environmentId : draftEnvironmentId;

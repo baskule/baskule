@@ -3,14 +3,6 @@ import { msg, type Msg } from "gt-react-native";
 export const NAVIGATION_TAB_ORDER = ["threads", "usage"] as const;
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number];
 
-export function effectiveHiddenNavigationTabs(
-  saved: readonly unknown[] | undefined,
-  selected: NavigationTab,
-  last: unknown,
-) {
-  return resolveHiddenNavigationTabs(saved);
-}
-
 export function navigationCustomizationAvailable(
   registeredSections: number = NAVIGATION_TAB_ORDER.length,
 ) {

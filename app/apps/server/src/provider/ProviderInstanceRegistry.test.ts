@@ -173,8 +173,7 @@ describe("ProviderInstanceRegistry — Pi instances", () => {
                   {},
                   {
                     homePath,
-                    binaryPath:
-                      scenario === "creation failure" ? "creation-failure" : "unused-pi",
+                    binaryPath: scenario === "creation failure" ? "creation-failure" : "unused-pi",
                     customModels: [`revision-${index}`],
                   },
                 ),

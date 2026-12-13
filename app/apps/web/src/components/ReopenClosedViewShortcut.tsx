@@ -1,11 +1,12 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
-import type { OrchestrationV2ThreadFamily } from "@t3tools/contracts";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-
+import {
+  scopeProjectRef,
+  scopedThreadKey,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
+import type { OrchestrationV2ThreadFamily, ScopedThreadRef } from "@t3tools/contracts";
 import { linkOptions, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
 import { AtomRegistry } from "effect/reactivity";
@@ -59,6 +60,7 @@ const PREVIEW_FORWARDED_COMMANDS = [
   "rightPanel.toggleMaximized",
   "rightPanel.new",
   "rightPanel.close",
+  "thread.copyReference",
   "preview.focusUrl",
   "preview.zoomIn",
   "preview.zoomOut",
@@ -116,10 +118,7 @@ export function ReopenClosedViewShortcut() {
   const reopenNavigation = useRef<ReopenNavigation | null>(null);
 
   /** Plans from live state, limited to the history this press started with. */
-  const planReopen = (
-    requested: ReadonlySet<string>,
-    ownerFamilies: OwnerFamilies,
-  ) => {
+  const planReopen = (requested: ReadonlySet<string>, ownerFamilies: OwnerFamilies) => {
     const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
     const drafts = useComposerDraftStore.getState();
     const panelsByThread = useRightPanelStore.getState().byThreadKey;
@@ -144,7 +143,7 @@ export function ReopenClosedViewShortcut() {
             : shellLive),
         sideChatExists:
           entry.kind !== "panel-tab" ||
-          entry.surface.kind !== "side-chat" ||
+          entry.surface.kind !== "thread" ||
           readThreadShell(scopeThreadRef(ref.environmentId, entry.surface.threadId)) !== null ||
           // The shell leaves idle subagents out, so one it does not list may still exist.
           appAtomRegistry.get(serverEnvironment.configValueAtom(ref.environmentId))
@@ -184,21 +183,20 @@ export function ReopenClosedViewShortcut() {
     const drafts = useComposerDraftStore.getState();
     const ref = restore.threadRef;
     const thread = readThreadShell(ref);
-    const owner = thread ?? drafts.getDraftThreadByRef(ref);
+    const owner = thread ?? drafts.getDraftThreadByRef(ref) ?? familyRow(ownerFamilies, ref);
     const project = owner ? readProject(scopeProjectRef(ref.environmentId, owner.projectId)) : null;
     if (!(await reopenClosedView(restore, { openPreview, workspaceAvailable: project !== null }))) {
       useClosedViewStore.getState().defer(restore.id);
       return;
     }
+    useClosedViewStore.getState().remove(restore.id);
     if (router.history.location !== request.location) return;
-    let destination;
-    {
-      const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
-      destination =
-        draftId !== null
-          ? linkOptions({ to: "/draft/$draftId", params: buildDraftThreadRouteParams(draftId) })
-          : linkOptions({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
-    }
+
+    const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
+    const destination =
+      draftId !== null
+        ? linkOptions({ to: "/draft/$draftId", params: buildDraftThreadRouteParams(draftId) })
+        : linkOptions({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
 
     const { history } = router;
     if (router.buildLocation(destination).publicHref === history.location.href) {

@@ -1,12 +1,7 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-} from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  mapSettingsSecrets,
-  SECRET_REDACTED,
-} from "./settingsSecrets.ts";
+import { mapSettingsSecrets, SECRET_REDACTED } from "./settingsSecrets.ts";
 
 describe("released forge credential compatibility", () => {
   it("redacts saved credentials using the existing secret-store keys after adapters are removed", () => {

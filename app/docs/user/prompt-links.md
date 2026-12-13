@@ -19,7 +19,7 @@ https://app.t3.codes/new?prompt=Fix%20the%20build&repo=owner/name&provider=pi&mo
 | ---------- | ------------------------------------------------ |
 | `prompt`   | The prompt. Required. At most 8,000 characters.  |
 | `repo`     | A GitHub repository, as `owner/name` or its URL. |
-| `provider` | The `pi` provider.                         |
+| `provider` | The `pi` provider.                               |
 | `model`    | A model of that provider, by its id or name.     |
 
 Encode the prompt for a URL. In JavaScript, use `encodeURIComponent`.

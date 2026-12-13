@@ -5,7 +5,7 @@ import type { ParserOptions, Token } from "stream-json/core/parser.js";
 
 type JsonPath = ReadonlyArray<string | number | null>;
 
-// @effect-diagnostics-next-line extendsNativeError:off -- The synchronous streaming parser throws this sentinel; its reader maps it to the typed scan failure.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- The synchronous streaming parser throws this sentinel; its reader maps it to the typed scan failure.
 export class TranscriptJsonLimitError extends Error {}
 
 export function createTranscriptJsonReader(

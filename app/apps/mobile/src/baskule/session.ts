@@ -184,7 +184,10 @@ export async function connectToBaskule(input: {
 export async function connectAnonymously(serverUrl: string): Promise<void> {
   const expected = ++revision;
   if ((await Api.fetchInstance(serverUrl)).authentication.mode !== "anonymous")
-    throw new Api.BaskuleApiError("server", resolveMessage(msg("This installation requires sign-in.")));
+    throw new Api.BaskuleApiError(
+      "server",
+      resolveMessage(msg("This installation requires sign-in.")),
+    );
   await finishSignIn(serverUrl, "", expected);
 }
 
@@ -243,7 +246,11 @@ export async function changeBaskuleSessionPassword(input: {
       if (revision === expected && state === current) publish(next);
       throw new Api.BaskuleApiError(
         "server",
-        resolveMessage(msg("Password changed, but this phone could not save the new sign-in. Sign in again after restarting the app.")),
+        resolveMessage(
+          msg(
+            "Password changed, but this phone could not save the new sign-in. Sign in again after restarting the app.",
+          ),
+        ),
       );
     }
   } finally {

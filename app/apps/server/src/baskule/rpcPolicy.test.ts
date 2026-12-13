@@ -28,6 +28,15 @@ describe("hosted client RPC policy", () => {
     expect(baskuleRefusal(BASKULE_POLICY, method, {})).toBeUndefined();
   });
 
+  it.each(["thread.group.set", "queued-run.reorder"])("allows the %s command", (type) => {
+    expect(baskuleRefusal(BASKULE_POLICY, O.dispatchCommand, { type })).toBeUndefined();
+  });
+
+  it("offers agents thread groups, but not force stop", () => {
+    expect(BASKULE_POLICY.mcpTools?.has("t3_thread_group")).toBe(true);
+    expect(BASKULE_POLICY.mcpTools?.has("t3_thread_force_stop")).toBe(false);
+  });
+
   it("refuses operations managed by the installation", () => {
     for (const patch of [
       { pinned: true },

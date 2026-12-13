@@ -1,9 +1,9 @@
-// @effect-diagnostics globalDate:off -- native workerd adapter implementing the platform boundary.
+// oxlint-disable effecttsgo/global-date -- native workerd adapter implementing the platform boundary.
 // baskule: the HostFileSystem (`node:fs/promises` subset) of a space cell, for T3's workspace
 // and media modules: file tree, file reads and writes, downloads and attachment bytes.
 // Members reach these through RPCs and signed asset URLs, so only the computer (`/sandbox`) and
 // attachments and saved browser captures are visible; T3's settings and secrets are not.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- native Node boundary.
 import * as NodeStream from "node:stream";
 
 import type { HostFileSystemApi } from "../HostFileSystem.ts";

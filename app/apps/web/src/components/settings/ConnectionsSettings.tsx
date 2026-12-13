@@ -28,7 +28,6 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 
-import { isPinnedSectionBoundary } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import {
   applyWslEnableSelection,
@@ -108,7 +107,7 @@ import {
   usePrimaryEnvironment,
 } from "~/state/environments";
 import { requestConfirmDialog } from "~/confirmDialog";
-import { useSetEnvironmentPinned } from "~/hooks/useEnvironmentPin";
+import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "~/hooks/useEnvironmentPin";
 
 import { useAtomCommand } from "../../state/use-atom-command";
 import { environmentIdsKey } from "~/state/environmentAtomList";
@@ -1725,17 +1724,34 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           </div>
         }
       >
-        {listedEnvironments.map((environment) => (
-          <SavedBackendListRow
-            key={environment.environmentId}
-            environment={environment}
-            removingEnvironmentId={removingSavedEnvironmentId}
-            onSetEnabled={handleSetSavedBackendEnabled}
-            onSetPinned={handleSetEnvironmentPinned}
-            onRemove={handleRemoveSavedBackend}
-            onAddRoute={openAddRoute}
-          />
-        ))}
+        {listedEnvironments.map((environment, index) => {
+          const showPinnedHeading = hasPinnedListedEnvironments && index === 0;
+          const showOtherHeading =
+            hasPinnedListedEnvironments &&
+            isPinnedSectionBoundary(listedEnvironments, index, (candidate) => candidate.pinned);
+          return (
+            <Fragment key={environment.environmentId}>
+              {showPinnedHeading ? (
+                <div className="bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:px-4">
+                  <T context="section heading for pinned environments">Pinned</T>
+                </div>
+              ) : null}
+              {showOtherHeading ? (
+                <div className="bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:px-4">
+                  <T context="section heading for unpinned environments">Other environments</T>
+                </div>
+              ) : null}
+              <SavedBackendListRow
+                environment={environment}
+                removingEnvironmentId={removingSavedEnvironmentId}
+                onSetEnabled={handleSetSavedBackendEnabled}
+                onSetPinned={handleSetEnvironmentPinned}
+                onRemove={handleRemoveSavedBackend}
+                onAddRoute={openAddRoute}
+              />
+            </Fragment>
+          );
+        })}
       </SettingsSection>
       <LoadBalancingSettings environments={loadBalancingEnvironments} />
     </SettingsPageContainer>

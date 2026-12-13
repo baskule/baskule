@@ -49,7 +49,7 @@ function setup() {
     onControl: vi.fn(),
     onDownload: vi.fn(),
     onFileChooser: vi.fn(),
-    onFailure: vi.fn(),
+    onUnavailable: vi.fn(),
   };
   const createSocket = vi.fn((url: string) => {
     expect(new URL(url).pathname).toBe("/s/space/api/preview-stream/ws");
@@ -179,6 +179,22 @@ it("keeps chooser and download destination URLs in native protocol callbacks", (
   bridge.stop();
 });
 
+it("changes the frame size on the open connection, and reconnects only for a server that cannot", () => {
+  const { bridge, socket, connected, post } = setup();
+  const frameCap = { type: "frameCap", binding: connected, width: 1600, height: 1200 } as const;
+  bridge.receive(frameCap);
+  expect(post).toHaveBeenLastCalledWith({ type: "reconnect", binding: connected });
+
+  post.mockClear();
+  socket.message(JSON.stringify({ type: "frameCapSupported" }));
+  bridge.receive({ ...frameCap, width: 9000 });
+  expect(socket.send).toHaveBeenLastCalledWith(
+    JSON.stringify({ type: "frameCap", maxWidth: 4096, maxHeight: 1200 }),
+  );
+  expect(post).not.toHaveBeenCalled();
+  bridge.stop();
+});
+
 it("starts a new transport generation after socket reconnect", async () => {
   const { bridge, socket, sockets, connected, post } = setup();
   socket.dispatchEvent(new Event("open"));
@@ -213,7 +229,9 @@ it.each(["revoked", "stopped", "stalled"])(
     socket.message(Uint8Array.of(1).buffer);
     if (kind === "stalled") {
       await vi.advanceTimersByTimeAsync(15_000);
-      expect(events.onFailure).toHaveBeenCalledWith(expect.stringContaining("consuming frames"));
+      expect(events.onUnavailable).toHaveBeenCalledWith(
+        expect.stringContaining("consuming frames"),
+      );
     }
     expect(socket.close).toHaveBeenCalled();
     post.mockClear();

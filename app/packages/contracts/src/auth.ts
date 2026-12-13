@@ -514,6 +514,11 @@ export const AuthCreatePairingCredentialInput = Schema.Struct({
   label: Schema.optionalKey(TrimmedNonEmptyString),
   scopes: Schema.optionalKey(AuthGrantScopes),
   access: Schema.optionalKey(AuthMcpClientAccess),
+  /**
+   * Only a proof from the requesting session's own DPoP key can redeem the code, so a code
+   * read off a plain-HTTP network is useless to anyone else. Hosts advertise `sessionKeyPairing`.
+   */
+  bindToSessionKey: Schema.optionalKey(Schema.Literal(true)),
 });
 export type AuthCreatePairingCredentialInput = typeof AuthCreatePairingCredentialInput.Type;
 

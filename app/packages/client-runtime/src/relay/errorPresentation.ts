@@ -1,6 +1,5 @@
 import type { M } from "gt-i18n";
 import { msg, mFallback } from "gt-i18n";
-import { type M as MFunctionType } from "gt-i18n";
 import type { DpopFailureReason } from "@t3tools/contracts";
 import type { RelayEnvironmentStatusResponse, RelayProtectedError } from "@t3tools/contracts/relay";
 

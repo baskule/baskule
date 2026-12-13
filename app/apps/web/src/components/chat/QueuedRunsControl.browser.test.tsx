@@ -32,7 +32,7 @@ vi.mock(import("@t3tools/client-runtime/state/thread-workflows"), async (importO
 vi.mock(import("../../state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
   useQuietThreadShell: ((target: { readonly environmentId: string } | null) =>
-    target === null ? null : { title: "Release lead" }) as never,
+    target === null ? null : { title: "Release lead", lineage: {} }) as never,
 }));
 
 vi.mock(import("../../state/query"), async (importOriginal) => ({
@@ -89,6 +89,7 @@ function setup() {
 }
 
 const baseProps = {
+  canOperateThread: true,
   environmentId: "environment:test" as never,
   optimisticMessages: [],
   threadId: "thread:test" as never,
@@ -214,10 +215,11 @@ it("previews assistant quotes as readable text and preserves the citation when e
   const onEditQueuedRun = vi.fn();
   await using _screen = await renderQueue({ onEditQueuedRun });
 
-  await expect.element(page.getByText(quotedText, { exact: true })).toBeVisible();
-  await expect
-    .element(page.getByText(`${quotedText} Why per worktree?`, { exact: true }))
-    .toBeVisible();
+  // Each quote shows as a chip carrying its text, never as serialized citation markup.
+  const quoteChips = page.getByText(quotedText, { exact: true });
+  await expect.element(quoteChips.first()).toBeVisible();
+  await expect.element(quoteChips.nth(1)).toBeVisible();
+  await expect.element(page.getByText(/Why per worktree\?/)).toBeVisible();
   await expect
     .element(
       page.getByText("Make the header look like header.png and keep the logo.", { exact: true }),
@@ -330,7 +332,6 @@ it("does not re-render while assistant text streams into the thread", async () =
   state.workflow = {
     activeRun: { id: "run:active" },
     canPromoteToSteer: true,
-    canReorder: true,
     queuedRuns: [
       {
         run: { id: "run:queued", userMessageId: "message:queued" },
@@ -419,6 +420,10 @@ it("keeps the send shortcut without sending while editing the first queued messa
     expect(ref.current?.steerNext(false)).toBe(true);
   });
   expect(state.commandCalls).toBe(1);
+  const moveDown = page.getByRole("button", { name: "Move down" });
+  await expect.element(moveDown).toBeEnabled();
+  await screen.rerender(<QueuedRunsControl {...baseProps} canOperateThread={false} />);
+  await expect.element(moveDown).not.toBeInTheDocument();
 });
 
 it("shows a queued code fragment with its first line's indentation", async () => {

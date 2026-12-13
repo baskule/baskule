@@ -467,11 +467,13 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           selectable
           contextMenuItems={
             props.onCiteText
-              ? [{
-                  text: gt({ context: "verb, quote selected text" })`Cite`,
-                  icon: "quote.bubble",
-                  onPress: ({ text }: { text: string }) => props.onCiteText?.(text),
-                }]
+              ? [
+                  {
+                    text: gt({ context: "verb, quote selected text" })`Cite`,
+                    icon: "quote.bubble",
+                    onPress: ({ text }: { text: string }) => props.onCiteText?.(text),
+                  },
+                ]
               : undefined
           }
           copyLinksAs={contextClipboardFragment ? "markdown" : undefined}

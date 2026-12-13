@@ -36,9 +36,7 @@ export function MissingWorkspaceCard({
   const navigation = useNavigation();
   const permitted = useCanMoveThreadWorkspace(thread.environmentId);
   const canMove =
-    permitted &&
-    thread.archivedAt === null &&
-    thread.lineage.relationshipToParent !== "subagent";
+    permitted && thread.archivedAt === null && thread.lineage.relationshipToParent !== "subagent";
   const open = (mode: WorkspaceTarget["mode"]) =>
     navigation.navigate("ThreadWorkspace", {
       environmentId: thread.environmentId,

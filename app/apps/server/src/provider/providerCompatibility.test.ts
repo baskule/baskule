@@ -1,4 +1,3 @@
-import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import { BUILT_IN_DRIVERS } from "./builtInDrivers.ts";
 import { assert, describe, it } from "@effect/vitest";
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
@@ -109,10 +108,7 @@ describe("provider compatibility", () => {
   it("supports embedded Pi and rejects versions before the RPC baseline", () => {
     const policy = ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility;
     const pi = ProviderDriverKind.make("pi");
-    assert.strictEqual(
-      resolveProviderCompatibility(policy, pi, "1.7.0")?.status,
-      "supported",
-    );
+    assert.strictEqual(resolveProviderCompatibility(policy, pi, "1.7.0")?.status, "supported");
     assert.strictEqual(resolveProviderCompatibility(policy, pi, "0.84.2")?.status, "broken");
   });
 

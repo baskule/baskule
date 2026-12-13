@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off globalDateInEffect:off globalRandom:off -- native workerd adapter implementing the platform boundary.
+// oxlint-disable effecttsgo/global-date, effecttsgo/global-random -- native workerd adapter implementing the platform boundary.
 // baskule: the Effect `FileSystem` of a space cell.
 //
 // Mounts, by path prefix:
@@ -59,7 +59,7 @@ const CODES: Partial<Record<PlatformError.SystemErrorTag, string>> = {
 };
 
 /** Carries both Effect's error tag and Node's errno code (for the HostFileSystem view). */
-// @effect-diagnostics-next-line extendsNativeError:off -- The same exception serves native HostFileSystem callbacks and is mapped to PlatformError at the Effect boundary.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- The same exception serves native HostFileSystem callbacks and is mapped to PlatformError at the Effect boundary.
 export class FsError extends Error {
   readonly tag: PlatformError.SystemErrorTag;
   readonly path: string;
@@ -361,7 +361,7 @@ export const makeSpaceAttachmentFiles = (config: {
 
   const write = async (path: string, size: number, send: (key: string) => Promise<unknown>) => {
     requireOpen();
-    // @effect-diagnostics-next-line cryptoRandomUUID:off -- Native workerd storage boundary.
+    // oxlint-disable-next-line effecttsgo/crypto-random-uuid -- Native workerd storage boundary.
     const key = `${prefix}${path.slice(directory.length + 1)}/${crypto.randomUUID()}`;
     const pending = (async () => {
       await changed();

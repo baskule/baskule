@@ -101,7 +101,9 @@ export function CustomPriceFields({
             step="any"
             inputMode="decimal"
             value={value[key]}
-            placeholder={key === "cacheRead" || key === "cacheWrite" ? t(msg("Same as input")) : "0.00"}
+            placeholder={
+              key === "cacheRead" || key === "cacheWrite" ? t(msg("Same as input")) : "0.00"
+            }
             onChange={(event) => onChange({ ...value, [key]: event.currentTarget.value })}
           />
         </label>

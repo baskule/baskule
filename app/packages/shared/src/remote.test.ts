@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  RemoteBackendUrlMissingError,
   RemoteBackendUrlInvalidError,
-  RemotePairingTokenMissingError,
   RemotePairingUrlInvalidError,
   resolveRemotePairingTarget,
   buildPairingAppLink,

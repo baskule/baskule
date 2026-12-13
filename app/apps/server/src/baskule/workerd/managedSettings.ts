@@ -29,6 +29,8 @@ export const managedSettingsJson = (input: ManagedSettingsInput): string => {
       // No Done inbox in Baskule (rpcPolicy.ts refuses settle): the server never auto-settles.
       sidebarAutoSettleAfterDays: null,
       sidebarAutoSettleOnMerge: false,
+      // Pi predicts no next prompt, and a space refuses the suggestion subscription.
+      promptSuggestionsEnabled: false,
     },
     null,
     2,

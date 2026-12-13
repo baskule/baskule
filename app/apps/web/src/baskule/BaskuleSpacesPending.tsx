@@ -1,6 +1,5 @@
 import { useMessages, msg } from "gt-react";
 
-
 // baskule: shown while none of the person's spaces has answered yet (cells waking up), and
 // when the server can't be reached at all.
 import { useEffect, useState } from "react";
@@ -33,7 +32,11 @@ export function BaskuleSpacesPending() {
           </EmptyTitle>
           <EmptyDescription>
             {slow
-              ? t(msg("The server may be restarting. This page keeps trying; you can also reload it."))
+              ? t(
+                  msg(
+                    "The server may be restarting. This page keeps trying; you can also reload it.",
+                  ),
+                )
               : t(msg("This takes a few seconds when a space was asleep."))}
           </EmptyDescription>
           {slow ? (
