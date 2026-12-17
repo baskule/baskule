@@ -1,8 +1,6 @@
 # Working in the Baskule repository
 
-These guidelines apply to contributors and coding assistants. Read [CONTRIBUTING.md](CONTRIBUTING.md), [build instructions](docs/building.md), and the [development workflow](docs/development-workflow.md). Follow additional instructions in the source directory you change, including `app/AGENTS.md`.
-
-`app/AGENTS.md` keeps upstream T3 Code guidance; where it conflicts with this file, this file wins, and 'maintainers' means Baskule maintainers. Use `app/AGENTS.md` for code style, testing, and Effect conventions inside `app/`. Its **Dev servers**, **Test data**, and **Pull requests** sections describe upstream T3 Code workflows and do not apply.
+Baskule runs the application in `app/` on a hosted runtime. See the [build guide](docs/building.md) for setup, [development workflow](docs/development-workflow.md) for local stacks, and [app guidance](app/AGENTS.md) for client and server conventions. [Contributing](CONTRIBUTING.md) covers collaboration.
 
 ## Compatibility and architecture
 
@@ -15,17 +13,15 @@ These guidelines apply to contributors and coding assistants. Read [CONTRIBUTING
 
 ## Focus verification on the change
 
-Run `scripts/worktree setup`, then `source scripts/env.sh`. Build SpaceCell with `scripts/worktree runtime` only when the local app or a check imports the runtime. Rerun it after changing `app/`.
+For local development, `scripts/worktree setup` prepares a worktree and `source scripts/env.sh` loads its environment. Build SpaceCell with `scripts/worktree runtime` only when the local app or a check imports the runtime. Rerun it after changing `app/`.
 
 Use `scripts/check plan` to select the smallest check that proves the change. During iteration, use focused unit checks and the affected component or feature journey. Run wider verification only when the change or an unresolved risk justifies it. Reuse passing evidence while its inputs remain unchanged.
 
 Use the fake LLM by default. Real-model checks (`@real`) can call paid providers. Run real-model checks and performance samples (`@perf`) only when explicitly requested. Deployed-stack checks, deployments, restarts, and data wipes require authorization from the installation's operator. Live checks exercise the deployed build and can change its provider routing.
 
-Classify a failed check as a product, harness, or environment failure before rerunning it. Rerun only the failing selection. Wait on observable conditions with a timeout, never fixed sleeps. If a port is busy, identify the process using it; never stop another run or worktree to free it. Stop stacks you started and preserve evidence under `.run/evidence/`.
+Diagnose failures against the product, harness and environment. Wait on observable conditions with timeouts. Never stop another run to free a port. Clean up stacks you started and preserve evidence under `.run/evidence/`. Inspect CI logs before retrying failed jobs.
 
-Start long commands once and wait for completion. For GitHub runs, use `gh run watch <run-id> --exit-status`. Inspect CI logs and results before retrying a failed job.
-
-To drive the app and record evidence, follow [the verification skill](.agents/skills/verify-baskule/SKILL.md).
+For end-to-end checks, see [web verification](.agents/skills/verify-baskule/SKILL.md) and [mobile verification](.agents/skills/verify-baskule-mobile/SKILL.md).
 
 ## Changes and review
 
