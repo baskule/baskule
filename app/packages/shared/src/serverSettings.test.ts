@@ -53,7 +53,14 @@ describe("fallbackTextGenerationModelSelection", () => {
       ),
     ).toEqual({ instanceId: "pi", model: "default" });
   });
-
+  it("replaces the sidebar row layout whole, so an empty one restores the stock layout", () => {
+    const custom = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      defaultSidebarRowLayout: { top: ["title"], keep: ["middle"] },
+    });
+    expect(
+      applyServerSettingsPatch(custom, { defaultSidebarRowLayout: {} }).defaultSidebarRowLayout,
+    ).toEqual({});
+  });
   it("replaces and clears the fallback without carrying model options", () => {
     const fallbackModelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "new" };
     const settings = applyServerSettingsPatch(

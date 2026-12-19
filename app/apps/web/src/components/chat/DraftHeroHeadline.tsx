@@ -56,6 +56,7 @@ import {
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { InlineButton } from "../ui/button";
+import { textDirection } from "~/textDirection";
 import { DraftProjectName } from "./DraftProjectName";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 
@@ -431,7 +432,9 @@ function DraftHeroProjectPicker({
           <DraftProjectName value={triggerLabel} singleLine />
         </TooltipTrigger>
         {resolvedProjectTitle && !isScratchDraft ? (
-          <TooltipPopup side="top">{resolvedProjectTitle}</TooltipPopup>
+          <TooltipPopup side="top" dir={textDirection(resolvedProjectTitle)}>
+            {resolvedProjectTitle}
+          </TooltipPopup>
         ) : null}
       </Tooltip>
       <ComboboxPopup

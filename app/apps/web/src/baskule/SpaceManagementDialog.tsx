@@ -1,5 +1,5 @@
 import { useMessages, msg } from "gt-react";
-import { m as resolveMessage } from "../i18n/messages";
+import { m as resolveMessage } from "./messages";
 
 // baskule: manage one team space (name, members, roles, plugins, deletion). Opened from the admin
 // spaces list and, for space owners, from the user menu. "New team space" uses the same dialog.
@@ -273,7 +273,7 @@ function ManageSpaceContent({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{space.name}</DialogTitle>
+        <DialogTitle data-broadcast-private>{space.name}</DialogTitle>
         <DialogDescription>
           {isPersonal
             ? t(msg("A personal space is private to its person."))
@@ -298,6 +298,7 @@ function ManageSpaceContent({
               label={t(msg("Name"))}
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
+              data-broadcast-field
             />
             <Button
               type="submit"
@@ -323,7 +324,7 @@ function ManageSpaceContent({
                   <Avatar name={member.name} />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm">
-                      {member.name}
+                      <span data-broadcast-private>{member.name}</span>
                       {isMe ? (
                         <span className="text-muted-foreground"> {t(msg("(you)"))}</span>
                       ) : null}
@@ -426,7 +427,7 @@ function ManageSpaceContent({
                 }
               >
                 <SelectTrigger className="sm:flex-1" aria-label={t(msg("Person to add"))}>
-                  <SelectValue>
+                  <SelectValue data-broadcast-private={adding.userId ? "" : undefined}>
                     {(value: string | null) =>
                       candidates.find((person) => person.id === value)?.name ?? (
                         <span className="text-muted-foreground">
@@ -447,7 +448,9 @@ function ManageSpaceContent({
                     candidates.map((person) => (
                       <SelectItem key={person.id} value={person.id}>
                         <span className="flex min-w-0 flex-col">
-                          <span className="truncate">{person.name}</span>
+                          <span data-broadcast-private className="truncate">
+                            {person.name}
+                          </span>
                           <span className="truncate text-xs text-muted-foreground">
                             {person.email}
                           </span>

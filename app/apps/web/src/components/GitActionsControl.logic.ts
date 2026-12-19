@@ -7,8 +7,8 @@ import type {
 } from "@t3tools/contracts";
 import { summarizeChangedFiles } from "@t3tools/shared/changedFileKind";
 import { isTemporaryWorktreeBranch } from "@t3tools/shared/git";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../i18n/messages";
+import { mSource, msg } from "gt-react";
+import type { MessageResolver } from "../i18n/messages";
 import {
   buildMenuItems as gitMenuItems,
   resolveQuickAction as gitQuickAction,
@@ -74,7 +74,7 @@ export function resolveGitActionProgressPresentation(
     readonly phaseStartedAtMs: number | null;
     readonly hookStartedAtMs: number | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): GitActionProgressPresentation | null {
   if (
     !input.isRunning ||
@@ -104,7 +104,7 @@ export function resolveGitActionProgressPresentation(
 export function formatGitActionElapsed(
   startedAtMs: number | null,
   nowMs: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (startedAtMs === null) {
     return null;
@@ -124,7 +124,7 @@ export function buildMenuItems(
   gitStatus: VcsStatusResult | null,
   isBusy: boolean,
   hasPrimaryRemote = true,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): GitActionMenuItem[] {
   return gitMenuItems(gitStatus, isBusy, hasPrimaryRemote, resolve);
 }
@@ -141,7 +141,7 @@ export function getMenuActionDisabledReason(
     isBusy: boolean;
     hasPrimaryRemote: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (!item.disabled) return null;
   if (isBusy) return resolve(msg("Git action in progress."));
@@ -199,7 +199,7 @@ export function resolveQuickAction(
   isBusy: boolean,
   isDefaultRef = false,
   hasPrimaryRemote = true,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): GitQuickAction {
   return gitQuickAction(gitStatus, isBusy, isDefaultRef, hasPrimaryRemote, resolve);
 }
@@ -210,7 +210,7 @@ export function resolveDefaultBranchActionDialogCopy(
     branchName: string;
     includesCommit: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): DefaultBranchActionDialogCopy {
   const branch = input.branchName;
 
@@ -239,7 +239,7 @@ export function resolveFeatureBranchUnavailableReason(
     branchName: string;
     hasWorkingTreeChanges: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (!input.hasWorkingTreeChanges) {
     return resolve(

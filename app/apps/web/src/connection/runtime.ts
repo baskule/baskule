@@ -1,5 +1,7 @@
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
+import * as ClientState from "@t3tools/client-runtime/state/client-state";
 import { Connection, type ConnectionTarget } from "@t3tools/client-runtime/connection";
+import { ClientCapabilities } from "@t3tools/client-runtime/platform";
 import type { ServerConfigSubscriptionOptions } from "@t3tools/client-runtime/state/server";
 import { ShellSnapshotLoader } from "@t3tools/client-runtime/state/shell";
 import {
@@ -52,9 +54,13 @@ const layerSnapshotLoader = Layer.mergeAll(
       )
     : ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,
+  Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
 );
 
+const layerClientState = ClientState.layer();
+
 type ConnectionLayerSource =
+  | typeof layerClientState
   | typeof Connection.layer
   | typeof layerSnapshotLoader
   | typeof Runtime.layer
@@ -62,13 +68,12 @@ type ConnectionLayerSource =
   | typeof BackgroundActivityReporter.layerObserver
   | typeof BackgroundActivityReporter.layer;
 
-const layerProvidedClientConnection = layerSnapshotLoader.pipe(
+const layerProvidedClientConnection = layerClientState.pipe(
+  Layer.provideMerge(layerSnapshotLoader),
   Layer.provideMerge(
     Connection.layerWithOptions({
-      environmentThemes: true,
-      hostPressure: true,
-      usageLimitsCommand: true,
-      modelCapabilityProfiles: true,
+      ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
+      pingInterval: "10 seconds",
     }),
   ),
   Layer.provideMerge(

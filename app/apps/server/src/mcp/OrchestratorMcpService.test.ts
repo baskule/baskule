@@ -11,6 +11,7 @@ import {
   GitCommandError,
   NodeId,
   type OrchestratorMcpCapabilitiesResult,
+  type OrchestratorMcpThreadListResult,
   type Project,
   type OrchestrationV2ThreadShell,
   type ScheduledTask,
@@ -355,7 +356,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           instanceIds.includes(instanceId)
             ? Effect.succeed({
                 instanceId,
-              } as unknown as ProviderAdapter.ProviderAdapterV2["Service"])
+              } as unknown as ProviderAdapter.ProviderAdapter["Service"])
             : Effect.fail(
                 new ProviderAdapterRegistry.ProviderAdapterRegistryLookupError({ instanceId }),
               ),
@@ -634,6 +635,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       schedule: { type: "webhook", signature: null },
       projectId,
       threadId: null,
+      sendMode: "auto",
       workspaceStrategy: { type: "root" },
       modelSelection: { instanceId: ProviderInstanceId.make("pi"), model: "gpt-5" },
       runtimeMode: "approval-required",
@@ -844,6 +846,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       schedule: { type: "interval", everyMs: 3_600_000 },
       projectId,
       threadId: null,
+      sendMode: "auto",
       workspaceStrategy: { type: "root" },
       modelSelection: { instanceId: ProviderInstanceId.make("pi"), model: "gpt-5" },
       runtimeMode: "approval-required",
@@ -952,6 +955,31 @@ describe("OrchestratorMcpService provider resolution", () => {
         assert.deepEqual(yield* Ref.get(saved), [
           { type: "worktree", baseRef: "origin/master", startFromOrigin: true },
         ]);
+      }),
+    );
+
+    it.effect("titles a task from its prompt's first non-blank line", () =>
+      Effect.gen(function* () {
+        const inputs = yield* Ref.make<ReadonlyArray<ScheduledTaskUpsertInput>>([]);
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.provide(
+            service(
+              masterRepository,
+              yield* Ref.make<ReadonlyArray<ScheduledTask["workspaceStrategy"]>>([]),
+              existing,
+              inputs,
+            ),
+          ),
+        );
+        yield* mcp.scheduleTask(client, {
+          projectId,
+          prompt: "  \n  Check the build every morning\nThen report",
+          schedule,
+        });
+        assert.deepEqual(
+          (yield* Ref.get(inputs)).map((input) => input.title),
+          ["Check the build every morning"],
+        );
       }),
     );
 
@@ -1346,71 +1374,70 @@ describe("OrchestratorMcpService thread list", () => {
     },
   ];
   const shellRequests: Array<ReadonlyArray<ThreadId>> = [];
-  const service = layerOrchestratorService.pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        NodeServices.layer,
-        NodeCrypto.layer,
-        Layer.mock(ThreadManagementService.ThreadManagementService)({
-          listProjectThreads: (input) =>
-            Effect.succeed(
-              shells.filter(
-                (thread) => input.projectId === undefined || thread.projectId === input.projectId,
+  const serviceFor = (shells: ReadonlyArray<OrchestrationV2ThreadShell>, withoutShell?: ThreadId) =>
+    layerOrchestratorService.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          Layer.mock(ThreadManagementService.ThreadManagementService)({
+            listProjectThreads: (input) =>
+              Effect.succeed(
+                shells.filter(
+                  (thread) =>
+                    (input.projectId === undefined || thread.projectId === input.projectId) &&
+                    (!input.liveCandidatesOnly || isLiveSubagentShell(thread)),
+                ),
               ),
-            ),
-          listActiveShellIndex: () =>
-            Effect.succeed(
-              shells.map((thread) => ({
-                ...thread,
-                mayBeLive: isLiveSubagentShell(thread),
-                hasRemoteTasks: false,
-              })),
-            ),
-          getShellSnapshot: (options) => {
-            const threadIds = options?.threadIds ?? shells.map((thread) => thread.id);
-            shellRequests.push(threadIds);
-            return Effect.succeed({
-              threads: shells.filter((thread) => threadIds.includes(thread.id)),
-            } as never);
-          },
-        }),
-        ServerSettings.layerTest({
-          projectSettingsFolded: false,
-          providerInstances: {
-            [ProviderInstanceId.make("pi")]: {
-              driver: ProviderDriverKind.make("pi"),
-              enabled: true,
+            getShellSnapshot: (options) => {
+              const threadIds = options?.threadIds ?? shells.map((thread) => thread.id);
+              shellRequests.push(threadIds);
+              return Effect.succeed({
+                threads: shells.filter(
+                  (thread) => thread.id !== withoutShell && threadIds.includes(thread.id),
+                ),
+              } as never);
             },
-            [ProviderInstanceId.make("pi_alt")]: {
-              driver: ProviderDriverKind.make("pi"),
-              enabled: true,
+          }),
+          ServerSettings.layerTest({
+            projectSettingsFolded: false,
+            providerInstances: {
+              [ProviderInstanceId.make("pi")]: {
+                driver: ProviderDriverKind.make("pi"),
+                enabled: true,
+              },
+              [ProviderInstanceId.make("pi_alt")]: {
+                driver: ProviderDriverKind.make("pi"),
+                enabled: true,
+              },
             },
-          },
-        }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
-        Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
-          list: () => Effect.succeed([]),
-        }),
-        Layer.mock(ProjectService.ProjectService)({
-          getById: (id) =>
-            shells.some((thread) => thread.projectId === id)
-              ? Effect.succeedSome({
-                  id,
-                  title: id,
-                  workspaceRoot: `/projects/${id}`,
-                  defaultModelSelection: null,
-                  scripts: [],
-                  createdAt: "2026-10-18T00:00:00.000Z",
-                  updatedAt: "2026-10-18T00:00:00.000Z",
-                  deletedAt: null,
-                })
-              : Effect.succeedNone,
-        }),
-        Layer.mock(SecretRequests.SecretRequests)({}),
-        Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+          }),
+          Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+          Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+            list: () => Effect.succeed([]),
+          }),
+          Layer.mock(ProjectService.ProjectService)({
+            getById: (id) =>
+              shells.some((thread) => thread.projectId === id)
+                ? Effect.succeedSome({
+                    id,
+                    title: id,
+                    workspaceRoot: `/projects/${id}`,
+                    defaultModelSelection: null,
+                    scripts: [],
+                    createdAt: "2026-10-18T00:00:00.000Z",
+                    updatedAt: "2026-10-18T00:00:00.000Z",
+                    deletedAt: null,
+                  })
+                : Effect.succeedNone,
+          }),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        ),
       ),
-    ),
-  );
+    );
+
+  const service = serviceFor(shells);
 
   it.effect("lists snoozed threads across every project with allProjects", () =>
     Effect.gen(function* () {
@@ -1482,4 +1509,35 @@ describe("OrchestratorMcpService thread list", () => {
       assert.deepStrictEqual(shellRequests, [[ThreadId.make("thread:a-snoozed")]]);
     }).pipe(Effect.provide(service)),
   );
+
+  it.effect("keeps a page within the result budget and resumes at the thread left out", () => {
+    // One page by `limit`, so only the size cap can split it.
+    const threads = Array.from({ length: 100 }, (_, index) =>
+      shell(`thread:paged-${index}`, "project:paged", false),
+    );
+    return Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const listed: Array<ThreadId> = [];
+      let pages = 0;
+      let cursor: number | null = 0;
+      while (cursor !== null) {
+        const page: OrchestratorMcpThreadListResult = yield* mcp.listThreads(client, {
+          allProjects: true,
+          limit: 100,
+          cursor,
+        });
+        // Claude Code saves MCP results over ~25k tokens to a file instead of showing them.
+        assert.isAtMost(Buffer.byteLength(JSON.stringify(page), "utf8"), 30_000);
+        listed.push(...page.threads.map((thread) => thread.threadId));
+        pages += 1;
+        cursor = page.nextCursor;
+      }
+      assert.isAbove(pages, 1);
+      assert.deepStrictEqual(
+        listed,
+        threads.slice(1).map((thread) => thread.id),
+      );
+      // The first thread has no shell, so the cursor runs one ahead of the rows listed.
+    }).pipe(Effect.provide(serviceFor(threads, threads[0]!.id)));
+  });
 });

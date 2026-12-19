@@ -22,6 +22,7 @@ import * as Stream from "effect/Stream";
 import { buildUnavailableProviderSnapshot } from "./unavailableProviderSnapshot.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
+import { ProviderAdapterOpenSessionError } from "@t3tools/provider-core/server/ProviderAdapter";
 
 export class ProviderInstanceRegistry extends Context.Service<
   ProviderInstanceRegistry,
@@ -41,6 +42,7 @@ interface LiveEntry {
   readonly instance: ProviderInstance;
   readonly scope: Scope.Closeable;
   readonly entry: ProviderInstanceConfig;
+  readonly drain: (onClosed: () => void) => Effect.Effect<boolean>;
   readonly setPresentation: (entry: ProviderInstanceConfig) => void;
 }
 
@@ -64,6 +66,22 @@ const withoutPresentation = ({
 const runtimeEqual = (a: ProviderInstanceConfig, b: ProviderInstanceConfig): boolean =>
   Equal.equals(withoutPresentation(a), withoutPresentation(b));
 
+// Only a catalog edit can leave an old provider alive. Never delay a credential,
+// permission, executable, environment, disable or removal change.
+function catalogOnly(a: ProviderInstanceConfig, b: ProviderInstanceConfig): boolean {
+  const omitModels = (config: unknown) => {
+    // The first custom model turns an implicit default instance into an explicit config.
+    if (config == null) return {};
+    if (typeof config !== "object" || Array.isArray(config)) return config;
+    const { customModels: _models, ...rest } = config as Record<string, unknown>;
+    return rest;
+  };
+  return (
+    a.usageAccess === b.usageAccess &&
+    runtimeEqual({ ...a, config: omitModels(a.config) }, { ...b, config: omitModels(b.config) })
+  );
+}
+
 // Drivers stamp the presentation they were created with into every snapshot, so a renamed
 // instance kept live restamps what it reports.
 const withLivePresentation = (
@@ -73,7 +91,9 @@ const withLivePresentation = (
 ) => {
   let current = created;
   const restamp = <S extends ServerProvider>(snapshot: S): S => {
-    const next: { -readonly [K in keyof S]: S[K] } = { ...snapshot };
+    const next: { -readonly [K in keyof S]: S[K] } = {
+      ...snapshot,
+    };
     for (const key of ["displayName", "accentColor"] as const) {
       const value = current[key];
       if (value === created[key]) continue;
@@ -218,10 +238,44 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   const retired = yield* Deferred.make<void>();
   yield* Scope.addFinalizer(childScope, Deferred.done(retired, Exit.void));
   const created = createResult.success;
+  const superseded = yield* Deferred.make<void>();
+  let sessions = 0;
+  let onDrained: (() => void) | undefined;
+  const lease = Effect.acquireRelease(
+    Effect.sync(() => {
+      if (onDrained) return false;
+      sessions++;
+      return true;
+    }),
+    (acquired) =>
+      Effect.suspend(() => {
+        if (!acquired) return Effect.void;
+        sessions--;
+        if (sessions !== 0 || !onDrained) return Effect.void;
+        onDrained();
+        return Scope.close(childScope, Exit.void);
+      }),
+  );
   const { instance, setPresentation } = withLivePresentation(
     {
       ...created,
-      orchestrationAdapter: { ...created.orchestrationAdapter, retired: Deferred.await(retired) },
+      orchestrationAdapter: {
+        ...created.orchestrationAdapter,
+        retired: Deferred.await(retired),
+        superseded: Deferred.await(superseded),
+        openSession: Effect.fn("ProviderInstanceRegistry.openSession")(function* (
+          input: Parameters<typeof created.orchestrationAdapter.openSession>[0],
+        ) {
+          if (!(yield* lease) || (yield* Deferred.isDone(retired))) {
+            return yield* new ProviderAdapterOpenSessionError({
+              driver: entry.driver,
+              providerSessionId: input.providerSessionId,
+              cause: "Provider configuration changed before session start.",
+            });
+          }
+          return yield* created.orchestrationAdapter.openSession(input);
+        }),
+      },
     },
     entry,
     driver.metadata.snapshotOmitsDisplayName ? undefined : driver.metadata.displayName,
@@ -232,7 +286,17 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   };
   return {
     kind: "live" as const,
-    live: { instance, scope: childScope, entry, setPresentation: setLiveEntry },
+    live: {
+      instance,
+      scope: childScope,
+      entry,
+      setPresentation: setLiveEntry,
+      drain: (onClosed) =>
+        Effect.suspend(() => {
+          onDrained = onClosed;
+          return Deferred.succeed(superseded, undefined).pipe(Effect.as(sessions !== 0));
+        }),
+    },
   };
 });
 
@@ -246,6 +310,7 @@ const makeReconcile = <R>(input: {
   rebuild?: ReadonlySet<ProviderInstanceId>,
 ) => Effect.Effect<void, never, R>) => {
   const { state, driversById, blockedReason, parentScope } = input;
+  const draining = new Set<LiveEntry>();
   return (configMap: ProviderInstanceConfigMap, rebuild = new Set<ProviderInstanceId>()) =>
     Effect.gen(function* () {
       const previousEntries = yield* Ref.get(state.entries);
@@ -255,9 +320,19 @@ const makeReconcile = <R>(input: {
         nextRaw.map(([raw]) => ProviderInstanceId.make(raw)),
       );
 
-      // Close changed/removed scopes before replacements to preserve one live scope per id.
+      // A failed replacement has no current entry. Compare each lease against its own config.
+      for (const live of draining) {
+        const id = live.instance.instanceId;
+        const next = configMap[id];
+        if (next && !rebuild.has(id) && catalogOnly(live.entry, next)) continue;
+        draining.delete(live);
+        yield* Scope.close(live.scope, Exit.void);
+      }
+
+      // New sessions see the replacement while open sessions finish on the old catalog.
       const removedIds: Array<ProviderInstanceId> = [];
       const replacedIds = new Set<ProviderInstanceId>();
+      const catalogChanges = new Map<ProviderInstanceId, LiveEntry>();
       for (const [instanceId, live] of previousEntries) {
         if (!nextKeys.has(instanceId)) {
           removedIds.push(instanceId);
@@ -269,9 +344,13 @@ const makeReconcile = <R>(input: {
           (rebuild.has(instanceId) || !runtimeEqual(live.entry, nextEntry))
         ) {
           replacedIds.add(instanceId);
+          if (nextEntry && !rebuild.has(instanceId) && catalogOnly(live.entry, nextEntry)) {
+            catalogChanges.set(instanceId, live);
+          }
         }
       }
-      const retiredIds = [...removedIds, ...replacedIds];
+      // Keep the published catalog available until its replacement is ready.
+      const retiredIds = [...removedIds, ...replacedIds].filter((id) => !catalogChanges.has(id));
       if (retiredIds.length > 0) {
         const remaining = new Map(previousEntries);
         for (const id of retiredIds) remaining.delete(id);
@@ -354,7 +433,16 @@ const makeReconcile = <R>(input: {
         }) ||
         [...previousUnavailable].some(([id]) => !builtUnavailable.has(id));
 
-      yield* Ref.set(state.entries, builtEntries);
+      yield* Effect.gen(function* () {
+        yield* Ref.set(state.entries, builtEntries);
+        // Stop admission on every old adapter before waiting for any driver's finalizers.
+        const closing: Array<Scope.Closeable> = [];
+        for (const live of catalogChanges.values()) {
+          if (yield* live.drain(() => draining.delete(live))) draining.add(live);
+          else closing.push(live.scope);
+        }
+        for (const scope of closing) yield* Scope.close(scope, Exit.void);
+      }).pipe(Effect.uninterruptible);
       yield* Ref.set(state.unavailable, builtUnavailable);
 
       if (entriesChanged || unavailableChanged) {
@@ -442,6 +530,19 @@ export const makeProviderInstanceRegistry = Effect.fn(
 
   return { registry, mutator };
 });
+
+export const layerEmpty: Layer.Layer<ProviderInstanceRegistry> = Layer.effect(
+  ProviderInstanceRegistry,
+  Effect.map(PubSub.unbounded<void>(), (changes) =>
+    ProviderInstanceRegistry.of({
+      getInstance: Effect.fn("ProviderInstanceRegistry.getInstance")(() => Effect.undefined),
+      listInstances: Effect.succeed([]),
+      listUnavailable: Effect.succeed([]),
+      streamChanges: Stream.fromPubSub(changes),
+      subscribeChanges: PubSub.subscribe(changes),
+    }),
+  ),
+);
 
 export const layer = <R>(input: {
   readonly drivers: ReadonlyArray<AnyProviderDriver<R>>;

@@ -184,7 +184,9 @@ Its people keep their accounts and spaces, but lose the plugins and permissions 
                   </Button>
                 }
               >
-                <span className="truncate text-sm text-foreground">{person.name}</span>
+                <span data-broadcast-private className="truncate text-sm text-foreground">
+                  {person.name}
+                </span>
                 <span className="truncate text-xs text-muted-foreground">{person.email}</span>
               </PageRow>
             ))}
@@ -202,7 +204,7 @@ Its people keep their accounts and spaces, but lose the plugins and permissions 
             >
               <Select value={adding} onValueChange={(value) => setAdding(value as string | null)}>
                 <SelectTrigger className="sm:flex-1" aria-label={t(msg("Person to add"))}>
-                  <SelectValue>
+                  <SelectValue data-broadcast-private={adding ? "" : undefined}>
                     {(value: string | null) =>
                       candidates.find((person) => person.id === value)?.name ?? (
                         <span className="text-muted-foreground">{t(msg("Choose a person"))}</span>
@@ -219,7 +221,9 @@ Its people keep their accounts and spaces, but lose the plugins and permissions 
                     candidates.map((person) => (
                       <SelectItem key={person.id} value={person.id}>
                         <span className="flex min-w-0 flex-col">
-                          <span className="truncate">{person.name}</span>
+                          <span data-broadcast-private className="truncate">
+                            {person.name}
+                          </span>
                           <span className="truncate text-xs text-muted-foreground">
                             {person.email}
                           </span>

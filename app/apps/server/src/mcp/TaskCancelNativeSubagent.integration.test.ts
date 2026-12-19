@@ -38,7 +38,7 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -47,7 +47,7 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
-import { SINGLE_THREAD_TEST_PROVIDER_CAPABILITIES } from "../orchestration-v2/testkit/testProviderCapabilities.ts";
+import { SINGLE_THREAD_TEST_PROVIDER_CAPABILITIES } from "../../testkit/testProviderCapabilities.ts";
 
 const layerOrchestratorService = OrchestratorMcpService.layer.pipe(
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
@@ -80,11 +80,11 @@ const cancelBackgroundOnlyTask = (
     Effect.gen(function* () {
       const cwd = yield* checkpointWorkspace(`task-cancel-background-${background}`);
       const turns: Array<{
-        readonly turn: ProviderAdapter.ProviderAdapterV2TurnInput;
-        readonly events: Queue.Queue<ProviderAdapter.ProviderAdapterV2Event>;
+        readonly turn: ProviderAdapter.ProviderAdapterTurnInput;
+        readonly events: Queue.Queue<ProviderAdapter.ProviderAdapterEvent>;
       }> = [];
       const interrupted: Array<ReadonlyArray<string> | undefined> = [];
-      const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+      const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
         instanceId,
         driver,
         getCapabilities: () => Effect.succeed(SINGLE_THREAD_TEST_PROVIDER_CAPABILITIES),
@@ -92,7 +92,7 @@ const cancelBackgroundOnlyTask = (
         openSession: (input) =>
           Effect.gen(function* () {
             const now = yield* DateTime.now;
-            const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+            const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
             return {
               instanceId,
               driver,
@@ -418,7 +418,7 @@ const cancelBackgroundOnlyTask = (
               subagentId,
             },
           },
-        ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>;
+        ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>;
         const shellEvents = [
           {
             type: "provider_thread.updated",
@@ -432,7 +432,7 @@ const cancelBackgroundOnlyTask = (
               updatedAt: now,
             },
           },
-        ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>;
+        ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>;
         const started = yield* watch((event) =>
           background === "subagent"
             ? event.type === "subagent.updated" && event.payload.id === subagentId
@@ -456,7 +456,7 @@ const cancelBackgroundOnlyTask = (
               createdAt: now,
               resolvedAt: null,
             },
-          }) satisfies ProviderAdapter.ProviderAdapterV2Event;
+          }) satisfies ProviderAdapter.ProviderAdapterEvent;
         for (const event of [
           question("request:owned", child.turn.rootNodeId),
           question("request:unrelated", NodeId.make("node:unrelated")),
@@ -481,7 +481,7 @@ const cancelBackgroundOnlyTask = (
             failure: null,
             threadDisposition: "reusable",
           },
-        ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>;
+        ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>;
         const endTurn = Effect.gen(function* () {
           for (const event of turnEndEvents) yield* Queue.offer(child.events, event);
           yield* Fiber.join(waiting);

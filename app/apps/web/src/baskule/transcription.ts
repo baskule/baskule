@@ -1,5 +1,5 @@
 import { BASKULE_TRANSCRIPTION_MAX_BYTES } from "@t3tools/contracts/baskule";
-import { m as resolveMessage } from "../i18n/messages";
+import { m as resolveMessage } from "./messages";
 import { msg } from "gt-react";
 import {
   VoiceTranscriptionError,

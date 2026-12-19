@@ -8,7 +8,7 @@ whether a turn runs. This page lists the decisions and evidence a new driver nee
 ## Integration shape
 
 Baskule ships only Pi. A future driver implements
-[`ProviderAdapterV2`](../../packages/provider-core/src/server/ProviderAdapter.ts) and registers
+[`ProviderAdapter`](../../packages/provider-core/src/server/ProviderAdapter.ts) and registers
 through the existing driver and instance registries. Provider-specific behavior stays in that
 adapter and driver. Orchestration and clients consume capabilities.
 

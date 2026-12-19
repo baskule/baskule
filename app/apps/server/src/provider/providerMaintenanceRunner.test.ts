@@ -26,6 +26,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 import * as ModelManifest from "./ModelManifest.ts";
+import { machineHasWork, workLease } from "./providerMaintenanceCommandCoordinator.ts";
 import * as ProviderMaintenanceRunner from "./providerMaintenanceRunner.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import {
@@ -217,6 +218,8 @@ function makeRegistry(
         );
       },
       refreshWorkspaceSnapshot: () => Ref.get(providersRef),
+      rescanWorkspace: () => Effect.void,
+      preloadAdapter: () => Effect.void,
       runtimeModeLimits: () => Effect.succeed([]),
       invalidateModelCaches: () => Effect.void,
       refreshModelCatalog: Effect.void,
@@ -320,6 +323,24 @@ describe("providerMaintenanceRunner", () => {
       ),
     );
   });
+
+  it.effect("a work lease shows as machine work until it is released", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-work-lease-" });
+      assert.isFalse(yield* machineHasWork(directory));
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* workLease(directory);
+          assert.isTrue(yield* machineHasWork(directory));
+        }),
+      );
+      assert.isFalse(yield* machineHasWork(directory));
+      assert.isFalse(yield* machineHasWork(`${directory}/missing`));
+      yield* fileSystem.writeFileString(`${directory}/file`, "");
+      assert.isTrue(yield* machineHasWork(`${directory}/file`));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 
   it.live("runs the update command without the server's AppImage runtime", () =>
     Effect.gen(function* () {

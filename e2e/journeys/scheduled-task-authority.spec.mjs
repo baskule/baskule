@@ -108,7 +108,9 @@ test("scheduled task controls retain the author's authority", { tag: ["@feature:
     expect(JSON.stringify(delegatedInjection)).toContain("unsupported in Baskule");
     const afterDelegation = await bob.ok("orchestration.getThreadProjection", { threadId: attack });
     expect(afterDelegation.subagents).toEqual(beforeDelegation.subagents);
-    expect(afterDelegation.messages.map((message) => message.id)).toEqual(beforeDelegation.messages.map((message) => message.id));
+    // The scheduled run keeps writing its own answer; a delegation would add a message that is not the assistant's.
+    const inputs = (projection) => projection.messages.filter((message) => message.role !== "assistant").map((message) => message.id);
+    expect(inputs(afterDelegation)).toEqual(inputs(beforeDelegation));
     expect(await read()).toEqual(taskBeforeDelegation);
     const steer = await alice.call("orchestration.dispatchCommand", {
       commandId: crypto.randomUUID(), type: "message.dispatch", createdBy: "user", creationSource: "web",

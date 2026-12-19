@@ -1,4 +1,4 @@
-import { m as t } from "../../../i18n/messages";
+import { m as t } from "../../messages";
 
 import { describe, expect, it } from "vite-plus/test";
 

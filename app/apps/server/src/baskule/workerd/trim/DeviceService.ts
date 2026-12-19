@@ -73,6 +73,7 @@ export const layer = Layer.effect(
       open: () => fail("open"),
       close: () => fail("close"),
       shutdown: () => fail("shutdown"),
+      stopLocalHelpers: Effect.void,
       detail: () => fail("detail"),
       action: () => fail("action"),
       screenshot: () => fail("screenshot"),

@@ -34,7 +34,9 @@ export function BaskuleUserMenu() {
       >
         <Avatar name={me.user.name} className="size-6" />
         <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
-          <span className="truncate text-sm">{me.user.name}</span>
+          <span data-broadcast-private className="truncate text-sm">
+            {me.user.name}
+          </span>
           <span className="truncate text-2xs text-muted-foreground">
             {me.authentication.mode === "anonymous"
               ? t(msg("Shared test workspace"))

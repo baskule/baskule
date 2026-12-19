@@ -103,7 +103,6 @@ const SECTIONS: ReadonlyArray<BaskuleSettingsSection> = [
     label: msg("Labs"),
     description: msg("Features still settling in."),
     icon: FlaskConicalIcon,
-    desktop: true, // Thread windows are the only option a person can set here.
   },
   {
     path: "/settings/archived",

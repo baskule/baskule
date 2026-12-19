@@ -35,7 +35,7 @@ const MULTI_CLICK_MS = 500;
 const MULTI_CLICK_SLOP_PX = 4;
 const WHEEL_LINE_PX = 16;
 const MAX_PIXEL_RATIO = 2;
-// Reuse nearby probe answers: slow replies arrive too late after touch-end to raise the iOS keyboard.
+// Reuse nearby probe answers so a repeat tap opens the keyboard without waiting on the server.
 const PROBE_REUSE_PX = 24;
 const PROBE_REUSE_MS = 10_000;
 // A sentinel makes backspace fire input; Gboard keydown supplies only keyCode 229.
@@ -213,8 +213,6 @@ export function start(configuration: PreviewStreamConfiguration) {
         probe = null;
         if (current.end === "panned") return;
         if (current.end === "acted" && current.editable === result.editable) return;
-        // Late or corrected answer: Android still raises the keyboard; iOS waits
-        // for the next tap, which can reuse this answer.
         if (result.editable) input.focus({ preventScroll: true });
         else input.blur();
       },
@@ -498,7 +496,6 @@ export function start(configuration: PreviewStreamConfiguration) {
     }
     const point = pagePoint(event.clientX, event.clientY, false);
     if (!point) return;
-    // Focusing inside the tap's user activation is what lets iOS raise the keyboard.
     if (answered?.editable === true) input.focus({ preventScroll: true });
     else if (answered?.editable === false) input.blur();
     if (answered) answered.end = answered.editable === null ? "late" : "acted";
@@ -587,8 +584,12 @@ export function start(configuration: PreviewStreamConfiguration) {
     if (text) send({ type: "text", text });
     resetInput();
   };
+  const onBlur = () => {
+    probe = null;
+  };
 
   if (interactive) {
+    window.addEventListener("blur", onBlur);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerEnd);
@@ -694,6 +695,7 @@ export function start(configuration: PreviewStreamConfiguration) {
     stop: () => {
       stopped = true;
       observer.disconnect();
+      window.removeEventListener("blur", onBlur);
       visualViewport?.removeEventListener("resize", followVisualViewport);
       visualViewport?.removeEventListener("scroll", followVisualViewport);
       if (resizeTimer !== null) clearTimeout(resizeTimer);
@@ -707,6 +709,7 @@ export function start(configuration: PreviewStreamConfiguration) {
       if (video) video.srcObject = null;
     },
     command: (message) => {
+      probe = null;
       send(message);
     },
     togglePictureInPicture,

@@ -1,5 +1,4 @@
-import { m as resolveMessage } from "../../i18n/messages";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -43,6 +42,7 @@ export async function startBaskuleNewChat(
     serverConfigs: appAtomRegistry.get(environmentServerConfigsAtom),
   });
   if (target.kind === "unavailable") {
+    const resolveMessage = await getMessages();
     Dialog.alert(
       resolveMessage(msg("Can't start a chat yet")),
       target.environmentId === null
@@ -62,6 +62,7 @@ export async function startBaskuleNewChat(
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
+        const resolveMessage = await getMessages();
         Dialog.alert(
           resolveMessage(msg("Could not start a new chat")),
           error instanceof Error ? error.message : resolveMessage(msg("Try again.")),

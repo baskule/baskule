@@ -28,6 +28,7 @@ import { resolveServiceLauncherMode } from "../cloud/serviceLauncherClient.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { opensWindowsDrivePaths } from "../workspace/hostDrivePath.ts";
 
 import { BaskuleRpcPolicy } from "../baskule/rpcPolicy.ts"; // baskule:
 import { resolveServerEnvironmentLabel } from "./ServerEnvironmentLabel.ts";
@@ -193,6 +194,7 @@ export const make = Effect.gen(function* () {
   const identity = yield* ServerEnvironmentIdentity;
   const hostPlatform = yield* HostProcess.Platform;
   const hostArchitecture = yield* HostProcess.Architecture;
+  const windowsDrivePaths = yield* opensWindowsDrivePaths();
 
   const environmentId = yield* identity.getEnvironmentId;
   const cwdBaseName = path.basename(serverConfig.cwd).trim();
@@ -240,6 +242,7 @@ export const make = Effect.gen(function* () {
       vcsBranchStatus: policy === undefined,
       inlineMessageContext: true,
       requiredWorktreeBootstrap: true,
+      worktreeLaunchWithoutBaseRef: true,
       threadSettlement: settlement,
       threadAutoSettlement: settlement,
       storageCleanup: true,
@@ -282,6 +285,8 @@ export const make = Effect.gen(function* () {
       projectCloneTracking: true,
       projectOrganization: policy?.methods.has(W.projectsMutate) ?? true, // baskule: follow hosted policy.
       ignoredFileListing: true,
+      windowsDrivePaths,
+      scheduledTaskSendMode: true,
       // baskule: a gate script needs a shell on the server's host, which a space does not have.
       ...(policy === undefined ? { scheduledTaskGateScripts: true } : {}),
       voiceTranscription: false,

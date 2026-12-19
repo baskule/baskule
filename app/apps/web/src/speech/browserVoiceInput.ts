@@ -1,5 +1,9 @@
 import { BASKULE_RECORDING_MAX_SAMPLES, transcribeBaskulePcm } from "../baskule/transcription";
-import { cloudSpeechLanguages, effectiveSpeechLanguage } from "@t3tools/shared/speech";
+import {
+  cloudSpeechLanguages,
+  effectiveSpeechLanguage,
+  encodeSpeechPcm16,
+} from "@t3tools/shared/speech";
 import {
   requireCloudSpeechKey,
   transcribeCloudPcm,
@@ -8,7 +12,7 @@ import {
   openSpeechStream,
   throwIfVoiceTranscriptionAborted,
   transcribeEnvironmentPcm,
-  type VoiceInputErrorCode,
+  type VoiceInputFailure,
   VoiceTranscriptionError,
   type VoiceTranscriptionOptions,
 } from "@t3tools/client-runtime/voice-input";
@@ -24,7 +28,7 @@ import * as Schema from "effect/Schema";
 import { createBrowserPcmCapture } from "./browserPcmCapture";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { messageFromError, translatableMessage } from "@t3tools/client-runtime/errors";
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
@@ -43,12 +47,12 @@ export function createBrowserVoiceInputPlatform(input: {
   readonly getMicrophoneId: () => string | Promise<string>;
   readonly onLevel: (level: number) => void;
   readonly onText: (text: SpeechStreamText) => void;
-  readonly onError: (message: string, code?: VoiceInputErrorCode) => void;
-  /** The hosted recording is as long as one transcription request can carry. */
+  readonly onError: (failure: VoiceInputFailure) => void;
+  /** baskule: the hosted recording is as long as one transcription request can carry. */
   readonly onRecordingFull?: () => void;
 }) {
   const capture = input.hosted ? { ...input, maxSamples: BASKULE_RECORDING_MAX_SAMPLES } : input;
-  return createBrowserPcmCapture(capture, async (options, canStream) => {
+  return createBrowserPcmCapture(capture, async (options, canStream, recording) => {
     if (input.hosted)
       return {
         locale: "auto",
@@ -63,7 +67,11 @@ export function createBrowserVoiceInputPlatform(input: {
     ) => {
       try {
         const response = await fetch(uri, { signal: transcriptionSignal });
-        const pcm = new Uint8Array(await response.arrayBuffer());
+        const recording = await response.arrayBuffer();
+        // PCM16 halves the upload; older environments only take the recorder's Float32.
+        const pcm = input.prepared.descriptor?.capabilities.voicePcm16
+          ? { s16le: encodeSpeechPcm16(new Float32Array(recording)) }
+          : new Uint8Array(recording);
         const result = await runEnvironmentSpeech(
           input.cloudProvider
             ? transcribeCloudPcm(
@@ -89,7 +97,9 @@ export function createBrowserVoiceInputPlatform(input: {
         if (isVoiceTranscriptionError(cause)) throw cause;
         throw new VoiceTranscriptionError({
           code: "transcription-failed",
-          message: m(msg("Voice transcription failed. Check the destination in Settings → Voice.")),
+          ...translatableMessage(
+            msg("Voice transcription failed. Check the destination in Settings → Voice."),
+          ),
           cause,
         });
       }
@@ -98,7 +108,7 @@ export function createBrowserVoiceInputPlatform(input: {
       if (input.cloudProvider === "openrouter" && !input.cloudModel)
         throw new VoiceTranscriptionError({
           code: "unavailable",
-          message: m(msg("Choose an OpenRouter model in Settings → Voice.")),
+          ...translatableMessage(msg("Choose an OpenRouter model in Settings → Voice.")),
         });
       await runEnvironmentSpeech(
         requireCloudSpeechKey(input.prepared, input.cloudProvider),
@@ -119,7 +129,7 @@ export function createBrowserVoiceInputPlatform(input: {
     if (status.state === "missing-model")
       throw new VoiceTranscriptionError({
         code: "unavailable",
-        message: m(msg("Could not start voice input")),
+        ...translatableMessage(msg("Could not start voice input")),
       });
     const language = status.languages
       ? effectiveSpeechLanguage(
@@ -140,6 +150,10 @@ export function createBrowserVoiceInputPlatform(input: {
     ) {
       return batch;
     }
+    // The environment closes a stream that hears nothing for 15 seconds, and the
+    // browser's microphone prompt can stay open longer than that.
+    await recording;
+    if (!canStream()) return batch;
     const url = await runEnvironmentSpeech(getEnvironmentSpeechStreamUrl(input.prepared), options);
     if (!canStream()) return batch;
     return {
@@ -153,7 +167,7 @@ export function createBrowserVoiceInputPlatform(input: {
         partialText: input.getPartialText?.() ?? true,
         signal: options.signal,
         onText: input.onText,
-        onError: (error) => input.onError(error.message),
+        onError: (error) => input.onError(messageFromError(error)),
       }),
     };
   });

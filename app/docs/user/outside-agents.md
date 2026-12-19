@@ -18,6 +18,8 @@ T3 Connect account. On an older environment, the wizard asks for the level and
 gives you a code to paste instead. A code works once, for 5 minutes, and
 approves only that level.
 
+On a headless host, run `t3 mcp url` to print the running server's MCP endpoint.
+
 For an app that is not listed, choose **Something else…**, add a remote MCP
 server with OAuth in that app, and paste the URL. Apps that require their own
 client ID cannot connect.
@@ -90,6 +92,10 @@ devices, and worktree handoff. The server offers thread-only tools to the agent 
   `projectId` or `threadId`.
 - To list threads across projects, call `t3_thread_list` with
   `allProjects: true`, or use `t3_thread_search`.
+- If a launch reply is lost, call `t3_thread_list` from the same session with the
+  original `clientRequestId` and project. An empty list can mean the launch is
+  still in flight. Retrying `t3_thread_launch` can start work if the first request
+  never arrived.
 
 ## Connect an MCP client
 

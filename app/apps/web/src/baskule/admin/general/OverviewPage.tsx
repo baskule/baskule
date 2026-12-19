@@ -1,4 +1,4 @@
-import { m as resolveMessage } from "../../../i18n/messages";
+import { m as resolveMessage } from "../../messages";
 import { msg, useMessages } from "gt-react";
 
 // baskule: General → Overview: live health of every space and its computer, and the usage summary.
@@ -177,7 +177,9 @@ export function OverviewPage() {
               }
             >
               <span className="truncate text-sm text-foreground">
-                {row.kind === "personal" ? (row.ownerName ?? row.name) : row.name}
+                <span data-broadcast-private>
+                  {row.kind === "personal" ? (row.ownerName ?? row.name) : row.name}
+                </span>
                 <span className="text-muted-foreground">
                   {row.kind === "personal" ? t(msg(" · personal")) : ""}
                 </span>

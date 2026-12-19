@@ -1,4 +1,4 @@
-import { m as resolveMessage } from "../../../i18n/messages";
+import { m as resolveMessage } from "../../messages";
 import { msg, useMessages, part, plural } from "gt-react";
 
 // baskule: People → Users: everyone who can sign in, their role and their access. What a person
@@ -270,7 +270,7 @@ export function UsersPage() {
               }
             >
               <span className="truncate text-sm text-foreground">
-                {person.name}
+                <span data-broadcast-private>{person.name}</span>
                 {isMe ? <span className="text-muted-foreground"> {t(msg("(you)"))}</span> : null}
               </span>
               <span className="truncate text-xs text-muted-foreground">

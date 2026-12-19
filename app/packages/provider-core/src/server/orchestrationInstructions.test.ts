@@ -11,5 +11,6 @@ describe("Pi orchestration instructions", () => {
     assert.include(HOSTED_ORCHESTRATION_INSTRUCTIONS, "`request_secret`");
     assert.notInclude(HOSTED_ORCHESTRATION_INSTRUCTIONS, 'delivery: "file"');
     assert.notInclude(HOSTED_ORCHESTRATION_INSTRUCTIONS, "sudo password");
+    assert.notInclude(HOSTED_ORCHESTRATION_INSTRUCTIONS, "t3_theme_set");
   });
 });

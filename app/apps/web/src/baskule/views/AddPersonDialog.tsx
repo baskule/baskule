@@ -1,4 +1,4 @@
-import { m as resolveMessage } from "../../i18n/messages";
+import { m as resolveMessage } from "../messages";
 import { msg, useMessages } from "gt-react";
 
 // baskule: admin adds a person, with a temporary password or an invitation link to share.

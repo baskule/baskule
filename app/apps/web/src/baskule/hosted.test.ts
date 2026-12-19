@@ -80,6 +80,7 @@ it("lists the person's settings sections, scheduled tasks first", async () => {
     "/settings/desktop",
     "/settings/password",
     "/settings/general",
+    "/settings/labs",
     "/settings/archived",
   ]);
   const owner: BaskuleMe = {

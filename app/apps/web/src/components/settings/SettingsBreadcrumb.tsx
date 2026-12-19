@@ -1,7 +1,4 @@
-import { T } from "gt-react";
-import { m as resolveMessage } from "../../i18n/messages";
-
-import { msg, useGT } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 
 import {
   WorkspaceBreadcrumb,
@@ -10,25 +7,22 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { SETTINGS_SECTION_LABELS } from "./settingsSearch";
 
-const SETTINGS_LABEL = "Settings";
+const SETTINGS_LABEL = msg("Settings");
 
-const SETTINGS_BREADCRUMB_LABELS: Readonly<Record<string, string>> = {
+const SETTINGS_BREADCRUMB_LABELS: Readonly<Record<string, string | Msg>> = {
   ...SETTINGS_SECTION_LABELS,
-  get "/settings/diagnostics"() {
-    return resolveMessage(msg("Diagnostics"));
-  },
-  get "/settings/open-source-licenses"() {
-    return resolveMessage(msg("Open source licenses"));
-  },
+  "/settings/diagnostics": msg("Diagnostics"),
+  "/settings/open-source-licenses": msg("Open source licenses"),
 };
 
-function settingsBreadcrumbLabel(pathname: string): string | null {
+function settingsBreadcrumbLabel(pathname: string): string | Msg | null {
   const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
   return SETTINGS_BREADCRUMB_LABELS[normalizedPathname] ?? null;
 }
 
 export function SettingsBreadcrumb({ pathname }: { pathname: string }) {
   const gt = useGT();
+  const messages = useMessages();
 
   const sectionLabel = settingsBreadcrumbLabel(pathname);
 
@@ -43,7 +37,7 @@ export function SettingsBreadcrumb({ pathname }: { pathname: string }) {
         </>
       ) : null}
       <WorkspaceBreadcrumbItem current className="truncate">
-        {resolveMessage(sectionLabel ?? SETTINGS_LABEL)}
+        {messages(sectionLabel ?? SETTINGS_LABEL)}
       </WorkspaceBreadcrumbItem>
     </WorkspaceBreadcrumb>
   );

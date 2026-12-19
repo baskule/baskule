@@ -59,6 +59,8 @@ const mocks = vi.hoisted(() => ({
   committed: vi.fn(),
   draft: "",
   storedDraft: "" as string | null,
+  renders: 0,
+  onLevel: undefined as ((level: number) => void) | undefined,
 }));
 
 vi.mock("../components/sidebar/mainAppLocation", () => ({
@@ -78,21 +80,30 @@ vi.mock("../state/session", () => ({
 }));
 vi.mock("../state/environments", () => ({
   usePrimaryEnvironmentId: () => mocks.primaryEnvironmentId,
-  useEnvironment: (environmentId: string | null) =>
-    environmentId && mocks.connected.has(environmentId)
-      ? {
-          environmentId,
-          serverConfig: {
-            environment: {
-              capabilities: {
-                voiceTranscription: mocks.voiceCapable.has(environmentId),
-                cloudVoiceTranscription: mocks.cloudVoiceCapable.has(environmentId),
-              },
-            },
-          },
-        }
-      : null,
 }));
+vi.mock("../state/presentation", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return {
+    environmentPresentations: {
+      presentationAtom: (environmentId: string) =>
+        Atom.make(
+          mocks.connected.has(environmentId)
+            ? {
+                entry: { target: { label: environmentId } },
+                serverConfig: {
+                  environment: {
+                    capabilities: {
+                      voiceTranscription: mocks.voiceCapable.has(environmentId),
+                      cloudVoiceTranscription: mocks.cloudVoiceCapable.has(environmentId),
+                    },
+                  },
+                },
+              }
+            : null,
+        ),
+    },
+  };
+});
 vi.mock("../hooks/useSettings", () => ({
   updateClientSettings: vi.fn(),
   getClientSettings: () => ({ ...DEFAULT_CLIENT_SETTINGS, ...mocks.settings }),
@@ -102,6 +113,16 @@ vi.mock("../hooks/useSettings", () => ({
     const settings = { ...DEFAULT_CLIENT_SETTINGS, ...mocks.settings };
     return selector ? selector(settings) : settings;
   },
+  readEnvironmentSettings: (environmentId: string) => ({
+    ...DEFAULT_CLIENT_SETTINGS,
+    ...mocks.settings,
+    ...DEFAULT_SERVER_SETTINGS,
+    projectSettingsOverrides: Object.fromEntries(
+      Object.entries(environmentId === THREAD_ENV ? mocks.projectWords : {}).map(
+        ([projectId, words]) => [projectId, { speechProjectCustomWords: words }],
+      ),
+    ),
+  }),
   useEnvironmentSettings: (
     environmentId: string,
     selector: (settings: Record<string, unknown>) => unknown,
@@ -182,6 +203,7 @@ function mockPlatform(
   input: Omit<Parameters<typeof createBrowserVoiceInputPlatform>[0], "prepared">,
 ) {
   mocks.platforms.push(environmentId);
+  mocks.onLevel = input.onLevel;
   return {
     recorder: {
       uri: `blob:${environmentId}`,
@@ -288,6 +310,7 @@ function Probe(props: {
   });
   useLayoutEffect(() => {
     mocks.voice = value;
+    mocks.renders++;
   });
   return props.showWizard ? (
     <VoiceInputSetup
@@ -650,6 +673,19 @@ it("cleans text on a cloud-only draft environment only while cleanup is separate
   await screen.rerender(<Probe />);
   await act(() => mocks.voice.stop());
   expect(mocks.cleanupCalls).toHaveLength(1);
+});
+
+it("does not re-render the recording editor for microphone levels", async () => {
+  setup({ destination: THREAD_ENV });
+  await using _screen = await render(<Probe />);
+  await act(() => mocks.voice.start());
+  expect(mocks.voice.state.phase).toBe("recording");
+  const renders = mocks.renders;
+  expect(mocks.onLevel).toBeDefined();
+  await act(() => {
+    for (let tick = 0; tick < 5; tick++) mocks.onLevel?.(tick / 5);
+  });
+  expect(mocks.renders).toBe(renders);
 });
 
 it("delivers a queued submission for a persistent draft after switching owners", async () => {

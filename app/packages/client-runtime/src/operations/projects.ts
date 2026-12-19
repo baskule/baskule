@@ -4,7 +4,7 @@ import { withoutScpQuery } from "@t3tools/shared/cloneUrl";
 import { cloneUrlProtocol } from "@t3tools/shared/cloneUrl";
 import type { M } from "gt-i18n";
 import { isAbsolutePath } from "@t3tools/shared/path";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type {
   CommandId,
@@ -225,7 +225,7 @@ export function resolveAddProjectPath(
     readonly currentProjectCwd?: string | null;
     readonly platform: string;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { readonly ok: true; readonly path: string } | { readonly ok: false; readonly error: string } {
   const rawPath = input.rawPath.trim();
   if (rawPath.length === 0) {

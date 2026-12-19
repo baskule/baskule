@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
+    "./mobile-thread-title": "./src/mobileThreadTitle.ts",
+    "./list-format": "./src/listFormat.ts",
     "./navigation-entries": {
       "types": "./src/navigationEntries.ts",
       "default": "./src/navigationEntries.ts"
@@ -39,6 +42,10 @@
       "types": "./src/workspaceBasenameLookup.ts",
       "default": "./src/workspaceBasenameLookup.ts"
     },
+    "./weekday-label": {
+      "types": "./src/weekdayLabel.ts",
+      "default": "./src/weekdayLabel.ts"
+    },
     "./thread-row-layout": {
       "types": "./src/threadRowLayout.ts",
       "default": "./src/threadRowLayout.ts"
@@ -54,6 +61,10 @@
     "./composerThreadItems": {
       "types": "./src/composerThreadItems.ts",
       "default": "./src/composerThreadItems.ts"
+    },
+    "./composer-shortcut-context": {
+      "types": "./src/composerShortcutContext.ts",
+      "default": "./src/composerShortcutContext.ts"
     },
     "./composer-model-mentions": {
       "types": "./src/composerModelMentions.ts",
@@ -108,6 +119,10 @@
       "types": "./src/projectFaviconCache.ts",
       "default": "./src/projectFaviconCache.ts"
     },
+    "./project-content-search": {
+      "types": "./src/projectContentSearch.ts",
+      "default": "./src/projectContentSearch.ts"
+    },
     "./user-message": {
       "types": "./src/userMessage.ts",
       "default": "./src/userMessage.ts"
@@ -135,6 +150,10 @@
     "./scheduled-task-webhook": {
       "types": "./src/scheduledTaskWebhook.ts",
       "default": "./src/scheduledTaskWebhook.ts"
+    },
+    "./scheduled-task-send-mode": {
+      "types": "./src/scheduledTaskSendMode.ts",
+      "default": "./src/scheduledTaskSendMode.ts"
     },
     "./scheduled-task-time-zone": {
       "types": "./src/scheduledTaskTimeZone.ts",
@@ -360,6 +379,10 @@
       "types": "./src/state/usage.ts",
       "default": "./src/state/usage.ts"
     },
+    "./state/usage-selection": {
+      "types": "./src/state/usageSelection.ts",
+      "default": "./src/state/usageSelection.ts"
+    },
     "./state/usage-progress": {
       "types": "./src/state/usageProgress.ts",
       "default": "./src/state/usageProgress.ts"
@@ -379,6 +402,10 @@
     "./state/usage-access": {
       "types": "./src/state/usageAccess.ts",
       "default": "./src/state/usageAccess.ts"
+    },
+    "./state/client-state": {
+      "types": "./src/state/clientState.ts",
+      "default": "./src/state/clientState.ts"
     },
     "./state/shared-settings": {
       "types": "./src/state/sharedSettings.ts",
@@ -427,6 +454,10 @@
     "./state/workspace": {
       "types": "./src/state/workspace.ts",
       "default": "./src/state/workspace.ts"
+    },
+    "./thread-group-editor": {
+      "types": "./src/threadGroupEditor.ts",
+      "default": "./src/threadGroupEditor.ts"
     },
     "./state/thread-groups": {
       "types": "./src/state/threadGroups.ts",
@@ -544,6 +575,10 @@
       "types": "./src/work-log/threadFeed.ts",
       "default": "./src/work-log/threadFeed.ts"
     },
+    "./work-log/entry-icon": {
+      "types": "./src/work-log/entryIcon.ts",
+      "default": "./src/work-log/entryIcon.ts"
+    },
     "./work-log/presentation": {
       "types": "./src/work-log/presentation.ts",
       "default": "./src/work-log/presentation.ts"
@@ -559,6 +594,10 @@
     "./work-log/embedded-scripts": {
       "types": "./src/work-log/embeddedScripts.ts",
       "default": "./src/work-log/embeddedScripts.ts"
+    },
+    "./work-log/syntax-tokens": {
+      "types": "./src/work-log/syntaxTokens.ts",
+      "default": "./src/work-log/syntaxTokens.ts"
     },
     "./work-log/scroll-anchor": {
       "types": "./src/work-log/scrollAnchor.ts",
@@ -632,6 +671,62 @@
       "types": "./src/providerInstanceIds.ts",
       "default": "./src/providerInstanceIds.ts"
     },
+    "./composer-editor/rich-text": {
+      "types": "./src/composerEditor/richText.ts",
+      "default": "./src/composerEditor/richText.ts"
+    },
+    "./composer-editor/rich-text-doc": {
+      "types": "./src/composerEditor/richTextDoc.ts",
+      "default": "./src/composerEditor/richTextDoc.ts"
+    },
+    "./composer-editor/markdown-source": {
+      "types": "./src/composerEditor/markdownSource.ts",
+      "default": "./src/composerEditor/markdownSource.ts"
+    },
+    "./composer-editor/code-block": {
+      "types": "./src/composerEditor/codeBlock.ts",
+      "default": "./src/composerEditor/codeBlock.ts"
+    },
+    "./composer-editor/draft-history": {
+      "types": "./src/composerEditor/draftHistory.ts",
+      "default": "./src/composerEditor/draftHistory.ts"
+    },
+    "./composer-editor/draft-history-cache": {
+      "types": "./src/composerEditor/draftHistoryCache.ts",
+      "default": "./src/composerEditor/draftHistoryCache.ts"
+    },
+    "./composer-editor/undo-grouping": {
+      "types": "./src/composerEditor/undoGrouping.ts",
+      "default": "./src/composerEditor/undoGrouping.ts"
+    },
+    "./composer-editor/text-direction": {
+      "types": "./src/composerEditor/textDirection.ts",
+      "default": "./src/composerEditor/textDirection.ts"
+    },
+    "./composer-editor/list-continuation": {
+      "types": "./src/composerEditor/listContinuation.ts",
+      "default": "./src/composerEditor/listContinuation.ts"
+    },
+    "./composer-editor/mentions": {
+      "types": "./src/composerEditor/mentions.ts",
+      "default": "./src/composerEditor/mentions.ts"
+    },
+    "./composer-editor/inline-context-references": {
+      "types": "./src/composerEditor/inlineContextReferences.ts",
+      "default": "./src/composerEditor/inlineContextReferences.ts"
+    },
+    "./composer-editor/selection": {
+      "types": "./src/composerEditor/selection.ts",
+      "default": "./src/composerEditor/selection.ts"
+    },
+    "./composer-editor/attachment-insertion": {
+      "types": "./src/composerEditor/attachmentInsertion.ts",
+      "default": "./src/composerEditor/attachmentInsertion.ts"
+    },
+    "./composer-editor/markdown-math": {
+      "types": "./src/composerEditor/markdownMath.ts",
+      "default": "./src/composerEditor/markdownMath.ts"
+    },
     "./connection/releaseCompatibility": "./src/connection/releaseCompatibility.ts",
     "./state/git-actions": {
       "types": "./src/state/gitActions.ts",
@@ -651,10 +746,25 @@
     "@t3tools/provider-core": "workspace:*",
     "@t3tools/provider-pi": "workspace:*",
     "@t3tools/shared": "workspace:*",
+    "@tiptap/core": "^3.31.3",
+    "@tiptap/extension-blockquote": "^3.31.3",
+    "@tiptap/extension-bold": "^3.31.3",
+    "@tiptap/extension-code": "^3.31.3",
+    "@tiptap/extension-code-block": "^3.31.3",
+    "@tiptap/extension-heading": "^3.31.3",
+    "@tiptap/extension-horizontal-rule": "^3.31.3",
+    "@tiptap/extension-italic": "^3.31.3",
+    "@tiptap/extension-list": "^3.31.3",
+    "@tiptap/extension-strike": "^3.31.3",
+    "@tiptap/extension-task-item": "^3.31.3",
+    "@tiptap/extension-task-list": "^3.31.3",
+    "@tiptap/pm": "^3.31.3",
     "@zip.js/zip.js": "2.25.0",
     "effect": "catalog:",
-    "gt-i18n": "2.0.0-samsara.15",
+    "emoji-regex": "10.6.0",
+    "gt-i18n": "12.0.0-samsara.21",
     "jszip": "3.10.1",
+    "lucide": "0.564.0",
     "three": "0.180.0",
     "unbash": "^5.0.0"
   },

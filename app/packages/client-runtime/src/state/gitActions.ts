@@ -1,5 +1,5 @@
 import type { M } from "gt-i18n";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type {
   GitRunStackedActionInput,
   GitStackedAction,
@@ -44,7 +44,7 @@ export function buildMenuItems(
   gitStatus: VcsStatusResult | null,
   isBusy: boolean,
   hasOriginRemote = true,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): GitActionMenuItem[] {
   if (!gitStatus) return [];
   const canPush =
@@ -79,7 +79,7 @@ export function resolveQuickAction(
   isBusy: boolean,
   isDefaultBranch = false,
   hasOriginRemote = true,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): GitQuickAction {
   if (isBusy)
     return {
@@ -150,7 +150,7 @@ export function getGitActionDisabledReason(
     isBusy: boolean;
     hasOriginRemote: boolean;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   const { item, gitStatus, isBusy, hasOriginRemote } = input;
   if (!item.disabled) return null;
@@ -205,7 +205,7 @@ export function resolveDefaultBranchActionDialogCopy(
     branchName: string;
     includesCommit: boolean;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): DefaultBranchActionDialogCopy {
   const branch = input.branchName;
   if (input.includesCommit) {

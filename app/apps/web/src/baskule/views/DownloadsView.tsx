@@ -1,4 +1,4 @@
-import { m as resolveMessage } from "../../i18n/messages";
+import { m as resolveMessage } from "../messages";
 import { msg, useMessages } from "gt-react";
 
 // baskule: Settings → Desktop app: apps for the running release, connecting a

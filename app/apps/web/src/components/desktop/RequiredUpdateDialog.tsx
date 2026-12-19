@@ -1,7 +1,6 @@
-import { m as resolveMessage } from "../../i18n/messages";
-import { msg } from "gt-react";
-
-import { type DesktopBridge, managedUpdatesDenial } from "@t3tools/contracts";
+import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
+import type { DesktopBridge } from "@t3tools/contracts";
+import { msg, useMessages, type M } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -14,6 +13,7 @@ import {
   type ReportLocalUpdateError,
 } from "../desktopUpdate.actions";
 import {
+  getDesktopUpdateDownloadedVersion,
   getDesktopUpdateReleaseHistoryUrl,
   type RequiredUpdateView,
   resolveRequiredUpdateView,
@@ -31,9 +31,9 @@ import {
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 
-function installationName(bridge: DesktopBridge | undefined): string {
+function installationName(bridge: DesktopBridge | undefined, m: M): string {
   const origin = bridge?.getBaskuleServer?.();
-  if (!origin) return resolveMessage(msg("This installation"));
+  if (!origin) return m(msg("This installation"));
   try {
     return new URL(origin).host;
   } catch {
@@ -41,27 +41,23 @@ function installationName(bridge: DesktopBridge | undefined): string {
   }
 }
 
-function viewDetail(view: RequiredUpdateView, requiredVersion: string): string | null {
+function viewDetail(view: RequiredUpdateView, requiredVersion: string, m: M): string | null {
   switch (view.kind) {
     case "managed":
-      return resolveMessage(
+      return m(
         msg`${{ policy: view.detail }} Ask your administrator to update Baskule to ${{ version: requiredVersion }}.`,
       );
     case "manual":
-      return resolveMessage(
+      return m(
         msg`${{
-          reason:
-            view.detail ??
-            resolveMessage(msg("Automatic updates are not available in this build.")),
+          reason: view.detail ?? m(msg("Automatic updates are not available in this build.")),
         }} Download Baskule ${{ version: requiredVersion }} or newer from the releases page.`,
       );
     case "checking":
-      return resolveMessage(msg("Looking for a compatible update…"));
+      return m(msg("Looking for a compatible update…"));
     case "retry":
       return view.error === null
-        ? resolveMessage(
-            msg("No compatible update has been found yet. Check again or use the releases page."),
-          )
+        ? m(msg("No compatible update has been found yet. Check again or use the releases page."))
         : null;
     case "downloading":
     case "update":
@@ -77,9 +73,10 @@ interface UpdateAttempt {
 
 /** Blocks the app while it is older than its installation allows, and updates it in one step. */
 export function RequiredUpdateDialog() {
+  const m = useMessages();
   const state = useDesktopUpdateState();
   // The desktop updates this machine, whose policy the primary environment reports.
-  const view = resolveRequiredUpdateView(state, managedUpdatesDenial(usePrimaryManagedPolicy()));
+  const view = resolveRequiredUpdateView(state, managedUpdatesDenial(usePrimaryManagedPolicy(), m));
   const [attempt, setAttempt] = useState<UpdateAttempt | null>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
   const [seenState, setSeenState] = useState(state);
@@ -100,7 +97,7 @@ export function RequiredUpdateDialog() {
   const requiredVersion = state.requiredVersion;
   const bridge = window.desktopBridge;
   const error = attempt?.error ?? ("error" in view ? view.error : null);
-  const detail = viewDetail(view, requiredVersion);
+  const detail = viewDetail(view, requiredVersion, m);
 
   const runAction = async () => {
     if (!bridge || pending !== null) return;
@@ -120,17 +117,18 @@ export function RequiredUpdateDialog() {
     if (view.kind === "retry") {
       await checkLocalUpdate(bridge, { reportError });
     } else if (view.kind === "update") {
-      const downloaded =
-        view.action === "install" ||
-        (await downloadLocalUpdate(bridge, {
-          notifyDownloaded: false,
-          reportError,
-          reportRefused: true,
-        }));
-      if (downloaded) {
+      const version =
+        view.action === "install"
+          ? getDesktopUpdateDownloadedVersion(state)
+          : await downloadLocalUpdate(bridge, {
+              notifyDownloaded: false,
+              reportError,
+              reportRefused: true,
+            });
+      if (version !== null) {
         // An install that starts quits the app, so its call only returns to report a failure.
         finish("restarting");
-        if (await installLocalUpdate(bridge, { reportError, reportRefused: true })) return;
+        if (await installLocalUpdate(bridge, version, { reportError, reportRefused: true })) return;
       }
     }
     finish("done");
@@ -141,27 +139,25 @@ export function RequiredUpdateDialog() {
 
   const primary =
     pending === "restarting"
-      ? { label: resolveMessage(msg("Restarting…")), busy: true, run: null }
+      ? { label: m(msg("Restarting…")), busy: true, run: null }
       : view.kind === "update"
-        ? { label: resolveMessage(msg("Update and restart")), busy: pending !== null, run }
+        ? { label: m(msg("Update and restart")), busy: pending !== null, run }
         : view.kind === "downloading"
           ? {
               label:
                 view.percent === null
-                  ? resolveMessage(msg("Downloading update…"))
-                  : resolveMessage(
-                      msg`Downloading update (${{ percent: Math.floor(view.percent) }}%)`,
-                    ),
+                  ? m(msg("Downloading update…"))
+                  : m(msg`Downloading update (${{ percent: Math.floor(view.percent) }}%)`),
               busy: true,
               run: null,
             }
           : view.kind === "checking"
-            ? { label: resolveMessage(msg("Checking for updates…")), busy: true, run: null }
+            ? { label: m(msg("Checking for updates…")), busy: true, run: null }
             : view.kind === "retry"
-              ? { label: resolveMessage(msg("Check again")), busy: pending !== null, run }
+              ? { label: m(msg("Check again")), busy: pending !== null, run }
               : view.kind === "manual"
                 ? {
-                    label: resolveMessage(msg("Open releases page")),
+                    label: m(msg("Open releases page")),
                     busy: false,
                     run: openReleases,
                   }
@@ -171,10 +167,10 @@ export function RequiredUpdateDialog() {
     <AlertDialog open>
       <AlertDialogPopup className="sm:max-w-xl" initialFocus={primaryRef}>
         <AlertDialogHeader>
-          <AlertDialogTitle>{resolveMessage(msg("Update required"))}</AlertDialogTitle>
+          <AlertDialogTitle>{m(msg("Update required"))}</AlertDialogTitle>
           <AlertDialogDescription>
-            {resolveMessage(
-              msg`${{ installation: installationName(bridge) }} requires Baskule ${{ requiredVersion }} or newer. This app is version ${{ currentVersion: state.currentVersion }}.`,
+            {m(
+              msg`${{ installation: installationName(bridge, m) }} requires Baskule ${{ requiredVersion }} or newer. This app is version ${{ currentVersion: state.currentVersion }}.`,
             )}
           </AlertDialogDescription>
           {detail === null ? null : <p className="text-muted-foreground text-sm">{detail}</p>}
@@ -192,12 +188,12 @@ export function RequiredUpdateDialog() {
               variant="ghost"
               onClick={() => window.location.assign("/login?server=1")}
             >
-              {resolveMessage(msg("Connect to another server"))}
+              {m(msg("Connect to another server"))}
             </Button>
           ) : null}
           {view.kind === "retry" ? (
             <Button variant="outline" onClick={openReleases}>
-              {resolveMessage(msg("Open releases page"))}
+              {m(msg("Open releases page"))}
             </Button>
           ) : null}
           {primary === null ? null : (

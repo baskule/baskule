@@ -71,7 +71,7 @@ function isWhitespace(char: string): boolean {
 }
 
 /** A second slash or backslash makes the whole word a path, even when the caret precedes it. */
-export function isPathWord(
+function isPathWord(
   text: string,
   wordStart: number,
   cursor: number,
@@ -111,12 +111,16 @@ const SKILL_TRIGGER_PATTERN = new RegExp(
   "u",
 );
 
+// `:skill-name` expands a local skill into prompt text; `:` alone or before a letter, digit, `_` or `-`.
+const COLON_SKILL_TRIGGER_PATTERN = /^:(?=[\p{L}\p{N}_-]|$)(\S*)$/u;
+
 /** The skill trigger in a word, `null` for a money amount, or `undefined` when the word has none. */
-export function detectComposerSkillTrigger(token: string, tokenStart: number, cursor: number) {
-  const match = SKILL_TRIGGER_PATTERN.exec(token);
+function detectComposerSkillTrigger(token: string, tokenStart: number, cursor: number) {
+  const colonMatch = COLON_SKILL_TRIGGER_PATTERN.exec(token);
+  const match = colonMatch ?? SKILL_TRIGGER_PATTERN.exec(token);
   if (!match) return undefined;
   const query = match[1] ?? "";
-  if (isCurrencyAmountQuery(query)) return null;
+  if (!colonMatch && isCurrencyAmountQuery(query)) return null;
   return {
     kind: "skill" as const,
     query,
@@ -132,7 +136,7 @@ const PATH_TRIGGER_PATTERN = new RegExp(
   "u",
 );
 
-export function detectComposerPathTrigger(token: string, tokenStart: number, cursor: number) {
+function detectComposerPathTrigger(token: string, tokenStart: number, cursor: number) {
   const match = PATH_TRIGGER_PATTERN.exec(token);
   if (!match) return null;
   const query = match[1] ?? "";
@@ -144,6 +148,9 @@ export function detectComposerPathTrigger(token: string, tokenStart: number, cur
     rangeEnd: cursor,
   };
 }
+
+const WHITESPACE_SCAN_CHUNK = 1024;
+
 export function detectComposerTrigger(
   text: string,
   cursorInput: number,
@@ -152,6 +159,15 @@ export function detectComposerTrigger(
   const cursor = clampCursor(text, cursorInput);
   const wsCheck = isWhitespaceChar ?? isWhitespace;
   let tokenIdx = cursor - 1;
+  // Pasted blobs can be one huge word; skip whole whitespace-free chunks before the per-character scan.
+  if (!isWhitespaceChar) {
+    while (
+      tokenIdx >= WHITESPACE_SCAN_CHUNK - 1 &&
+      !/\s/.test(text.slice(tokenIdx - WHITESPACE_SCAN_CHUNK + 1, tokenIdx + 1))
+    ) {
+      tokenIdx -= WHITESPACE_SCAN_CHUNK;
+    }
+  }
   while (tokenIdx >= 0 && !wsCheck(text[tokenIdx] ?? "")) {
     tokenIdx -= 1;
   }
@@ -170,6 +186,14 @@ export function detectComposerTrigger(
   const skillTrigger = detectComposerSkillTrigger(token, tokenStart, cursor);
   if (skillTrigger !== undefined) return skillTrigger;
   return detectComposerPathTrigger(token, tokenStart, cursor);
+}
+
+/** Sending trims the message, so a trigger after only whitespace still starts it. */
+export function isTriggerAtPromptStart(
+  text: string,
+  trigger: Pick<ComposerTrigger, "rangeStart">,
+): boolean {
+  return text.slice(0, trigger.rangeStart).trim() === "";
 }
 
 export function replaceTextRange(
@@ -195,6 +219,10 @@ export function isSlashCommand(message: {
 /** `/clear` as the whole message arms a fresh session instead of sending. */
 export function isClearComposerCommand(text: string): boolean {
   return /^\/clear\s*$/i.test(text.trim());
+}
+
+export function isForkComposerCommand(text: string): boolean {
+  return text.trim().toLowerCase() === "/fork";
 }
 
 /** `/side [prompt]`, or its alias `/btw [prompt]`, as the whole message. */

@@ -1,5 +1,4 @@
-import { m as resolveMessage } from "../i18n/messages";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
@@ -165,7 +164,7 @@ export async function signInToBaskule(input: {
   if (serverUrl === null)
     throw new Api.BaskuleApiError(
       "network",
-      resolveMessage(msg("Enter the server address, e.g. https://baskule.example.com")),
+      (await getMessages())(msg("Enter the server address, e.g. https://baskule.example.com")),
     );
   await Api.fetchInstance(serverUrl);
   const token = await Api.signIn(serverUrl, input.email, input.password);
@@ -186,7 +185,7 @@ export async function connectAnonymously(serverUrl: string): Promise<void> {
   if ((await Api.fetchInstance(serverUrl)).authentication.mode !== "anonymous")
     throw new Api.BaskuleApiError(
       "server",
-      resolveMessage(msg("This installation requires sign-in.")),
+      (await getMessages())(msg("This installation requires sign-in.")),
     );
   await finishSignIn(serverUrl, "", expected);
 }
@@ -246,7 +245,7 @@ export async function changeBaskuleSessionPassword(input: {
       if (revision === expected && state === current) publish(next);
       throw new Api.BaskuleApiError(
         "server",
-        resolveMessage(
+        (await getMessages())(
           msg(
             "Password changed, but this phone could not save the new sign-in. Sign in again after restarting the app.",
           ),

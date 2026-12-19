@@ -1,6 +1,6 @@
-import { CommandId } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import {
+  CommandId,
   ContextTransferId,
   MessageId,
   type ModelSelection,
@@ -147,6 +147,69 @@ it.effect("starts a fork without the source thread's pending title regeneration"
 
     assert.isNull(result.targetThread.titleRegeneration);
     assert.deepEqual(sourceProjection.thread.titleRegeneration, titleRegeneration);
+  }),
+);
+
+it.effect("resets a fork's pin, snooze and settle state", () =>
+  Effect.gen(function* () {
+    const sourceThread: OrchestrationV2AppThread = {
+      ...makeSourceThread(),
+      lastSnoozeWakeAt: snoozedAt,
+      pinnedAt: snoozedAt,
+      pinOrderKey: "a0",
+      activeOrderKey: "a1",
+      autoSettleDisabledAt: snoozedAt,
+      pullRequests: [
+        {
+          host: "github.com",
+          repository: "acme/app",
+          number: 42,
+          url: "https://github.com/acme/app/pull/42",
+          source: "agent",
+          reviewTarget: true,
+          linkedAt: "2026-06-10T12:00:00.000Z",
+          snapshot: null,
+          stack: null,
+        },
+      ],
+      historyOrigin: "v1_import",
+      tags: ["private"],
+    };
+    const sourceRun = makeSourceRun("completed");
+    const result = yield* planFork(sourceRun, {
+      ...makeSourceProjection(sourceRun),
+      thread: sourceThread,
+    });
+
+    assert.isNull(result.targetThread.snoozedUntil);
+    assert.isNull(result.targetThread.snoozedAt);
+    assert.isNull(result.targetThread.lastSnoozeWakeAt);
+    assert.isNull(result.targetThread.pinnedAt);
+    assert.isNull(result.targetThread.pinOrderKey);
+    assert.isNull(result.targetThread.activeOrderKey);
+    assert.isNull(result.targetThread.autoSettleDisabledAt);
+    assert.equal(result.targetThread.pullRequests?.[0]?.number, 42);
+    assert.isUndefined(result.targetThread.pullRequests?.[0]?.reviewTarget);
+    assert.equal(result.targetThread.historyOrigin, "v1_import");
+    assert.deepEqual(result.targetThread.tags, ["private"]);
+    assert.equal(result.targetThread.projectId, sourceThread.projectId);
+    assert.equal(result.targetThread.providerInstanceId, sourceThread.providerInstanceId);
+    assert.deepEqual(result.targetThread.modelSelection, sourceThread.modelSelection);
+    assert.equal(result.targetThread.runtimeMode, sourceThread.runtimeMode);
+    assert.equal(result.targetThread.interactionMode, sourceThread.interactionMode);
+    assert.equal(result.targetThread.branch, sourceThread.branch);
+    assert.equal(result.targetThread.worktreePath, sourceThread.worktreePath);
+    assert.isNull(result.targetThread.activeProviderThreadId);
+    assert.deepEqual(result.targetThread.lineage, {
+      parentThreadId: sourceThreadId,
+      relationshipToParent: "fork",
+      rootThreadId: sourceThreadId,
+    });
+    assert.deepEqual(result.targetThread.forkedFrom, {
+      type: "run",
+      threadId: sourceThreadId,
+      runId: sourceRunId,
+    });
   }),
 );
 

@@ -8,25 +8,6 @@
     " è disponibile. Potrebbe contenere una correzione."
   ],
   "72dea87608e4858d": ["Aggiorna alla versione ", ["version"]],
-  "f5d6ce2d99bfd656": [
-    "Download della versione ",
-    ["version"],
-    ". T3 Code si riavvierà al termine."
-  ],
-  "0bd4046617777107": [
-    "Download della versione ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). T3 Code si riavvierà al termine."
-  ],
-  "bf2b26aeee1552f1": [
-    "La versione ",
-    ["version"],
-    " si è avviata correttamente su questo computer. Scaricala e installala per tornare a quella versione."
-  ],
-  "518893f91e445430": ["Scarica la versione ", ["version"]],
-  "60372d4553a730fd": "Scarica un’altra versione dalla pagina delle release.",
   "c53bda742e62e95f": "Apri le release",
   "d9798df2bfdb7606": "I criteri gestiti dalla tua organizzazione hanno impedito l’avvio di T3 Code. Invia i dettagli qui sotto al tuo amministratore IT.",
   "c92718b6fe31d19d": "Impossibile avviare T3 Code",
@@ -44,22 +25,6 @@
   "1d2cdba7f33a334f": "Impossibile avviare il backend WSL",
   "c3833e8fb4e7d79b": "T3 Code userà il backend Windows per potersi avviare. Dopo aver sistemato la distribuzione WSL, riattiva il backend WSL da Impostazioni > Condivisione e accesso.",
   "f2fcf18e12c0e62e": "Un altro server T3 Code, ad esempio il servizio in background, usa questa directory dati oppure è configurata una versione precedente del servizio. Arresta quel server o prova `t3 update`. Se il vecchio launcher non riesce ad aggiornarsi, esegui `t3 service uninstall` e, se vuoi, reinstalla il servizio con `t3 service install` da una CLI aggiornata. Usa `npx t3@latest` se `t3` manca o non è aggiornato e passa a ogni comando la directory dati del servizio con `--base-dir`. Poi riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarlo al server in esecuzione.",
-  "f8a451b31416092a": [
-    "Il servizio in background di T3 Code usa questa directory dati (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versione ",
-    ["version"],
-    "). Arrestalo con `t3 service uninstall`, indicando questa directory con `--base-dir`, poi riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarlo al server in esecuzione."
-  ],
-  "d330689bf4d09b3c": [
-    "Il servizio in background di T3 Code usa questa directory dati (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    "). Arrestalo con `t3 service uninstall`, indicando questa directory con `--base-dir`, poi riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarlo al server in esecuzione."
-  ],
   "57a607f86f2e172e": [
     "Un altro server T3 Code (ad esempio `t3 serve` o un server avviato tramite SSH) usa questa directory dati (PID ",
     ["pid"],
@@ -195,5 +160,54 @@
   "699e785bd8e7ccee": "Copia indirizzo email",
   "7b82ecc522028dbb": "Copia immagine",
   "a99041bf11de0677": "Configurazione desktop",
-  "4188ef53a7b02ef1": "Immagini"
+  "4188ef53a7b02ef1": "Immagini",
+  "a296e790f9a214aa": ["Passare a ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Il passaggio chiuderà ",
+    ["runningApp"],
+    ". I comandi nei terminali locali verranno interrotti, così come potrebbero esserlo gli agenti in esecuzione."
+  ],
+  "ca6445ddae9080f7": ["Passa a ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Impossibile passare a ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Controlla che l'app sia ancora installata e di avere l'autorizzazione per aprirla.",
+  "bc6141a0927f0417": [
+    ["runningApp"],
+    " si chiuderà dopo questo messaggio. Apri tu ",
+    ["requestedApp"],
+    " per continuare."
+  ],
+  "6c20f0e321c37953": ["Download di ", ["version"], " in corso."],
+  "c94fd55a1205c79a": ["Download di ", ["version"], " in corso (", ["percent"], "%)."],
+  "542df728e6d87def": "Controlla gli aggiornamenti nella pagina delle release.",
+  "1b72f23fba113a64": "Questa versione di T3 Code non supporta la cronologia delle migrazioni del database. Usa la build che ha scritto per ultima nel database o installa un aggiornamento compatibile.",
+  "4b99117c06a10209": ["Versione ", ["version"], ". Log: ", ["logDir"]],
+  "f0c0472d40ded9c8": [
+    "Un altro server di T3 Code, ad esempio il servizio in background, usa questa directory dei dati, oppure un servizio in background meno recente è configurato per usarla. Arresta quel server o prova `t3 update`. Se il launcher meno recente non può aggiornarsi, esegui `t3 service uninstall` e, se vuoi, reinstallalo con `t3 service install` da una CLI aggiornata. Usa `npx t3@latest` se `t3` manca o è obsoleto, e passa `",
+    ["flag"],
+    "` a ogni comando. Poi riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarti al server in esecuzione."
+  ],
+  "da633553704329ef": [
+    "Il servizio in background di T3 Code usa questa home di T3 (PID ",
+    ["pid"],
+    ", porta ",
+    ["port"],
+    ", versione ",
+    ["version"],
+    "). Arrestalo con `",
+    ["command"],
+    "` e riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarti al server in esecuzione."
+  ],
+  "8d2a42527fff502b": [
+    "Il servizio in background di T3 Code usa questa home di T3 (PID ",
+    ["pid"],
+    ", porta ",
+    ["port"],
+    "). Arrestalo con `",
+    ["command"],
+    "` e riapri T3 Code. Puoi anche impostare un T3CODE_HOME separato e associarti al server in esecuzione."
+  ],
+  "1cf3eda3c00343a1": "Se hai estratto un'AppImage, fai puntare il collegamento all'AppImage originale o installa il file .deb su Ubuntu o Debian. Se hai usato un gestore di pacchetti, aggiorna tramite quello.",
+  "c38ec1ad5100c82e": "Aggiornamento manuale necessario",
+  "50423d47fe8e463f": "Questa copia non può installare aggiornamenti. Esegui direttamente l'AppImage o installa il file .deb su Ubuntu o Debian.",
+  "9836bb67559ddebc": "Apri i download"
 }

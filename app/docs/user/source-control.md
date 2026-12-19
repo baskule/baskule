@@ -14,3 +14,13 @@ comparison includes all changes against its base. Restore still restores the com
 
 The local Diff pane's **Commits** source lists the newest 100 commits in the branch comparison.
 A merge commit shows its changes against its first parent.
+
+## Show Git actions
+
+Web and desktop hide **Git actions** by default, even after an update if you have no saved preference. To show the row, turn on **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**.
+
+Select **Cancel** during **Push** or **Commit & push** to stop the action. This keeps any completed commits and won't undo a push the remote already accepted.
+
+## Troubleshooting
+
+- **Background fetch or start from origin cannot authenticate, but `git fetch` works**: These fetches never prompt, so Baskule clears `GIT_ASKPASS` for them. If a helper that never opens a dialog or waits for input supplies your credentials, set `T3CODE_GIT_PRESERVE_ASKPASS=1` in the server's environment.

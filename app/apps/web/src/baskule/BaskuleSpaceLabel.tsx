@@ -11,6 +11,7 @@ export function BaskuleSpaceLabel({ environmentId }: { readonly environmentId: E
   if (space === null) return null;
   return (
     <span
+      data-broadcast-private
       className="max-w-16 shrink-0 truncate rounded-sm bg-sidebar-control-surface px-1 text-2xs leading-4 text-sidebar-muted-foreground"
       data-testid="baskule-chat-space"
     >

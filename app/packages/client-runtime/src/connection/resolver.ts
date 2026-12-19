@@ -179,10 +179,10 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
         }),
       ),
     );
-    if (!isBearerCredential(credential)) {
-      return yield* credentialMissingError(target.connectionId);
-    }
     if (profile.authorization === "front-session") {
+      if (!isBearerCredential(credential)) {
+        return yield* credentialMissingError(target.connectionId);
+      }
       // baskule: the front checks the session on every request and on the socket upgrade, so the
       // token goes in the Authorization header everywhere; no T3 token exchange or socket ticket.
       const socketUrl = environmentSocketUrl(profile.wsBaseUrl);
@@ -202,13 +202,21 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
         target,
       } satisfies PreparedConnection;
     }
-    const authorized = yield* remote.authorizeBearer({
-      expectedEnvironmentId: target.environmentId,
-      httpBaseUrl: profile.httpBaseUrl,
-      wsBaseUrl: profile.wsBaseUrl,
-      bearerToken: credential.token,
-      connectionMethod: "direct",
-    });
+    const authorized =
+      credential._tag === "DpopConnectionCredential"
+        ? yield* remote.authorizeDirectDpop({
+            expectedEnvironmentId: target.environmentId,
+            connectionId: credentialConnectionId(target.connectionId),
+            httpBaseUrl: profile.httpBaseUrl,
+            wsBaseUrl: profile.wsBaseUrl,
+          })
+        : yield* remote.authorizeBearer({
+            expectedEnvironmentId: target.environmentId,
+            httpBaseUrl: profile.httpBaseUrl,
+            wsBaseUrl: profile.wsBaseUrl,
+            bearerToken: credential.token,
+            connectionMethod: "direct",
+          });
     return {
       ...authorized,
       target,

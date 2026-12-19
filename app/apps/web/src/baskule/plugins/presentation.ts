@@ -1,4 +1,4 @@
-import { m as resolveMessage } from "../../i18n/messages";
+import { m as resolveMessage } from "../messages";
 import { msg } from "gt-react";
 // baskule: how plugins are named to people: categories, sources, sign-in needs and setup states,
 // in plain words, plus the catalog search.
