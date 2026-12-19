@@ -137,6 +137,14 @@ window, the agent summarizes it on its own and continues the turn. The thread
 shows a **Context compacted** divider at that point; there is nothing to send or
 confirm.
 
+## Commands and skills
+
+Type `/` for commands or `$` for skills from the selected environment.
+
+Type `:skill-name` to use the same skill picker as a text expander on web, desktop, or mobile. Choosing a local skill inserts its instructions into your draft, without the YAML metadata. Edit or remove the text before sending; the skill file stays available for reuse. Unreadable or truncated files leave your draft unchanged. Remote-only skills still use `$` invocation.
+
+- `/fork` opens a new thread with the conversation through the last completed agent reply.
+
 ## Goals
 
 When the selected model supports goals, send `/goal` followed by what "done" means, for example `/goal all tests in packages/api pass`. The agent keeps working across turns until it judges the goal met. The thread shows **Goal** while it works.

@@ -59,7 +59,7 @@ import {
   type ParamListBase,
 } from "@react-navigation/native";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { type M, msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -68,13 +68,12 @@ import * as Cause from "effect/Cause";
 import * as Order from "effect/Order";
 import { AsyncResult } from "effect/reactivity";
 import { cn } from "../../lib/cn";
-import { m } from "../../i18n/messages";
 import { useProjects, useServerConfigs, waitForProject } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession, useEnvironmentScope, readEnvironmentScope } from "../../state/session";
-import { useEnvironmentPresentation } from "../../state/presentation";
+import { useEnvironmentConnection } from "../../state/presentation";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
@@ -143,7 +142,7 @@ function platformFromOs(os: string | null | undefined): string {
   return "";
 }
 
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, m: M): string {
   return error instanceof Error && errorDisplayMessage(error, m) !== null
     ? (errorDisplayMessage(error, m) ?? error.message)
     : m(msg("An error occurred."));
@@ -765,6 +764,7 @@ async function draftWithPrompt(
 }
 
 function useOpenExistingProject(environment: EnvironmentOption | null) {
+  const m = useMessages();
   const openNewTaskDraft = useOpenNewTaskDraft();
   const updateProject = useAtomCommand(projectEnvironment.update, {
     label: "project unarchive",
@@ -825,6 +825,7 @@ function useOpenExistingProject(environment: EnvironmentOption | null) {
 }
 
 function useCreateProject(environment: EnvironmentOption | null) {
+  const m = useMessages();
   const openNewTaskDraft = useOpenNewTaskDraft();
   const navigation = useNavigation();
   const createProject = useAtomCommand(projectEnvironment.create, { reportFailure: false });
@@ -967,11 +968,11 @@ function FolderBrowser(props: {
   const fileAccessSession = useEnvironmentQuery(
     environmentSession.sessionStateAtom(props.environment.environmentId),
   );
-  const fileEnvironment = useEnvironmentPresentation(props.environment.environmentId);
+  const fileEnvironment = useEnvironmentConnection(props.environment.environmentId);
   const fileAccess = resolveFilesystemReadAccess(
     {
       isCatalogReady: fileEnvironment.isReady,
-      connection: fileEnvironment.presentation?.connection ?? null,
+      connection: fileEnvironment.connection,
       session: fileAccessSession.data,
       sessionError: fileAccessSession.error,
     },
@@ -1086,6 +1087,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
   const [error, setError] = useState<string | null>(null);
   const trimmedName = name.trim();
   const gt = useGT();
+  const m = useMessages();
   const pathPreview =
     environment?.newProjectsRoot != null
       ? getNewProjectPathPreview(environment.newProjectsRoot, trimmedName)
@@ -1143,7 +1145,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
     if (AsyncResult.isFailure(result)) {
       submittingRef.current = false;
       setIsSubmitting(false);
-      setError(errorMessage(Cause.squash(result.cause)));
+      setError(errorMessage(Cause.squash(result.cause), m));
       return;
     }
     const { projectId, commitError } = result.value;
@@ -1267,6 +1269,7 @@ export function AddProjectLocalFolderScreen(props: {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const gt = useGT();
+  const m = useMessages();
 
   const submitPath = async () => {
     if (!environment || !canCreateProject || isBrowseNavigating || isSubmitting) return;
@@ -1296,7 +1299,7 @@ export function AddProjectLocalFolderScreen(props: {
       });
       setIsSubmitting(false);
       if (AsyncResult.isFailure(result)) {
-        setError(errorMessage(Cause.squash(result.cause)));
+        setError(errorMessage(Cause.squash(result.cause), m));
       } else if (navigation.isFocused()) {
         navigation.goBack();
       }
@@ -1308,7 +1311,7 @@ export function AddProjectLocalFolderScreen(props: {
       : resolved.path;
     const result = await createProject(resolved.path, originRoute, lookupPath);
     if (result && AsyncResult.isFailure(result)) {
-      setError(errorMessage(Cause.squash(result.cause)));
+      setError(errorMessage(Cause.squash(result.cause), m));
     }
     setIsSubmitting(false);
   };
@@ -1402,6 +1405,7 @@ export function AddProjectDestinationScreen(props: {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const gt = useGT();
+  const m = useMessages();
 
   const submitPath = async () => {
     if (
@@ -1451,7 +1455,7 @@ export function AddProjectDestinationScreen(props: {
       },
     });
     if (AsyncResult.isFailure(startResult)) {
-      setError(errorMessage(Cause.squash(startResult.cause)));
+      setError(errorMessage(Cause.squash(startResult.cause), m));
     } else {
       const { projectId } = startResult.value;
       // Wait for the create event; the client store otherwise falls back to the project picker and loses clone controls.

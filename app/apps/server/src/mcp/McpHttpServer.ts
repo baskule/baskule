@@ -64,7 +64,7 @@ import {
   MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH,
   MAX_TOOL_OUTPUT_IMAGES,
 } from "@t3tools/shared/toolOutput";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { resolveT3McpToolId, type T3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   CODEX_DIRECT_ONLY_T3_TOOL_SET,
@@ -1455,9 +1455,20 @@ export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, 
     Layer.provide(McpToolAccess.HandlersLayer.layer(handlers)),
   );
 
+/** A served tool without work-log copy in `T3_MCP_TOOLS` fails to compile here. */
+type RequirePresentation<Tools> = [Exclude<keyof Tools & string, T3McpToolId>] extends [never]
+  ? unknown
+  : { readonly missingT3McpToolPresentation: Exclude<keyof Tools & string, T3McpToolId> };
+
+/** Registers one of T3's own toolkits. */
+const servedToolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, RX>(
+  toolkit: Toolkit.Toolkit<Tools>,
+  handlers: McpToolAccess.HandlersLayer<Tools, EX, RX> & RequirePresentation<Tools>,
+) => toolkitRegistration(toolkit, handlers);
+
 const imageToolRegistration = <Tools extends Record<string, Tool.Any>, A, E, R, EX, RX>(
   register: Effect.Effect<A, E, R>,
-  handlers: McpToolAccess.HandlersLayer<Tools, EX, RX>,
+  handlers: McpToolAccess.HandlersLayer<Tools, EX, RX> & RequirePresentation<Tools>,
 ) =>
   Layer.effectDiscard(
     registerNowOrOnFirstRequest(
@@ -1466,11 +1477,11 @@ const imageToolRegistration = <Tools extends Record<string, Tool.Any>, A, E, R, 
   ).pipe(Layer.provide(McpToolAccess.HandlersLayer.layer(handlers)));
 
 export const layerHtmlToolkit = Layer.mergeAll(
-  toolkitRegistration(HtmlRenderToolkit, HtmlHandlers.layerRender),
+  servedToolkitRegistration(HtmlRenderToolkit, HtmlHandlers.layerRender),
   imageToolRegistration(registerHtmlPreview(), HtmlHandlers.layerPreview),
 ).pipe(Layer.provide(HtmlRender.layer));
 
-const layerPreviewStandardToolkitRegistration = toolkitRegistration(
+const layerPreviewStandardToolkitRegistration = servedToolkitRegistration(
   PreviewStandardToolkit,
   PreviewHandlers.layerStandard,
 );
@@ -1485,42 +1496,42 @@ export const layerPreviewToolkit = Layer.mergeAll(
   layerPreviewSnapshotRegistration,
 );
 
-export const layerOrchestratorToolkit = toolkitRegistration(
+export const layerOrchestratorToolkit = servedToolkitRegistration(
   OrchestratorToolkit,
   OrchestratorHandlers.layer,
 ).pipe(Layer.provide(OrchestratorMcpService.layer), Layer.provide(ThreadMetadataMcpService.layer));
 
-export const layerThreadToolkit = toolkitRegistration(ThreadToolkit, ThreadHandlers.layer);
+export const layerThreadToolkit = servedToolkitRegistration(ThreadToolkit, ThreadHandlers.layer);
 
-export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
+export const layerMessageToolkit = servedToolkitRegistration(MessageToolkit, MessageHandlers.layer);
 
-const layerWorktreeToolkitRegistration = toolkitRegistration(
+const layerWorktreeToolkitRegistration = servedToolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
 ).pipe(Layer.provide(WorktreeMcpService.layer));
 
-const layerPreviewControlsRegistration = toolkitRegistration(
+const layerPreviewControlsRegistration = servedToolkitRegistration(
   PreviewControlsToolkit,
   PreviewControlsHandlers.layer,
 );
 
-const layerEnvironmentToolkit = toolkitRegistration(
+const layerEnvironmentToolkit = servedToolkitRegistration(
   EnvironmentToolkit,
   EnvironmentHandlers.layer,
 ).pipe(Layer.provide(ThreadCommandExecutor.layer));
 
-const layerThemeToolkit = toolkitRegistration(ThemeToolkit, ThemeHandlers.layer).pipe(
+const layerThemeToolkit = servedToolkitRegistration(ThemeToolkit, ThemeHandlers.layer).pipe(
   Layer.provide(ThreadCommandExecutor.layer),
 );
 
-const layerProjectRegistration = toolkitRegistration(ProjectToolkit, ProjectHandlers.layer);
+const layerProjectRegistration = servedToolkitRegistration(ProjectToolkit, ProjectHandlers.layer);
 
-export const layerAttachmentToolkit = toolkitRegistration(
+export const layerAttachmentToolkit = servedToolkitRegistration(
   AttachmentToolkit,
   AttachmentHandlers.layer,
 ).pipe(Layer.provide(PendingUploadOwners.layer));
 
-const layerDeviceStandardToolkitRegistration = toolkitRegistration(
+const layerDeviceStandardToolkitRegistration = servedToolkitRegistration(
   DeviceStandardToolkit,
   DeviceHandlers.layerStandard,
 );
@@ -1621,6 +1632,23 @@ const layerToolExposure = Layer.effect(
 const isMcpInternalError = Schema.is(McpSchema.InternalError);
 
 /**
+ * agy requires a display-only `toolSummary` on every MCP call and models copy it into the
+ * proxied arguments, where the target tool's strict argument check would reject the call.
+ */
+const withoutUndeclaredToolSummary = (
+  args: Record<string, unknown>,
+  inputSchema: unknown,
+): Record<string, unknown> => {
+  if (!("toolSummary" in args)) return args;
+  const properties = Predicate.isObject(inputSchema)
+    ? (inputSchema as { readonly properties?: unknown }).properties
+    : undefined;
+  if (Predicate.isObject(properties) && "toolSummary" in properties) return args;
+  const { toolSummary: _toolSummary, ...rest } = args;
+  return rest;
+};
+
+/**
  * Runs a deferred T3 MCP tool by name for ACP harnesses that freeze their tool list
  * per turn. Registered directly on `McpServer` so image results pass through intact.
  */
@@ -1702,7 +1730,10 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
         return server
           .callTool({
             name,
-            arguments: (rawArgs as Record<string, unknown> | undefined) ?? {},
+            arguments: withoutUndeclaredToolSummary(
+              (rawArgs as Record<string, unknown> | undefined) ?? {},
+              server.tools.find((candidate) => candidate.tool.name === name)?.tool.inputSchema,
+            ),
           })
           .pipe(
             Effect.provideService(McpSchema.McpServerClient, client),
@@ -1779,7 +1810,7 @@ const layerDeferredListing = McpServer.visibility(
 
 /** Outside layerTools: the clients its budget measures never list `tool_search` or `tool_call`. */
 export const layerToolSearch = Layer.mergeAll(
-  toolkitRegistration(ToolSearchToolkit, ToolSearchHandlers.layer),
+  servedToolkitRegistration(ToolSearchToolkit, ToolSearchHandlers.layer),
   Layer.effectDiscard(registerToolCall()),
   layerDeferredListing,
 ).pipe(Layer.provide(layerToolExposure));

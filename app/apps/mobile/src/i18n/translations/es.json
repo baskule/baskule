@@ -2803,7 +2803,7 @@
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' supera el límite de adjuntos de ", ["size"], "."],
   "2cab5cc58b8bf952": "No se han comprobado las versiones de las herramientas del dispositivo.",
-  "faf9a54c3da0cfa0": "Device hub",
+  "faf9a54c3da0cfa0": "Centro de dispositivos",
   "dd60f32ec278b01d": "Herramientas del agente",
   "59d37f458cb2ba37": "ninguna",
   "6953d289ea04ff15": [
@@ -3476,7 +3476,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " y ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " y ", ["last"]],
   "645318050ff9cf71": "Razonamiento",
   "fa44b4c161a9e427": ["Razonamiento (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -5671,8 +5670,8 @@
   ],
   "44fbc9b9e268ad99": "Permite que Baskule se conecte a los servidores de Baskule en tu red local o tailnet.",
   "95e90f82274d3220": "Permite que Baskule guarde imágenes en tu fototeca.",
-  "43e3806625661237": "Permite que Baskule use tu micrófono para introducir texto con la voz.",
-  "7af6b85ea848509b": "Permite que Baskule use la cámara para escanear códigos QR de conexión y tomar fotos para adjuntar.",
+  "9c8143167a7e69ba": "Permite que Baskule use tu micrófono para la entrada de voz y la grabación de vídeo.",
+  "74b23c19d32fb9c7": "Permite que Baskule use tu cámara para escanear códigos QR de conexión y capturar fotos y vídeos para adjuntar.",
   "083d5ea0ddfdc86c": "No se pudo leer este archivo.",
   "5cc512fd5cc02f57": "El archivo local no está disponible.",
   "42c2b330d1501e1d": "El adjunto no está disponible.",
@@ -5825,6 +5824,7 @@
   "4cbc877d12a5a1c1": "No se pudo restaurar el mensaje sin enviar.",
   "ef1c884368ed50a4": "No se pudo enviar el mensaje.",
   "c47a7c5b9dbf582f": "No se pudo subir un adjunto.",
+  "fa9d61c506298dbe": "El checkout desde la forja ya no es compatible. Elige un espacio de trabajo antes de enviar este mensaje guardado.",
   "758c8f730c4e347f": "Los hilos archivados no pueden recibir mensajes. Desarchiva el hilo para enviar esto.",
   "464f5bbba5191b93": "No se pudieron cargar algunos mensajes en cola",
   "b46a3ef705cfc770": "Los registros ilegibles y los archivos adjuntos siguen guardados. Los demás mensajes se pueden seguir enviando.",
@@ -6081,7 +6081,7 @@
   "ed87d2a3b152b0c5": "Acercar",
   "d14a69aabac45068": "Alejar",
   "13db47aa5e216814": "Tamaño real",
-  "ff9b619c19ecf1ff": "Viewport",
+  "ff9b619c19ecf1ff": "Área visible",
   "c35491a5a08e8fa5": "Datos del sitio",
   "00e45eebc0b6d35f": "Borrar cookies",
   "00f4913d10205b85": "Borrar caché",
@@ -6597,11 +6597,10 @@
     "\" en los mensajes. Cambia la búsqueda para volver a intentarlo."
   ],
   "5b7a10450b9b39b8": "Sin resultados",
-  "a04456e59b763359": ["No hay conversaciones que coincidan con \"", ["searchQuery"], "\"."],
+  "18472ab165b6dce3": ["Ningún hilo coincide con \"", ["query"], "\"."],
   "87c3fe79f0297eb6": ["No hay chats que coincidan con «", ["searchQuery"], "»."],
   "f398cfc4acb7b80c": ["No hay hilos en ", ["name"]],
   "474b1f525959ccda": "Elige otro proyecto o crea una tarea nueva.",
-  "25bf8ef09a11e087": ["No hay conversaciones en ", ["selectedEnvironmentLabel"]],
   "ab2bc227a65b87d3": "Elige otro entorno o crea una tarea nueva.",
   "a407f0fdd134bd0a": ["No hay chats en ", ["selectedEnvironmentLabel"]],
   "af1ab56172741ca2": "Elige otro espacio o inicia un nuevo chat.",
@@ -6633,8 +6632,6 @@
     ["free"],
     " donde T3 Code guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."
   ],
-  "79c1175191d93fb9": "El trabajo espera una CPU libre la mayor parte del tiempo, así que los agentes y las compilaciones van lentos.",
-  "a6932d527b6e3772": "El trabajo espera la mayor parte del tiempo a lecturas y escrituras del disco, así que los agentes van lentos.",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -7463,6 +7460,7 @@
   "ee2a86b9e8fc959c": ["Conectar con ", ["provider"]],
   "19c9f7874920b6af": "Respuesta de la terminal",
   "589f0207741dde84": "Enviar respuesta",
+  "d2a1bf41151c3ed6": "Pega el código",
   "5124470f73c12ee5": "URL final de localhost",
   "667cfc8bcb7590ba": "Abrir la página de inicio de sesión",
   "46537f0d9f731ba8": "No se pudo abrir la página de inicio de sesión.",
@@ -7543,14 +7541,17 @@
   "064fe3bf831fc9ef": "Elige un proyecto de este entorno.",
   "8bd1402b84899998": "El espacio no está listo",
   "3631e327dd53905f": "Este espacio aún se está iniciando. Inténtalo de nuevo en un momento.",
-  "dd1bbc8d91f28cf0": "This environment is disconnected. Reconnect before saving.",
+  "dd1bbc8d91f28cf0": "Este entorno está desconectado. Vuelve a conectarlo antes de guardar.",
   "fb47caf7f17dd065": "Este espacio no está conectado. Inténtalo de nuevo cuando vuelva a estar en línea.",
   "54a91ff60df73f67": "Se ejecuta en",
-  "7bf80b0f25115d02": "Tarea",
+  "efdbd4ccb92477cc": "Espacio",
+  "d4edf5fdae30568c": "Tarea",
   "1381f649a54865d2": "Nombre",
   "fcfef3208e148d3c": "Revisar incidencias",
-  "5933fca88a9e6e44": "Contexto",
+  "0311ab4e64a48fbf": "Contexto",
+  "614cb7779d6932a5": "No hay proyectos disponibles",
   "c64ab020a8d1c210": "Modelo",
+  "a24d19fb446705f6": "No hay modelos disponibles",
   "2103f4975328c00d": "Cada ejecución inicia un hilo nuevo.",
   "afe23b12c7029da3": "Las ejecuciones continúan una misma conversación. La primera ejecución inicia el hilo. Al eliminarlo también se elimina esta tarea.",
   "7727e51950850a6e": "Las ejecuciones continúan una misma conversación. Al eliminarla también se elimina esta tarea.",
@@ -7775,7 +7776,6 @@
   "ccc1e5c173b087a2": "Barra lateral simple (agrupar por proyecto)",
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
-  "af6b4f3907152a1f": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Crea y edita los grupos en la web o en el escritorio.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
   "852caba091be79ab": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de T3 en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "bfe8496c33b2169d": "Compactación en segundo plano",
@@ -7970,7 +7970,7 @@
   "951f03c1893551ea": "proveedor",
   "b11b50911cfd025d": "agentes",
   "517bce632fda3004": "subagentes",
-  "362e364a5e90281f": "spacer",
+  "362e364a5e90281f": "espaciador",
   "543dbea675886ae9": "ocultar",
   "4b115c9985529af1": "altura de fila",
   "6bf89f76f3c14957": "pestañas",
@@ -8415,37 +8415,19 @@
       }
     ]
   ],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pregunta"],
+        "other": [["count"], " preguntas"]
+      }
+    ]
+  ],
   "14e81fc5c0d311d9": "Contraer la entrada del usuario",
   "3e6dabf84db3ba18": "Enviar respuestas",
   "fab1b6c87b210073": "Descartar sin responder",
-  "4a498d0b15b91d52": "Se necesita una respuesta del usuario",
-  "c13b0dcd28ab3056": {
-    "t": "Plural",
-    "i": 1,
-    "d": {
-      "b": {
-        "one": {
-          "t": "C2",
-          "i": 2,
-          "c": [
-            {
-              "i": 3,
-              "v": "v"
-            },
-            " pregunta"
-          ]
-        },
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " preguntas"
-        ]
-      },
-      "t": "p"
-    }
-  },
   "d6b5637818cf8693": "Selecciona todas las opciones que correspondan",
   "545e67cafc32dc6b": "Esta conexión no puede enviar respuestas.",
   "870b48c4ace8376f": ["Se canceló la clonación de ", ["name"]],
@@ -8473,13 +8455,6 @@
     ". Funciona por su cuenta y no acepta mensajes."
   ],
   "43d4ed1d0f0b2b36": "Abrir el principal",
-  "438a7cae358e3219": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " · Funciona por su cuenta"
-  ],
   "3c7d6219554ab7dc": "Demasiados adjuntos.",
   "ae12c2b2be63ee1b": "O escribe una respuesta personalizada",
   "68cefbce5ffdea09": ["Abrir ", ["host"]],
@@ -8521,10 +8496,7 @@
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "aa485acaeb072b16": "Arrastra para reordenar, fijar o resolver. Los cambios se guardan al soltar.",
   "c0ba1ec68e4e3faf": "Comando",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarea en segundo plano",
   "a3a757da09429992": "Trabajo en segundo plano",
-  "f23bdd9e60895d3b": ["Abrir el subagente ", ["label"]],
   "c3ae82e703d6e80b": "No hay nada ejecutándose en segundo plano.",
   "ea582287833b8fde": "Poner en cola",
   "0f9ee33c83dbc5da": "Redirigir ahora",
@@ -8696,6 +8668,7 @@
   "0bd50ddaa62021e1": "Commit, archivos, ramas",
   "2a2fa55f8a6965af": "Objetivo",
   "a49ef781dc54ea85": "Copiar objetivo",
+  "b647f53a6b1b9128": "Icono",
   "c5385a5c132bc69a": "¿Dejar de compartir?",
   "cbd275d81dc7eb35": "El invitado pierde el acceso y el enlace deja de funcionar.",
   "cf022fee5e77cd2f": "Dejar de compartir",
@@ -8796,6 +8769,7 @@
   "2ef0a0cae25e2ffd": "Cola en pausa",
   "62180f6d3648fd2f": "No hay mensajes esperando en esta cola.",
   "d506b798402041ab": "Enviar ahora",
+  "f3867dc4375508d8": "Chats laterales",
   "93588122692ad0be": "Abriendo hilo…",
   "9950fe1527269349": "Entorno no añadido",
   "1ff116090cdf42cb": "Añádelo para abrir este hilo.",
@@ -8818,8 +8792,6 @@
   "0487e070e5500e83": "Antiguo",
   "d034ec1ac1e1d7ae": "Oculto",
   "d4c37d2d4ca7393d": "No disponible",
-  "ec8d146a2c411dc1": ["Mostrar modelo: ", ["provider"], ", ", ["model"]],
-  "b574088365d63a31": ["Ocultar modelo: ", ["provider"], ", ", ["model"]],
   "228a4d50a9bcd113": ["Quitar de favoritos: ", ["provider"], ", ", ["model"]],
   "aa1e4aeb8bc13a5c": ["Añadir a favoritos: ", ["provider"], ", ", ["model"]],
   "fefa1d0b02f85541": [
@@ -8837,26 +8809,16 @@
   "de533f3b7a625f7b": "Modelo no disponible",
   "a7a253c5faa4cd0d": "Configura este proveedor en la web o el escritorio, o selecciona otro modelo.",
   "3affeaee1763fbcb": "Favoritos",
-  "7785b9c923092c58": "Modo de ejecución",
-  "eb063890f20c2cbb": "Catálogo",
-  "a146ee1d9ef69ff7": "Gestionar modelos ocultos",
   "645c4ef157beeaf7": "No se pudieron actualizar los modelos",
+  "7c8d8879807f87f4": "Mostrar menos",
+  "31339673e5f0d894": "Mostrar más",
   "7aad45683a1c4096": "No hay modelos favoritos",
   "64f1aeaf473ec492": "No hay modelos coincidentes",
   "d6fc8b1c41dc890e": "No hay modelos disponibles",
   "c5d0d5f1f2266b17": "Buscar un modelo",
   "0a70d902051d79b2": "Borrar búsqueda de modelos",
   "cd31d4062208981f": "Todos los proveedores",
-  "fd0e3dabf28f6c06": "Ajustes del hilo",
-  "92482884b20a2264": "Cancelar ajustes del hilo",
-  "686ff5c5493e3e5b": "Filtros de modelos",
-  "056a7d2d40da10d3": "Solo favoritos",
-  "c1899370994a56c8": "Proveedor",
-  "3810eda57e4cf9bb": "Mostrar modelos antiguos",
-  "6981a79a41fb2188": "Guardar",
-  "58ca2fa0558f5710": "Hecho",
   "9102cb0042528fe0": "Modo de ejecución",
-  "44e006e05711cd76": "Opción",
   "7e1628e78b2e4870": "Opciones",
   "45c215da3febd92d": "Eliminar chat lateral",
   "33b3a991b631fde5": ["Abrir el chat lateral ", ["title"]],
@@ -9070,6 +9032,7 @@
     ]
   ],
   "a23adc330fb9a3a3": "Mostrar menos",
+  "c269e209043238c5": "Mostrar más",
   "2901319785f41e37": ["Descartar ", ["title"]],
   "70989c70aca57392": "Sin enviar",
   "6ca37631ec036fbf": "Abre el borrador en el cuadro de mensaje de la tarea nueva. Desliza a la izquierda para descartarlo.",
@@ -9113,7 +9076,6 @@
   "9fcf43f2644e7fe9": "Los proveedores compatibles aprueban las acciones rutinarias; los demás siguen preguntando.",
   "782f53e41d8cb118": "Acceso completo",
   "6420d1b544e25bc0": "Permite comandos y ediciones sin preguntar.",
-  "e42976095384db57": [["label"], ", ", ["summary"]],
   "ae34c537dfc5679e": "Agente gestionado por el proveedor",
   "3c857a9759c68dc6": "Regenerando…",
   "a63790d180d14271": "Regenerar título",
@@ -9191,6 +9153,7 @@
   "fc03ea4f0b8998b7": "Igual que /side",
   "1569c234ac53787a": "Iniciar una sesión nueva",
   "58340a699c9ec941": "Chat lateral",
+  "ee478f4526b4ca8f": "Hilo",
   "5763c826957910cf": "Se creó el chat lateral, pero no llegó a este dispositivo.",
   "e83195b8efce45d6": "El chat lateral ya no está disponible.",
   "9f2c6d51d49ab51c": "No se pudo definir el modo de permisos del chat lateral.",
@@ -9500,6 +9463,7 @@
   "76e9afff0ee7238b": "Actualizando el uso…",
   "ce252445ae0cc578": "Uso actualizado",
   "a271445be61b4592": "Filtrar entornos de uso",
+  "7bfe6d72241ff293": "Filtros",
   "85cec19205032d9a": "Uso",
   "7c77c69eb7aa0d05": "Conecta un entorno para ver el uso.",
   "9f69134e21a5865e": "Selecciona un entorno para ver el uso.",
@@ -9555,6 +9519,7 @@
     }
   ],
   "d1c32e217a2344a5": "Escaneando las transcripciones de los proveedores…",
+  "129a5cce3c991555": "Ninguna actividad coincide con estos filtros.",
   "49c4cd88ca4d260a": "No hay actividad en esta ventana.",
   "e530f384a0d19632": "Cancelar dictado",
   "a3edb5a4f8bb2dce": "Descartar el error de entrada de voz",
@@ -9851,5 +9816,262 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "8e13d7c081a05ceb": "Editar grupo",
+  "f18e7c514079a1a3": "Toca para hacer una foto o mantén pulsado para grabar un video con sonido",
+  "5941295d99a5750d": ["Esperas de E/S de disco en ", ["count"], " equipos"],
+  "761dcc4ab9495a43": "Esperas de E/S de disco",
+  "7a223883fd320bba": ["Esperas de E/S de disco en ", ["name"]],
+  "a2ef71d438eccb33": "Algunas tareas esperan a que se libere una CPU.",
+  "17fa2f20e4ca5c3f": "Algunas tareas esperan a que finalicen las lecturas o escrituras en disco.",
+  "48a6fa34da982072": "Permite el acceso al micrófono en Ajustes para grabar videos con sonido.",
+  "3d73d849ff490318": "Activar el dictado",
+  "d6515e16e908a762": "Tomar foto o grabar video",
+  "18617c48ad63b6fb": "Bifurcar desde la última respuesta",
+  "d168aa43f84324d6": "Comprobar el proyecto y la rama base",
+  "df402692553d8fd4": "Otra salida",
+  "127f416f5b8ac336": "macOS puede incluir los agentes locales y sus herramientas en el consumo de memoria de T3 Code.",
+  "0720c6a62e83b5b4": [
+    "Los agentes locales y sus herramientas usan unos ",
+    ["usage"],
+    ". macOS puede incluirlos en el consumo de memoria de T3 Code."
+  ],
+  "ae5217891f33d8de": "Acceso del agente 24 h",
+  "e2e8254c030c566c": "Oculto para el agente",
+  "9f218771174cc38d": "Monograma",
+  "e6923dd37872e51a": "Gris",
+  "f49d6ba6c406a5f7": "Rojo",
+  "0785d19a6f4077ec": "Naranja",
+  "a00d971844a867cc": "Ámbar",
+  "8c80d344438840fa": "Amarillo",
+  "8eb77e1d870796b9": "Lima",
+  "dc615616e350315f": "Verde",
+  "07002b88ac8fb6b8": "Esmeralda",
+  "262b629fedc268a3": "Verde azulado",
+  "40a5dc7485c8277f": "Cian",
+  "57e9fd618c72e663": "Celeste",
+  "6e7978865df6e703": "Azul",
+  "7994d267536a0f7b": "Índigo",
+  "f673f3346658d88e": "Violeta",
+  "36e77667a9ed5c1a": "Morado",
+  "9bd3a944bac22f40": "Fucsia",
+  "4650289399883fd1": "Rosa",
+  "24ad1d8afab5ea75": "Rosa palo",
+  "b4761d662bed1fc9": "No se puede bifurcar desde la última respuesta.",
+  "cb0cedce492117a7": "En caché",
+  "ece450a743ee54dc": [
+    "Esperándote · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3e1325a7c4923f84": "Te necesita",
+  "94d9357656f20c22": ["Esperándote · ", ["tasks"]],
+  "c28f422543af48ca": "Permitir siempre en este proyecto",
+  "5ef0f0c490befdec": ["Rechazado · ", ["label"]],
+  "dd7a0e610bf902ea": ["Detenido · ", ["label"]],
+  "9853fc48123a72bc": ["Error · ", ["label"]],
+  "07376fb60aafbb40": ["Rechazado · ", ["path"]],
+  "fab434b13ad60559": ["Detenido · ", ["path"]],
+  "ab679a5ba95bf9b2": ["No se pudo crear ", ["label"]],
+  "ff98175d9ea0ed3b": ["No se pudo editar ", ["label"]],
+  "2c35be7a859941f0": ["Creando ", ["label"]],
+  "be81ceabbb653b72": ["Editando ", ["label"]],
+  "0f8f5455c3cd666f": ["Se creó ", ["label"]],
+  "e33b2780c2056117": ["Se editó ", ["label"]],
+  "1fa5fc7da32a345d": "Open VSX devolvió detalles del tema con formato incorrecto.",
+  "c2e3c3c3b63ea680": "Open VSX tardó demasiado en responder.",
+  "027f403ccd41459f": "La búsqueda de Open VSX no está disponible ahora mismo.",
+  "4d61476f04edf4a9": "Open VSX devolvió una respuesta inesperadamente grande.",
+  "2e694fc04d46f45a": "Open VSX devolvió una respuesta ilegible.",
+  "84f1da06fe6a969e": "Open VSX devolvió una respuesta de búsqueda ilegible.",
+  "ec69f8d97868d1c4": "Los detalles del tema de Open VSX no están disponibles.",
+  "6319cbefc79efd83": "Open VSX devolvió una respuesta de detalles inesperadamente grande.",
+  "ebae9b409a1fa046": "Open VSX devolvió un manifiesto inesperadamente grande.",
+  "2d4b659296aa63ad": "Manifiesto de la extensión",
+  "f6984f01415c7949": "Open VSX devolvió detalles del tema ilegibles.",
+  "97bc0c1adce990b6": "Los detalles del tema de Open VSX no están disponibles ahora mismo.",
+  "b1af34ecfb358375": [["description"], " no es un JSON válido."],
+  "d7c1bbca6cd628f4": "La ruta del tema no es una ruta relativa segura del paquete.",
+  "ce1beeedeb1b46a6": "La ruta del tema sale del paquete de la extensión.",
+  "9c16b6c4dda2ddbd": "Ese paquete de extensión no tiene directorio ZIP.",
+  "8960d0b3fbb841c4": "Ese paquete de extensión tiene un directorio ZIP no válido.",
+  "037fb626ffb2a749": "Ese paquete de extensión tiene demasiados archivos.",
+  "71a445a24349db4f": "Ese paquete de extensión tiene metadatos ZIP64 no compatibles.",
+  "470973131e369710": "Ese paquete de extensión supera el límite seguro de importación al descomprimirse.",
+  "d433b9cbdfdd059a": "Ese paquete de extensión tiene una tasa de compresión insegura.",
+  "1c56b4b9364b22d4": ["Falta ", ["description"], " en el paquete de la extensión."],
+  "95745db4630ee73f": [["description"], " tiene metadatos de tamaño ilegibles."],
+  "9d8ceefbe758be27": [["description"], " es demasiado grande."],
+  "331d927b0401fd43": "Los includes del tema están anidados demasiado profundamente.",
+  "a9fea5530c531a91": "Los includes del tema contienen un ciclo.",
+  "fecee82bdd64ccc9": "Esa extensión hace referencia a demasiados archivos de tema.",
+  "91c6c1ad2a9d6a9c": "No se pudo descargar ese tema de Open VSX.",
+  "4af9ddcb8e34d86e": "Esa extensión de tema es demasiado grande para importarla de forma segura.",
+  "a70a730797ff0829": "Esa extensión de Open VSX no tiene un manifiesto legible.",
+  "1c63acc81dd47294": "El manifiesto de esa extensión de Open VSX es demasiado grande.",
+  "7f5db54c4b687546": "Esa extensión no contiene temas de color.",
+  "89d828d37f0323e9": "Esa extensión contiene demasiados temas de color para importarlos de forma segura.",
+  "75c450c2fa57ab13": "Ese tema de Open VSX no tiene una suma de comprobación legible.",
+  "0e3160abf579fbe3": "La respuesta de suma de comprobación de Open VSX no es válida.",
+  "d714ff16813afa89": "Ese tema de Open VSX tiene una suma de comprobación no válida.",
+  "5567f39cde88160b": "Ese tema de Open VSX no superó la comprobación de integridad.",
+  "4d514e1225a5edba": "No se pudo abrir ese paquete de extensión de Open VSX.",
+  "fa5e7cd6b78fa81f": "Ese paquete de extensión no coincide con el tema de Open VSX seleccionado.",
+  "db8f903a7fe7f4bc": "Ese paquete de extensión no coincide con la licencia que anuncia.",
+  "1e04834c2ea257b5": "Uno o más temas de color de esa extensión no se pudieron importar de forma segura.",
+  "c6b2ce032370ce8d": "Esa extensión no tiene temas de color compatibles.",
+  "ad2f325760285323": [
+    "El color de \"",
+    ["role"],
+    "\" debe ser un color CSS literal, como oklch(0.62 0.2 280)."
+  ],
+  "d5dfb268e502f3b3": "Los colores del tema deben ser objetos.",
+  "dd60a46ac888eaea": ["\"", ["role"], "\" no es un rol de color de tema compatible."],
+  "8a864eb35972718e": "Añade al menos un rol de color al archivo del tema.",
+  "e2d0451ba6d5d4b9": ["El \"", ["name"], "\" del tema debe ser un color CSS literal."],
+  "3dd8c94d9649c4fd": "Los archivos de tema deben contener un objeto JSON.",
+  "707881616f159f66": [
+    "Este archivo de tema usa una versión no compatible. Se esperaba ",
+    ["version"],
+    "."
+  ],
+  "5b6419104919e4c6": "Los archivos de tema necesitan un nombre (48 caracteres o menos).",
+  "fca3d4d32e9d71cf": "Los archivos de tema necesitan una apariencia \"light\" o \"dark\".",
+  "5333882d6c788a59": "Los archivos de tema necesitan un objeto colors.",
+  "0e8dde6012141c76": "Los id de tema solo pueden contener letras minúsculas, números y guiones.",
+  "3d51a008799623ef": ["El id de tema \"", ["id"], "\" está reservado."],
+  "1b5616c4e07395de": "Las colecciones de temas necesitan un id y una etiqueta válidos.",
+  "ba7d611583efec3f": ["El CSS del tema debe ser texto de ", ["max"], " caracteres o menos."],
+  "2824b01c94cdc642": "Las variantes del tema deben ser un objeto.",
+  "cae547f9f04e2b93": "Las variantes del tema solo pueden llamarse \"light\" o \"dark\".",
+  "52655ea85f8fb5ab": [
+    "Las variantes del tema no deben repetir la apariencia base \"",
+    ["appearance"],
+    "\"."
+  ],
+  "5a9071da109c45cb": "Ese archivo de tema no es un JSON válido.",
+  "891e0ec4c7b45484": "Tema de VS Code",
+  "a7bcc4ed3e4e3383": "Ese tema de VS Code no tiene el color \"editor.background\", así que no hay nada a partir de lo que crear una paleta.",
+  "9fe5d463353fda2c": "Copiar razonamiento",
+  "99787fcc8906b220": "Emoji",
+  "aa0df4eab06f5182": "Letras",
+  "9a471246c0b75e69": "Subagentes",
+  "9aea90dd2673afd1": "Ajustar la altura de la salida del comando",
+  "a97a2bca7216d622": "Abrir aprobación",
+  "820ab9da43259b4a": "Abrir pregunta",
+  "76d55f86413808ad": "Fondo con el color del grupo",
+  "016a8894ec3445da": "Desagrupar hilos",
+  "0d3c18666db35887": ["Acciones del grupo ", ["name"]],
+  "f5deed8066f7edd5": "Mover al grupo",
+  "56b266bf0bdd0a1c": "Añadir al grupo",
+  "f5abe37d221769d7": "Nuevo grupo…",
+  "78b96e6088c4cb45": "Quitar del grupo",
+  "e94e473de6830d10": "Grupo",
+  "a65290b28738cfdc": "No se pudo actualizar el grupo",
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo no se pudo actualizar"],
+        "other": [["count"], " hilos no se pudieron actualizar"]
+      }
+    ]
+  ],
+  "c2cb29128044e0d2": "Nuevo grupo",
+  "2cec26b48868bb17": "Crear",
+  "24f4b84c739c460f": ["¿Desagrupar ", ["name"], "?"],
+  "3399ff8d8652ca56": "Los hilos se quedan en sus listas actuales.",
+  "9f93cd2411723c4a": "Mantén pulsado un hilo. Elige «Más» → «Añadir al grupo» o, si ya está agrupado, «Más» → «Grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
+  "3842b7c563d94e76": "Mantén pulsado un hilo. En «Más» y luego «Organizar» si aparece, elige «Añadir al grupo» o «Mover al grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo"],
+        "other": [["shown"], " hilos"]
+      }
+    ]
+  ],
+  "3e9a8eef15d24479": "Muestra los hilos del grupo.",
+  "5de57696f3ecc2e5": "Oculta los hilos del grupo.",
+  "1055bdbfa8f7525f": "Los hilos de un grupo aparecen juntos, también entre proyectos y máquinas.",
+  "1d712cbfb1c36bc6": "Nombre del grupo",
+  "908656813038aaad": "Quitar icono",
+  "140118abcfb24271": "Grabando vídeo",
+  "551ac50634a4b00e": "Grabar vídeo",
+  "3191668c53a48a74": "Detener la grabación de vídeo",
+  "291741e84bb0c0fd": "Redimensionar imágenes adjuntas",
+  "602d54948e55dfc7": "Escala las imágenes adjuntas a un máximo de 2000px en el lado más largo. Desactívalo para conservar las dimensiones originales hasta 10 MB; algunos proveedores rechazan imágenes muy grandes en hilos largos.",
+  "4daec1de835dc173": "adjuntos",
+  "5af6e43fb2e80520": "redimensionar imágenes adjuntas",
+  "5875fe560386f2e8": "redimensionamiento de imágenes",
+  "dc0b6c3b3e9d9c2c": "reducir escala",
+  "b871ee0fa3883270": "2000px",
+  "ff76abc4460e9be7": "resolución completa",
+  "d54b1c23533a3a4c": "tamaño original",
+  "bbf04c5214fca9bb": "Entrega",
+  "cb6e80b32c4159b4": "En cola",
+  "a49146194dd37d55": "Espera a que termine el turno actual y luego inicia un turno nuevo.",
+  "db00c929f2ff47c0": "Redirigir o iniciar",
+  "8f978068b714399f": "Redirige el turno actual cuando puede recibir nuevas instrucciones. Si no, funciona como «En cola», que inicia un turno nuevo cuando el hilo está inactivo.",
+  "eaf3beb8101eccd9": "Ninguna opción seleccionada",
+  "dea49c81fa97b424": "Las funciones de Labs no son estables",
+  "1e238b283c385d38": "Activa solo lo que quieras probar. Puedes desactivar cualquiera de ellas aquí más adelante.",
+  "2d4a87c5a5983b82": "Entendido",
+  "73620f3c287e81a6": "Todavía en desarrollo",
+  "0c4be7438a3bdded": "Estas funciones pueden cambiar o desaparecer en cualquier actualización.",
+  "7d2f836f6eff012a": "Pueden fallar",
+  "a5c40a364c408a84": "Algunas actúan sobre tus hilos y máquinas, así que espera algún que otro fallo.",
+  "d0a912f64f4ba86f": "Tú decides",
+  "a6a0b3a2fd82fcfe": "Deslizar del todo",
+  "53e02d9eaab60f5a": "Segundo botón",
+  "d3ce7a072d357cf3": "Acciones al deslizar",
+  "86542df2932ed704": "Al deslizar hasta el final se activa el primer botón. Posponer abre el selector de hora.",
+  "a244ed9424fae977": "Restablecer acciones al deslizar",
+  "2e7e31ce49484ffa": ["Abre el hilo. Desliza a la izquierda para ver ", ["actions"], "."],
+  "21b356f469c39669": "No leído",
+  "280f5129804c69ed": [["label"], " (opcional)"],
+  "025dcc42eb22e58a": "Abrir los hilos en tu último mensaje",
+  "3b2d9ef9d4799c03": "Abrir hilos",
+  "a4b4399b75cd2179": "Muestra tu último mensaje arriba con la respuesta debajo, en lugar de saltar al final.",
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Buscó herramientas de T3 ", ["count"], " vez"],
+        "other": ["Buscó herramientas de T3 ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó buscar herramientas de T3 ", ["count"], " vez"],
+        "other": ["Intentó buscar herramientas de T3 ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "0bbbf11cb77ddc50": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Buscó herramientas de T3",
+        "declined": "Se rechazó buscar herramientas de T3",
+        "failed": "No se pudieron buscar herramientas de T3",
+        "inProgress": "Buscando herramientas de T3",
+        "other": "Buscando herramientas de T3",
+        "stopped": "Se dejó de buscar herramientas de T3"
+      }
+    ]
+  ],
+  "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
+  "184a922d82984a2b": "Estas instrucciones de la habilidad harían que el mensaje fuera demasiado largo para enviarlo. Acorta el borrador o elige una habilidad más corta."
 }

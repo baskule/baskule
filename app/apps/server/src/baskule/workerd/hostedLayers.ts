@@ -25,6 +25,8 @@ export const layerProviderRegistry = Layer.effect(
       prepareUpdate: (ids) => Effect.flatMap(service, (s) => s.prepareUpdate(ids)),
       refreshAfterUpdate: (provider, id) =>
         Effect.flatMap(service, (s) => s.refreshAfterUpdate(provider, id)),
+      rescanWorkspace: (cwd) => Effect.flatMap(service, (s) => s.rescanWorkspace(cwd)),
+      preloadAdapter: (id) => Effect.flatMap(service, (s) => s.preloadAdapter(id)),
       refreshWorkspaceSnapshot: (input) =>
         Effect.flatMap(service, (s) => s.refreshWorkspaceSnapshot(input)),
       runtimeModeLimits: (input) => Effect.flatMap(service, (s) => s.runtimeModeLimits(input)),

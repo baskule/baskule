@@ -29,6 +29,7 @@ import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActi
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { deviceMicrophoneOrder } from "../voice-input/VoiceInputProvider";
 
 type MicrophonePermission = "checking" | "granted" | "ask" | "denied";
@@ -104,6 +105,8 @@ export function SettingsVoiceRouteScreen() {
   const session = useBaskuleSession();
   const insets = useSafeAreaInsets();
   const { permission, request: requestPermission } = useMicrophonePermission();
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
 
   return (
     <SettingsScreen title={gt`Voice`}>
@@ -114,6 +117,16 @@ export function SettingsVoiceRouteScreen() {
         contentContainerClassName="gap-3 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        <SettingsSection>
+          <SettingsSwitchRow
+            label={gt`Enable dictation`}
+            value={
+              !AsyncResult.isSuccess(preferences) || preferences.value.dictationEnabled !== false
+            }
+            disabled={!AsyncResult.isSuccess(preferences) || preferences.waiting}
+            onValueChange={(dictationEnabled) => void savePreferences({ dictationEnabled })}
+          />
+        </SettingsSection>
         {session.status === "signed-in" ? (
           <SettingsSection title={gt`Transcribe on`}>
             <View accessible className="bg-grouped-card">
@@ -207,6 +220,7 @@ export function SettingsVoiceAdvancedRouteScreen() {
     <SettingsScreen title={gt`Advanced`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName="gap-3 px-5 pt-4"

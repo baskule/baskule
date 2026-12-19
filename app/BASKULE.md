@@ -5,8 +5,8 @@ Keep `LICENSE` and third-party notices. [Source provenance](../source-provenance
 records the upstream source and licenses. The root [build guide](../docs/building.md)
 and [development workflow](../docs/development-workflow.md) cover the complete repository.
 
-Upstream base: T3 Code `v0.1.16` (`64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff`).
-The [stable release](https://github.com/pingdotgg/t3code/releases/tag/v0.1.16) was published on December 12, 2026.
+Upstream base: T3 Code `v0.1.17` (`7d83e0cad934e53da313b1e4e410695d9706669d`).
+The [stable release](https://github.com/pingdotgg/t3code/releases/tag/v0.1.17) was published on December 19, 2026.
 
 ## Build and run
 
@@ -75,8 +75,6 @@ policy disables Git RPCs and server-container terminals. Local-commit review req
 
 In a shared space, Escape stops only a run the reader started. Anyone allowed to operate the
 chat can still use the Stop button. Upstream's shortcut assumes one person per server.
-The composer also passes an unused Escape on, so the shortcut works while it is empty and focused; in v0.1.16
-the editor swallows the key.
 
 The per-space computer browser loads operator-provided unpacked extensions from
 `BASKULE_BROWSER_EXTENSIONS`. Its native viewers attach with the active space connection
@@ -85,8 +83,8 @@ and revoke streams and acquired files when the account or space changes.
 Baskule excludes linked environments and remote delegation, issue triage, port scanning,
 developer-server discovery, remote browser tunnels, port forwarding, Simlock pools, forge PR
 workflows, publishing and review UI, GitHub app sign-in, external secret providers, beta workflows,
-external MCP event feeds, agent feedback, custom desktop frontends, and T3 commercial plans and fleet
-channel switching.
+external MCP event feeds, agent feedback, custom desktop frontends, Home Screen widgets, voice notes sent
+to a model as audio, and T3 commercial plans and fleet channel switching.
 Generic native connection and pairing contracts remain available.
 
 Thread groups and background compaction are upstream Labs betas behind server settings, off by default.
@@ -98,8 +96,13 @@ are a Labs option on the device. They share the main window's account and spaces
 Uploads are limited to 100 MB. A Node server reached directly may accept files up to 2 GiB; spaces and
 servers behind front authentication never offer or accept that limit (`src/baskule/directUploads.ts`).
 Scheduled-task gate scripts run on the server host, so spaces refuse them and clients hide them there.
-Next-prompt suggestions need a provider that predicts them. Pi does not, so spaces turn the setting off
-and no client shows its control.
+Pi can suggest the next prompt on a Node server. Spaces turn the setting off and their embedded Pi ignores
+it, because each suggestion is a model call that no member asked for and no one is billed for.
+
+Pasted API keys become chips only on Node servers, where the agent can read the saved file. A space's agent
+runs on another computer, so spaces refuse `secrets.storePasted` and do not advertise it. Links opened from a
+terminal's `BROWSER` need a server terminal, which spaces do not have. Agents may rearrange sidebar rows
+through `t3_theme_set` on Node servers; spaces do not offer the theme tools, because the layout applies to everyone.
 
 Baskule's plugin installation and member permissions control hosted tools. The upstream MCP
 gateway and per-agent MCP server setup are excluded. Pi sessions receive credentials for Baskule's
@@ -251,9 +254,11 @@ journey after changes. The startup/retention design is tracked in
 
 ### Migration boundary
 
-The T3 migration head in Baskule is **135**. The manifest skips 065 (Codex), 070–072
+The T3 migration head in Baskule is **163**. The manifest skips 065 (Codex), 070–072
 (linked environments), 097, 103 and 109 (issue trackers), 108 (agent feedback),
-110, 113–115 and 117–119 (workflows), 120 (linked environments), 121 (agent feedback), and 122, 123, 125 and 131 (workflows). Preserve recorded IDs and omissions.
+110, 113–115 and 117–119 (workflows), 120 (linked environments), 121 (agent feedback), 122, 123, 125 and 131 (workflows), 141 (thread handoff), 143 (issue trackers), 147, 154–156 and 158
+(workflows), 148 and 149 (Home Screen widgets), and 153 (provider usage). Upstream's 164 (session import) sits above
+the head and is also omitted. Preserve recorded IDs and omissions.
 A future implementation of an excluded feature must add any required schema
 above the then-current head. The migrator skips lower IDs even when absent from
 the ledger. Do not add empty migrations or reuse a recorded ID.
@@ -264,6 +269,11 @@ history membership. Migration 124 indexes existing PR references. Migrations 126
 pending scheduled outcomes, index scheduled prompts and restart continuations, persist pending
 settle scripts, and clean the message search index. Migration 132 drops the unused command-receipt sequence index. Migration 133 strips unserved tool-output image bytes from projections and events while keeping their file references.
 Migration 134 indexes link labels again in the message search text. Migration 135 adds the nullable gate script to scheduled tasks.
+Migrations 136–163 mostly add or rebuild indexes for effect claiming and pruning, thread lists, history reads,
+guest shares, webhook tasks and forks. Three change stored rows: 144 adds the send mode and queued flag to
+scheduled tasks, 161 counts each chat's history items in a new table, and 163 stores and indexes Chinese,
+Japanese and Korean letter pairs so short words in those scripts can be found. 161 and 163 read existing
+history once, so the first start after the upgrade takes longer on large databases.
 The [release compatibility manifest](packages/contracts/release-compatibility.json)
 sets the minimum supported client and server versions to 0.6.0. The first workerd release
 starts with empty storage. See the [deployment steps](../docs/runtime.md) for existing installations.

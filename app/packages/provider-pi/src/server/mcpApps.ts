@@ -63,7 +63,7 @@ export function makePiMcpApps(
       ),
     );
 
-  const runtime: ProviderAdapter.ProviderAdapterV2McpApps = {
+  const runtime: ProviderAdapter.ProviderAdapterMcpApps = {
     listTools: (i) => appRequest(i.providerThread, "tools", i.server),
     callTool: (i) =>
       appRequest(i.providerThread, "call", i.server, { name: i.tool, args: i.arguments }),

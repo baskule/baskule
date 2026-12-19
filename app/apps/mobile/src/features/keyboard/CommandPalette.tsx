@@ -3,10 +3,8 @@ import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { uuidv4 } from "../../lib/uuid";
 import { useNavigation } from "@react-navigation/native";
 import {
-  claimThreadOpen,
   filterSearchableThreads,
   nextShownOrder,
-  threadSearchSubject,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
 } from "@t3tools/client-runtime/state/thread-search";
@@ -20,6 +18,7 @@ import {
   threadRecentUse,
 } from "@t3tools/shared/paletteSearch";
 import { searchMatchHintLabel } from "@t3tools/shared/paletteSearchCopy";
+import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@t3tools/shared/textDirection";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -43,7 +42,12 @@ import { deriveBottomControlInsets } from "../../lib/reserved-regions";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { T3KeyboardCommands } from "../../native/T3KeyboardCommands";
-import { useProjects, useThreadShell, useVisibleThreadShells } from "../../state/entities";
+import {
+  readThreadShell,
+  usePaletteThreadShells,
+  useProjects,
+  useQuietThreadShell,
+} from "../../state/entities";
 import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
@@ -69,6 +73,7 @@ import { BASKULE_FLAGS } from "../../baskule/flags";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
+import { threadOpens } from "../../state/threadOpens";
 
 const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
@@ -125,11 +130,13 @@ function PaletteRow(props: {
   ) : props.item.matchHint ? (
     <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
       {searchMatchHintLabel(props.item.matchHint.field, m)}:{" "}
+      {textDirectionIsolate(props.item.matchHint.text)}
       {splitSearchText(props.item.matchHint.text, props.item.matchHint.ranges).map((part) => (
         <Text key={part.start} className={cn("text-sm", part.highlighted && "font-t3-bold")}>
           {part.text}
         </Text>
       ))}
+      {POP_DIRECTIONAL_ISOLATE}
     </Text>
   ) : props.item.detail ? (
     <Text numberOfLines={1} className={cn("text-sm", mutedForegroundClassName)}>
@@ -231,9 +238,9 @@ export function CommandPalette(props: {
   const runCommand = props.onCommand;
   const projects = useProjects();
   const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
-  const threads = useVisibleThreadShells();
+  const threads = usePaletteThreadShells();
   const activeThreadRef = parseActiveThreadPath(props.pathname);
-  const activeThread = useThreadShell(activeThreadRef);
+  const activeThread = useQuietThreadShell(activeThreadRef);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const environments = useWorkspaceEnvironments();
   const { savedConnectionsById } = useSavedRemoteConnections();
@@ -500,9 +507,13 @@ export function CommandPalette(props: {
         key: scopedThreadKey(thread.environmentId, thread.id),
         kind: "thread",
         title: thread.title || gt`Untitled thread`,
-        detail: [project?.title, environment].filter(Boolean).join(" · "),
+        // First-strong isolates keep right-to-left names from reordering across the dot.
+        detail: [project?.title, environment]
+          .filter(Boolean)
+          .map((label) => `\u2068${label}\u2069`)
+          .join(" · "),
         searchTerms: [],
-        threadSearch: threadSearchSubject(
+        threadSearch: threadOpens.subject(
           thread,
           project?.isScratch ? null : project?.title,
           environments.length > 1 ? environment : null,
@@ -595,13 +606,16 @@ export function CommandPalette(props: {
     if (messageId) requestThreadMessageJump(item.key, messageId);
     // A pick sends its open with the query, always, so the server records it;
     // the thread screen then skips its own open. The open thread is no pick.
-    if (thread && !item.secondary) claimThreadOpen(thread.environmentId, thread.id, Date.now());
+    if (thread && !item.secondary) threadOpens.claim(thread.environmentId, thread.id, Date.now());
     if (thread && thread.lastVisitedAt !== undefined && !item.secondary) {
       void visitThread({
         environmentId: thread.environmentId,
         input: {
           threadId: thread.id,
-          visitedAt: thread.updatedAt,
+          // The palette's rows hold `updatedAt` through streaming ticks.
+          visitedAt:
+            readThreadShell({ environmentId: thread.environmentId, threadId: thread.id })
+              ?.updatedAt ?? thread.updatedAt,
           opened: true,
           searchQuery: pickedQuery(query),
         },

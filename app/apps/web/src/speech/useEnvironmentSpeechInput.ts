@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   cancelEnvironmentSpeechModelDownload,
   downloadEnvironmentSpeechModel,
@@ -8,7 +9,10 @@ import {
   selectEnvironmentSpeechModel,
   voiceInputBlocksSubmission,
 } from "@t3tools/client-runtime/voice-input";
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import type {
+  EnvironmentPresentation as BaseEnvironmentPresentation,
+  PreparedConnection,
+} from "@t3tools/client-runtime/connection";
 import { AuthOrchestrationOperateScope, CLOUD_SPEECH_LABELS } from "@t3tools/contracts";
 import type {
   EnvironmentId,
@@ -20,32 +24,37 @@ import type {
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { chooseSetupSpeechModel } from "@t3tools/shared/speech";
 import * as Option from "effect/Option";
-import { msg, useGT } from "gt-react";
+import { Atom } from "effect/reactivity";
+import { useMessages, msg, useGT } from "gt-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { toastManager } from "../components/ui/toast";
-import { m } from "../i18n/messages";
+
 import {
-  useClientSettings,
+  getClientSettings,
+  readEnvironmentSettings,
   useClientSettingsHydrated,
-  useEnvironmentSettings,
 } from "../hooks/useSettings";
-import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
+import { usePrimaryEnvironmentId } from "../state/environments";
 import { BASKULE_HOSTED } from "../baskule/flags";
 import { useBaskuleMe } from "../baskule/session";
+import { environmentPresentations } from "../state/presentation";
 import { useEnvironmentScope, usePreparedConnection } from "../state/session";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
-import { useAudioChoice } from "./voiceConsent";
+import { bindAudioGrant, useAudioChoice } from "./voiceConsent";
 import {
   IDLE_VOICE_STATE,
   presentVoiceOwner,
   useRetainedVoiceInputSession,
   useVoiceInputSessionActivity,
   useVoiceInputSessionSnapshot,
+  type VoiceInputSessionActivity,
   type VoiceInputTarget,
 } from "./voiceInputSession";
+
+const NULL_PRESENTATION_ATOM = Atom.make<BaseEnvironmentPresentation | null>(null);
 
 const INITIAL_SETUP = {
   open: false,
@@ -89,10 +98,15 @@ type HookInput = {
   readonly projectName?: string | null | undefined;
   readonly ownerKey: string;
   readonly disabled?: boolean | undefined;
-  /** False for editors that show neither the level nor live text, sparing them the many updates a second. */
+  /** False for editors that do not show live text, sparing them its updates and the stream's partial text. */
   readonly readsActivity?: boolean | undefined;
+  readonly allowDraftEdits?: boolean;
+  /** True for editors that draw the microphone level from this hook; each level re-renders them. */
+  readonly readsLevel?: boolean | undefined;
   /** False keeps the transcript off the cleanup provider even when cleanup is on; the model test uses it. */
   readonly cleanup?: boolean | undefined;
+  readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
+  readonly waitForSubmission?: VoiceInputTarget["waitForSubmission"];
   readonly readDraft: () => DraftInput;
   readonly commitDraft: (
     text: string,
@@ -123,26 +137,36 @@ export function useVoiceTranscriptionDestination(draftEnvironmentId?: Environmen
   const grant = choice === "off" ? null : choice;
   const environmentId = BASKULE_HOSTED
     ? (draftEnvironmentId ?? primaryEnvironmentId)
-    : hydrated && grant
+    : hydrated && grant && grant.destination.kind !== "device"
       ? grant.destination.environmentId
       : null;
-  const environment = useEnvironment(environmentId);
+  const environmentPresentationAtom =
+    environmentId === null
+      ? NULL_PRESENTATION_ATOM
+      : environmentPresentations.presentationAtom(environmentId);
+  const environmentLabel = useAtomValue(
+    environmentPresentationAtom,
+    (presentation) => presentation?.entry.target.label ?? null,
+  );
   const connection = Option.getOrNull(usePreparedConnection(environmentId));
   const canDictate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const cloud = grant?.destination.kind === "cloud" ? grant.destination : undefined;
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
-  const supported =
-    environment?.serverConfig?.environment.capabilities[
-      provider ? "cloudVoiceTranscription" : "voiceTranscription"
-    ] === true;
+  const supported = useAtomValue(
+    environmentPresentationAtom,
+    (presentation) =>
+      presentation?.serverConfig?.environment.capabilities[
+        provider ? "cloudVoiceTranscription" : "voiceTranscription"
+      ] === true,
+  );
   if (BASKULE_HOSTED) {
     return {
       environmentId,
       cloudProvider: undefined,
       cloudModel: undefined,
       grantId: me?.voiceInput ? me.user.id : null,
-      label: environment?.label ?? null,
+      label: environmentLabel,
       prepared: me?.voiceInput && canDictate ? connection : null,
     };
   }
@@ -152,35 +176,34 @@ export function useVoiceTranscriptionDestination(draftEnvironmentId?: Environmen
     ...(model ? { cloudModel: model } : {}),
     grantId: grant?.id ?? null,
     label:
-      provider && environment
-        ? gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environment.label }}`
-        : (environment?.label ?? null),
+      provider && environmentLabel !== null
+        ? gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environmentLabel }}`
+        : environmentLabel,
     prepared: supported && canDictate ? connection : null,
   };
 }
 
+const selectPreview = (activity: VoiceInputSessionActivity) => activity.preview;
+const selectLevel = (activity: VoiceInputSessionActivity) => activity.level;
+
 export function useEnvironmentSpeechInput(input: HookInput) {
+  const m = useStableCallback(useMessages());
   const destination = useVoiceTranscriptionDestination(input.environmentId);
   const prepared = destination.prepared;
   const grantId = destination.grantId;
   const cloudProvider = destination.cloudProvider;
   const cloudModel = destination.cloudModel;
-  const draftCapabilities = useEnvironment(input.environmentId)?.serverConfig?.environment
-    .capabilities;
+  const draftSupportsCleanup = useAtomValue(
+    environmentPresentations.presentationAtom(input.environmentId),
+    (presentation) => {
+      const capabilities = presentation?.serverConfig?.environment.capabilities;
+      return Boolean(capabilities?.voiceTranscription || capabilities?.cloudVoiceTranscription);
+    },
+  );
   const originatingConnection = Option.getOrNull(usePreparedConnection(input.environmentId));
   const canCleanUp = useEnvironmentScope(input.environmentId, AuthOrchestrationOperateScope);
   const cleanupPrepared =
-    !BASKULE_HOSTED &&
-    canCleanUp &&
-    (draftCapabilities?.voiceTranscription || draftCapabilities?.cloudVoiceTranscription)
-      ? originatingConnection
-      : null;
-  const clientSettings = useClientSettings();
-  const projectId = input.projectId ?? null;
-  const projectWords = useEnvironmentSettings(
-    input.environmentId,
-    (settings) => resolveProjectSettings(settings, projectId).settings.speechProjectCustomWords,
-  );
+    !BASKULE_HOSTED && canCleanUp && draftSupportsCleanup ? originatingConnection : null;
   const [status, setStatus] = useState<{
     readonly prepared: PreparedConnection;
     readonly value: EnvironmentSpeechStatus | null;
@@ -208,30 +231,38 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   });
   const snapshot = useVoiceInputSessionSnapshot(session);
   const owns = snapshot.target?.ownerKey === input.ownerKey;
-  const activity = useVoiceInputSessionActivity(
+  const preview = useVoiceInputSessionActivity(
     input.readsActivity === false ? null : session,
     input.ownerKey,
+    selectPreview,
+  );
+  const level = useVoiceInputSessionActivity(
+    input.readsLevel ? session : null,
+    input.ownerKey,
+    selectLevel,
   );
   const state = owns ? snapshot.state : IDLE_VOICE_STATE;
   // One microphone: another draft's recording leaves this editor without voice input until it ends.
   const busyElsewhere = !owns && voiceInputBlocksSubmission(snapshot.state);
 
   const startRequestRef = useRef(0);
-  const latestRef = useRef({ input, clientSettings, cleanupPrepared, projectWords, session });
+  const latest = { input, cleanupPrepared, session };
+  const latestRef = useRef(latest);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed props before an async completion can read them through the session
   useLayoutEffect(() => {
-    latestRef.current = { input, clientSettings, cleanupPrepared, projectWords, session };
+    latestRef.current = latest;
   });
   const mountedRef = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- abandons this editor's pending work, and a recording that cannot outlive it, on unmount or a destination change
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- invalidate setup requests when their transcription destination changes or the editor unmounts
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       startRequestRef.current += 1;
-      session?.ownerChanged(latestRef.current.input.ownerKey);
     };
   }, [session]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release a recording that cannot outlive its editor, even when it belongs to a previous destination
+  useEffect(() => () => session?.ownerChanged(latestRef.current.input.ownerKey), [session]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the global indicator this draft is on screen
   useEffect(
     () => (input.presented === false ? undefined : presentVoiceOwner(input.ownerKey)),
@@ -312,8 +343,11 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       return {
         environmentId: current.input.environmentId,
         projectName: current.input.projectName ?? null,
-        projectWords: current.projectWords,
-        clientSettings: current.clientSettings,
+        projectWords: resolveProjectSettings(
+          readEnvironmentSettings(current.input.environmentId),
+          current.input.projectId ?? null,
+        ).settings.speechProjectCustomWords,
+        clientSettings: getClientSettings(),
         cleanup: !BASKULE_HOSTED && current.input.cleanup !== false,
         cleanupPrepared: current.cleanupPrepared,
         partialText: current.input.readsActivity !== false,
@@ -329,6 +363,9 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       label: latestRef.current.input.label ?? null,
       persistent: persistent !== null,
       open: persistent?.open ?? null,
+      waitForSubmission: latestRef.current.input.waitForSubmission,
+      waitForDraft: (signal) =>
+        live() ? latestRef.current.input.waitForDraft?.(signal) : undefined,
       readDraft: () => {
         if (live()) return latestRef.current.input.readDraft();
         const text = persistent?.readStoredText();
@@ -432,7 +469,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       if (request !== startRequestRef.current) return;
       const choice = chooseSetupSpeechModel(catalog?.models ?? [], {
         selectedModelId,
-        intent: latestRef.current.clientSettings.speechLanguage,
+        intent: getClientSettings().speechLanguage,
         preferred: preferredSpeechLanguages(),
         benchmarkTier,
       });
@@ -455,15 +492,15 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   );
 
   const start = useStableCallback(async () => {
-    if (latestRef.current.input.disabled) return;
+    if (latestRef.current.input.disabled || (session && voiceInputBlocksSubmission(session.state)))
+      return;
     if (setup.downloading) {
       setSetup((current) => ({ ...current, open: true }));
       return;
     }
-    if (!grantId) return;
+    if (!grantId || !session || !prepared) return;
     const request = ++startRequestRef.current;
     const owner = latestRef.current.input.ownerKey;
-    if (!session || !prepared || voiceInputBlocksSubmission(session.state)) return;
     if (cloudProvider || BASKULE_HOSTED) {
       await session.start(createTarget());
       return;
@@ -492,8 +529,10 @@ export function useEnvironmentSpeechInput(input: HookInput) {
 
     if (currentStatus?.supported && currentStatus.state === "missing-model") {
       // Setup must remain usable without opening the microphone.
+      const target = session.getSnapshot().target;
+      const probeCurrent = () => stillCurrent() && session.getSnapshot().target === target;
       const latestStatus = await probeSpeechStatus(prepared, true).catch((error: unknown) => {
-        if (stillCurrent()) {
+        if (probeCurrent()) {
           toastManager.add({
             type: "error",
             title: m(msg("Could not start voice input")),
@@ -502,9 +541,9 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         }
         return null;
       });
-      if (!stillCurrent() || !latestStatus) return;
+      if (!probeCurrent() || !latestStatus) return;
       await handleStatus(latestStatus);
-      if (!latestStatus.supported || latestStatus.state === "missing-model" || !stillCurrent())
+      if (!latestStatus.supported || latestStatus.state === "missing-model" || !probeCurrent())
         return;
     }
 
@@ -548,22 +587,22 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       },
     },
     state,
-    preview:
-      state.phase === "recording" || state.phase === "transcribing" ? activity.preview : null,
-    level: activity.level,
+    preview: state.phase === "recording" || state.phase === "transcribing" ? preview : null,
+    level,
     recordingStartedAt: owns ? snapshot.recordingStartedAt : null,
     draftHadText: owns && snapshot.draftHadText,
     preparing: state.phase === "preparing",
     busyElsewhere,
     blocksSubmission: voiceInputBlocksSubmission(state),
-    freezesEditor: voiceInputBlocksSubmission(state),
+    freezesEditor:
+      voiceInputBlocksSubmission(state) && (!input.allowDraftEdits || snapshot.sendPending),
     start,
     prewarm: useStableCallback(() => {
       if (!grantId || !prepared || cloudProvider || BASKULE_HOSTED || state.phase !== "idle")
         return;
       // A cached missing-model status can predate a model selection; the environment decides.
       if (currentStatus?.supported === false) return;
-      prewarmEnvironmentSpeech(prepared, runEnvironmentSpeech);
+      prewarmEnvironmentSpeech(prepared, runEnvironmentSpeech, bindAudioGrant(grantId));
     }),
     submitAfterDictation,
     stop: useStableCallback(() => (owns && session ? session.stop() : Promise.resolve())),

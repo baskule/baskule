@@ -1,8 +1,18 @@
 import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
-import { useGT, useMessages } from "gt-react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { FlaskConicalIcon } from "lucide-react";
+import { useState } from "react";
+import { T, useGT, useMessages } from "gt-react";
 
 import { baskuleCopy } from "~/baskule/copy";
 import { baskule } from "~/baskule/flags";
+import {
+  persistClientSettingsUpdate,
+  useClientSettings,
+  useClientSettingsHydrationStatus,
+} from "~/hooks/useSettings";
+import { Button } from "../ui/button";
+import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -13,12 +23,82 @@ import { threadPopoutsSupported } from "~/threadPopoutStore";
 
 /** Features still settling in. */
 export function LabsSettingsPanel() {
+  const hydrationStatus = useClientSettingsHydrationStatus();
+  const accepted = useClientSettings((settings) => settings.labsWarningAccepted);
+  // The settings behind the warning consume a link's #setting target, so the latest one is
+  // kept and replayed on accept.
+  const hash = useLocation({ select: (location) => location.hash });
+  const [targetHash, setTargetHash] = useState(hash);
+  if (hash !== "" && hash !== targetHash) setTargetHash(hash);
+  if (hydrationStatus === "pending") return null;
+  if (accepted) return <LabsSettings />;
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div inert aria-hidden className="flex min-h-0 flex-1 flex-col opacity-40 blur-xs">
+        <LabsSettings />
+      </div>
+      <LabsWarning targetHash={targetHash} />
+    </div>
+  );
+}
+
+/** Shown once per device so nobody turns on a Labs feature without knowing it is unfinished. */
+function LabsWarning({ targetHash }: { readonly targetHash: string }) {
+  const navigate = useNavigate();
+  const gt = useGT();
+  const accept = async () => {
+    try {
+      await persistClientSettingsUpdate((current) => ({ ...current, labsWarningAccepted: true }));
+    } catch {
+      toastManager.add({ type: "error", title: gt`Couldn't save. Try again.` });
+      return;
+    }
+    if (targetHash !== "") void navigate({ to: ".", hash: targetHash, replace: true });
+  };
+  return (
+    <div className="absolute inset-0 flex items-center-safe justify-center overflow-y-auto scrollbar-gutter-both bg-background/40 px-4 py-10">
+      <section
+        role="dialog"
+        aria-labelledby="labs-warning-title"
+        aria-describedby="labs-warning-description"
+        className="dialog-glass w-full max-w-md rounded-2xl border p-6"
+      >
+        <FlaskConicalIcon className="size-6 text-muted-foreground" aria-hidden />
+        <h2 id="labs-warning-title" className="mt-4 text-lg leading-tight font-semibold">
+          <T>Labs features are not stable</T>
+        </h2>
+        <div id="labs-warning-description" className="mt-2 space-y-2 text-sm text-muted-foreground">
+          <p>
+            <T>
+              Everything in Labs is still being built. Features here can change, break, or go away
+              in any update, and some act on your threads and machines.
+            </T>
+          </p>
+          <p>
+            <T>Turn on only what you want to try. You can turn any of them off here later.</T>
+          </p>
+        </div>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={() => void navigate({ to: "/settings/general" })}>
+            <T>Go back</T>
+          </Button>
+          <Button autoFocus onClick={() => void accept()}>
+            <T>I understand</T>
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function LabsSettings() {
   const gt = useGT();
   // baskule: a space's members cannot change server settings, so only this device's options show.
   if (baskule.hideSettings) {
     return (
       <SettingsPageContainer>
         <SettingsSection id="beta" title={gt`Beta`}>
+          <BroadcastModeRow />
           {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
         </SettingsSection>
       </SettingsPageContainer>
@@ -29,6 +109,8 @@ export function LabsSettingsPanel() {
       <SettingsSection id="beta" title={gt`Beta`}>
         <BoringSidebarRow />
         <ThreadGroupsRow />
+        <ThreadGroupTintRow />
+        <BroadcastModeRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
         <BackgroundCompactionRow />
         <FastWorktreeCheckoutRow />
@@ -74,13 +156,36 @@ function ThreadGroupsRow() {
       serverScoped
       {...searchableSetting("thread-groups")}
       settingKeys={["threadGroupsEnabled"]}
-      description={gt`Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. While off, its threads keep their groups but nothing shows them.`}
+      description={gt`In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate.`}
       control={
         <ScopedSwitch
           settingKeys={["threadGroupsEnabled"]}
           checked={settings.threadGroupsEnabled}
           onCheckedChange={(checked) => updateSettings({ threadGroupsEnabled: Boolean(checked) })}
           aria-label={gt`Thread groups`}
+        />
+      }
+    />
+  );
+}
+
+function ThreadGroupTintRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("thread-group-tint")}
+      devicePreference
+      description={gt`Tint a thread group and its threads with the group's icon color.`}
+      control={
+        <Switch
+          checked={settings.sidebarThreadGroupTint}
+          onCheckedChange={(checked) =>
+            updateSettings({ sidebarThreadGroupTint: Boolean(checked) })
+          }
+          aria-label={gt`Group color background`}
         />
       }
     />
@@ -105,6 +210,27 @@ function BoringSidebarMultilineRow() {
             updateSettings({ boringSidebarMultilineRows: Boolean(checked) })
           }
           aria-label={gt`Two-line folder rows`}
+        />
+      }
+    />
+  );
+}
+
+function BroadcastModeRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("broadcast-mode")}
+      devicePreference
+      description={gt`Hide detected emails, IP addresses and API keys on screen. Some details may still be visible. Sent and copied text stays unchanged.`}
+      control={
+        <Switch
+          checked={settings.broadcastMode}
+          onCheckedChange={(broadcastMode) => updateSettings({ broadcastMode })}
+          aria-label={searchableSetting("broadcast-mode").title}
         />
       }
     />

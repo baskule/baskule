@@ -42,6 +42,10 @@ const state = vi.hoisted(() => ({
   heldActions: new Map<string, Promise<void>>(),
 }));
 
+vi.mock("gt-react-native", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react-native")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("react", () => ({
   useSyncExternalStore: <T>(_subscribe: unknown, snapshot: () => T) => snapshot(),
   useMemo: <T>(factory: () => T) => factory(),

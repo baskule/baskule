@@ -1,6 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- attachment ids and lookups are synchronous helpers: sha256 and randomUUID ids plus existsSync probes
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
+import * as Effect from "effect/Effect";
+import type * as FileSystem from "effect/FileSystem";
 
 import type { ChatAttachment } from "@t3tools/contracts";
 import {
@@ -10,6 +12,7 @@ import {
 } from "@t3tools/shared/toolOutput";
 
 import {
+  attachmentStoragePaths,
   normalizeAttachmentRelativePath,
   resolveAttachmentRelativePath,
 } from "./attachmentPaths.ts";
@@ -187,6 +190,17 @@ export function resolveAttachmentPath(input: {
     relativePath,
   });
 }
+
+export const removeAttachmentFiles = Effect.fn("AttachmentStore.removeAttachmentFiles")(function (
+  fileSystem: FileSystem.FileSystem,
+  path: string,
+) {
+  return Effect.forEach(
+    attachmentStoragePaths(path),
+    (stored) => fileSystem.remove(stored, { force: true }),
+    { discard: true },
+  );
+});
 
 export function resolveAttachmentPathById(
   input: {

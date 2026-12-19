@@ -158,7 +158,7 @@ it.effect(
               recoverDelegatedTask: () => Effect.void,
               dispatch: (command) => {
                 commands.push(command);
-                return Effect.succeed({} as never);
+                return Effect.succeed({ sequence: 1, storedEvents: [] });
               },
             }),
           ),
@@ -189,7 +189,8 @@ it.effect("attributes usage-limit auto-resume to the limited run's author", () =
       snoozedUntil: null,
       latestRunCompletedAt: DateTime.makeUnsafe(now - 60000),
       limitRecovery: { runId, resetAt, autoResume: true },
-    } as ProjectionStore.ProjectionLimitRecoveryCandidate;
+      latestRunModel: "fake",
+    } as ProjectionStore.ProjectionLimitRecoveryCandidate & { readonly latestRunModel: string };
     yield* Layer.build(UsageLimitRecoveryWorker.layer).pipe(
       Effect.provide(
         Layer.mergeAll(

@@ -326,6 +326,7 @@ describe("EnvironmentProviderSettings instance removal", () => {
       }),
     );
   });
+
   it("records the latest server checkedAt on refresh completion after a concurrent provider push", async () => {
     await setup();
     const initial = provider();

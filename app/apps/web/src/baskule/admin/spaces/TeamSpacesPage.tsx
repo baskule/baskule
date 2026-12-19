@@ -1,4 +1,4 @@
-import { m as resolveMessage } from "../../../i18n/messages";
+import { m as resolveMessage } from "../../messages";
 import { msg, useMessages } from "gt-react";
 
 // baskule: Spaces → Team spaces: shared spaces, their members, creating and managing them.
@@ -71,8 +71,12 @@ export function TeamSpacesPage() {
               </>
             }
           >
-            <span className="truncate text-sm text-foreground">{space.name}</span>
-            <span className="truncate text-xs text-muted-foreground">{memberSummary(space)}</span>
+            <span data-broadcast-private className="truncate text-sm text-foreground">
+              {space.name}
+            </span>
+            <span data-broadcast-private className="truncate text-xs text-muted-foreground">
+              {memberSummary(space)}
+            </span>
           </PageRow>
         ))}
       </PageSection>

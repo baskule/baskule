@@ -1,8 +1,6 @@
-// oxlint-disable effecttsgo/node-builtin-import -- tests inject swaps at the native open boundary.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
-import * as NodeFSP from "node:fs/promises";
 import {
   AssetCreateUrlInput,
   AssetCreateUrlResult,
@@ -23,7 +21,6 @@ import * as Schema from "effect/Schema";
 
 import * as TestClock from "effect/testing/TestClock";
 import { HttpServerResponse } from "effect/http";
-import { vi } from "vite-plus/test";
 
 import * as AssetSigner from "./AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./WorkspacePreviewRevisions.ts";
@@ -39,11 +36,6 @@ import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
-
-vi.mock("node:fs/promises", async (importOriginal) => {
-  const actual = await importOriginal<typeof NodeFSP>();
-  return { ...actual, open: vi.fn(actual.open), realpath: vi.fn(actual.realpath) };
-});
 
 const decodeCreateUrlInput = Schema.decodeEffect(AssetCreateUrlInput);
 const decodeCreateUrlResult = Schema.decodeEffect(AssetCreateUrlResult);
@@ -766,8 +758,10 @@ describe("AssetAccess", () => {
       const path = yield* Path.Path;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-revision-" });
       const filePath = path.join(root, "recording.mp4");
+      const firstTime = DateTime.toDateUtc(DateTime.makeUnsafe(1_000_000));
+      const secondTime = DateTime.toDateUtc(DateTime.makeUnsafe(2_000_000));
       yield* fs.writeFileString(filePath, "original");
-      yield* Effect.promise(() => NodeFSP.utimes(filePath, 1_000, 1_000));
+      yield* fs.utimes(filePath, firstTime, firstTime);
       const input = {
         resource: {
           _tag: "media-file" as const,
@@ -784,13 +778,13 @@ describe("AssetAccess", () => {
       expect(renewed.fileRevision).toBe(original.fileRevision);
 
       yield* fs.writeFileString(filePath, "modified");
-      yield* Effect.promise(() => NodeFSP.utimes(filePath, 2_000, 2_000));
+      yield* fs.utimes(filePath, secondTime, secondTime);
       const edited = yield* issueAssetUrl(input);
       expect(edited.fileRevision).not.toBe(original.fileRevision);
 
       const replacement = path.join(root, "replacement.mp4");
       yield* fs.writeFileString(replacement, "modified");
-      yield* Effect.promise(() => NodeFSP.utimes(replacement, 2_000, 2_000));
+      yield* fs.utimes(replacement, secondTime, secondTime);
       yield* fs.rename(replacement, filePath);
       const replaced = yield* issueAssetUrl(input);
       expect(replaced.fileRevision).not.toBe(edited.fileRevision);
@@ -1051,13 +1045,12 @@ describe("AssetAccess", () => {
       // Coarse kernel clocks can stamp two quick same-size writes alike, so each edit gets its own mtime.
       let editedAt = 1_000;
       const write = (name: string, text: string) =>
-        fileSystem
-          .writeFileString(path.join(pages, name), text)
-          .pipe(
-            Effect.andThen(
-              Effect.promise(() => NodeFSP.utimes(path.join(pages, name), ++editedAt, editedAt)),
-            ),
-          );
+        Effect.gen(function* () {
+          const target = path.join(pages, name);
+          const timestamp = DateTime.toDateUtc(DateTime.makeUnsafe(++editedAt * 1_000));
+          yield* fileSystem.writeFileString(target, text);
+          yield* fileSystem.utimes(target, timestamp, timestamp);
+        });
       yield* write("a.html", '<link rel="stylesheet" href="a.css"><script src="late.js"></script>');
       yield* write("a.css", "body { color: red; }");
       yield* write("b.html", "<h1>b</h1>");

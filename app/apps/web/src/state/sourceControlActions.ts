@@ -1,4 +1,4 @@
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   AtomCommandFailure,
@@ -19,7 +19,6 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { m } from "../i18n/messages";
 import { readEnvironmentScope, useEnvironmentScope } from "./session";
 
 import { useAtomCommand } from "./use-atom-command";
@@ -66,6 +65,7 @@ function useAction<
   readonly action: (...args: TArgs) => Promise<R>;
   readonly managedExternally?: boolean;
 }): SourceControlActionState<TArgs, R> {
+  const m = useMessages();
   const isAllowed = useEnvironmentScope(input.scope.environmentId, AuthSourceControlWriteScope);
   const operation = ACTION_OPERATION[input.kind];
   const state = useAtomValue(vcsActionManager.stateAtom(input.scope));

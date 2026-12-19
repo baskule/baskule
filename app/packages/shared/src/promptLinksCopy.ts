@@ -1,4 +1,4 @@
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -11,7 +11,7 @@ import {
   type PromptLinkResult,
 } from "./promptLinks.ts";
 
-function promptLinkErrorMessage(error: PromptLinkError, resolve: M): string {
+export function promptLinkErrorMessage(error: PromptLinkError, resolve: M): string {
   switch (error) {
     case "prompt-too-long":
       return resolve(
@@ -35,7 +35,7 @@ function promptLinkErrorMessage(error: PromptLinkError, resolve: M): string {
 /** @public */
 export function parseNewThreadLink(
   search: string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): PromptLinkResult<NewThreadLink> {
   return parseNewThreadLinkWith(search, (error) => promptLinkErrorMessage(error, resolve));
 }
@@ -43,7 +43,7 @@ export function parseNewThreadLink(
 /** @public */
 export function parseThreadLinkPrompt(
   search: string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): PromptLinkResult<LinkedPrompt | null> {
   return parseThreadLinkPromptWith(search, (error) => promptLinkErrorMessage(error, resolve));
 }

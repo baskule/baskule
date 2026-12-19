@@ -10,13 +10,12 @@ import {
   type ScopedThreadRef,
   type VcsStatusResult,
 } from "@t3tools/contracts";
-import { msg, useGT, useMessages } from "gt-react";
+import { mSource, msg, useGT, useMessages } from "gt-react";
 import { FolderGit2Icon, TerminalIcon } from "lucide-react";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import { useEnvironment, usePrimaryEnvironmentId } from "../state/environments";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-
-import { type AnimationEvent } from "react";
+import type { AnimationEvent } from "react";
 import { cn } from "../lib/utils";
 import { revealThreadTerminal } from "../lib/revealThreadTerminal";
 import { preloadThreadTerminalDrawer } from "./PersistentThreadTerminals";
@@ -48,7 +47,7 @@ export type ThreadPr = VcsStatusResult["pr"];
 
 export function terminalStatusFromRunningIds(
   runningTerminalIds: ReadonlyArray<string>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): TerminalStatusIndicator | null {
   if (runningTerminalIds.length === 0) {
     return null;

@@ -1,5 +1,4 @@
-import { m as resolveMessage } from "../i18n/messages";
-import { msg } from "gt-react-native";
+import { getMessages, msg, type M } from "gt-react-native";
 import { PLUGIN_CATEGORIES, type MemberPlugin } from "@t3tools/contracts/baskule-plugins";
 import { UsageWindowStatusSchema, type MyUsage } from "@t3tools/contracts/baskule-usage";
 import * as Schema from "effect/Schema";
@@ -81,27 +80,23 @@ class BaskuleSettingsError extends BaskuleApiError {
   }
 }
 
-function errorMessage(status: number, code: string | undefined): string {
-  if (status === 401) return resolveMessage(msg("Your session has ended. Sign in again."));
-  if (status === 429) return resolveMessage(msg("Too many attempts. Wait a minute and try again."));
+function errorMessage(status: number, code: string | undefined, m: M): string {
+  if (status === 401) return m(msg("Your session has ended. Sign in again."));
+  if (status === 429) return m(msg("Too many attempts. Wait a minute and try again."));
   switch (code) {
     case "INVALID_PASSWORD":
-      return resolveMessage(msg("The current password is not right."));
+      return m(msg("The current password is not right."));
     case "PASSWORD_TOO_SHORT":
-      return resolveMessage(msg("Use at least 8 characters for your new password."));
+      return m(msg("Use at least 8 characters for your new password."));
     case "PASSWORD_TOO_LONG":
-      return resolveMessage(msg("Use no more than 256 characters for your new password."));
+      return m(msg("Use no more than 256 characters for your new password."));
     case "CREDENTIAL_ACCOUNT_NOT_FOUND":
-      return resolveMessage(
-        msg("This account does not have a password. Use your sign-in provider."),
-      );
+      return m(msg("This account does not have a password. Use your sign-in provider."));
     case "plugin_not_found":
     case "server_not_found":
-      return resolveMessage(
-        msg("The plugin changed or was removed in the meantime. Reload and try again."),
-      );
+      return m(msg("The plugin changed or was removed in the meantime. Reload and try again."));
     default:
-      return resolveMessage(msg`The server answered HTTP ${{ status }}.`);
+      return m(msg`The server answered HTTP ${{ status }}.`);
   }
 }
 
@@ -127,7 +122,7 @@ async function request(
   } catch {
     throw new BaskuleApiError(
       "network",
-      resolveMessage(msg("Cannot reach the server. Check this phone's network.")),
+      (await getMessages())(msg("Cannot reach the server. Check this phone's network.")),
     );
   }
   if (!response.ok) {
@@ -137,7 +132,11 @@ async function request(
       const parsed = Schema.decodeUnknownSync(errorBody)(value);
       code = parsed.code ?? parsed.error;
     } catch {}
-    throw new BaskuleSettingsError(response.status, code, errorMessage(response.status, code));
+    throw new BaskuleSettingsError(
+      response.status,
+      code,
+      errorMessage(response.status, code, await getMessages()),
+    );
   }
   return response;
 }
@@ -152,7 +151,7 @@ async function decodeResponse<S extends Schema.Top & { readonly DecodingServices
   } catch {
     throw new BaskuleApiError(
       "server",
-      resolveMessage(msg("The server sent an invalid response. Try again.")),
+      (await getMessages())(msg("The server sent an invalid response. Try again.")),
     );
   }
 }
@@ -171,7 +170,7 @@ export async function changeBaskulePassword(
   if (!token)
     throw new BaskuleApiError(
       "signed-out",
-      resolveMessage(msg("Password changed. Sign in again with your new password.")),
+      (await getMessages())(msg("Password changed. Sign in again with your new password.")),
     );
   return token;
 }

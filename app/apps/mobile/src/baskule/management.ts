@@ -1,5 +1,4 @@
-import { m as resolveMessage } from "../i18n/messages";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 
 import { Schema } from "effect";
 import { fetch } from "expo/fetch";
@@ -17,7 +16,7 @@ export async function openBaskuleManagement(
 ): Promise<void> {
   const captured = readBaskuleSession();
   if (captured.status !== "signed-in")
-    throw new Error(resolveMessage(msg("Sign in before opening account settings.")));
+    throw new Error((await getMessages())(msg("Sign in before opening account settings.")));
   let url = `${captured.serverUrl}${destination}`;
   if (captured.token) {
     const response = await fetch(`${captured.serverUrl}/auth/connect/code`, {
@@ -28,10 +27,10 @@ export async function openBaskuleManagement(
       redirect: "error",
     });
     if (!response.ok)
-      throw new Error(resolveMessage(msg("Could not sign the browser in. Try again.")));
+      throw new Error((await getMessages())(msg("Could not sign the browser in. Try again.")));
     const code = parseCode(await response.json());
     if (!code.code || code.expiresAt <= Date.now())
-      throw new Error(resolveMessage(msg("The connection link expired. Try again.")));
+      throw new Error((await getMessages())(msg("The connection link expired. Try again.")));
     url = `${captured.serverUrl}/link#${new URLSearchParams({ code: code.code, destination })}`;
   }
   const current = readBaskuleSession();
@@ -40,7 +39,7 @@ export async function openBaskuleManagement(
     current.serverUrl !== captured.serverUrl ||
     current.token !== captured.token
   ) {
-    throw new Error(resolveMessage(msg("Your account changed. Open settings again.")));
+    throw new Error((await getMessages())(msg("Your account changed. Open settings again.")));
   }
   try {
     await openBrowserAsync(url);

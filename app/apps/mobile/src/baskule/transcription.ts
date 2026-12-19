@@ -1,5 +1,4 @@
-import { m as resolveMessage } from "../i18n/messages";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 
 import { Schema } from "effect";
 import { fetch } from "expo/fetch";
@@ -35,7 +34,7 @@ export function getBaskuleVoiceTranscriber(): VoiceTranscriber | null {
       if (!isCurrent())
         throw new VoiceTranscriptionError({
           code: "unavailable",
-          message: resolveMessage(msg("Voice input is unavailable.")),
+          message: (await getMessages())(msg("Voice input is unavailable.")),
         });
       return {
         locale: Intl.DateTimeFormat().resolvedOptions().locale,
@@ -56,7 +55,7 @@ export function getBaskuleVoiceTranscriber(): VoiceTranscriber | null {
             if (file.size > BASKULE_TRANSCRIPTION_MAX_BYTES) {
               throw new VoiceTranscriptionError({
                 code: "transcription-failed",
-                message: resolveMessage(
+                message: (await getMessages())(
                   msg("The recording is too large. Try a shorter recording."),
                 ),
               });
@@ -66,7 +65,7 @@ export function getBaskuleVoiceTranscriber(): VoiceTranscriber | null {
             if (audio.byteLength === 0 || audio.byteLength > BASKULE_TRANSCRIPTION_MAX_BYTES) {
               throw new VoiceTranscriptionError({
                 code: "transcription-failed",
-                message: resolveMessage(
+                message: (await getMessages())(
                   msg("The recording is empty or too large. Try recording again."),
                 ),
               });
@@ -88,14 +87,16 @@ export function getBaskuleVoiceTranscriber(): VoiceTranscriber | null {
                 code: "transcription-failed",
                 message:
                   response.status === 429
-                    ? resolveMessage(
+                    ? (await getMessages())(
                         msg(
                           "Voice input is busy or your usage limit has been reached. Try again later.",
                         ),
                       )
                     : response.status === 404
-                      ? resolveMessage(msg("Voice input has been disabled on this server."))
-                      : resolveMessage(msg("Could not transcribe the recording. Try again.")),
+                      ? (await getMessages())(msg("Voice input has been disabled on this server."))
+                      : (await getMessages())(
+                          msg("Could not transcribe the recording. Try again."),
+                        ),
               });
             }
             const result = parseTranscript(await response.json());
@@ -106,7 +107,7 @@ export function getBaskuleVoiceTranscriber(): VoiceTranscriber | null {
             if (isVoiceTranscriptionError(error)) throw error;
             throw new VoiceTranscriptionError({
               code: "transcription-failed",
-              message: resolveMessage(
+              message: (await getMessages())(
                 msg("Could not transcribe the recording. Check your connection and try again."),
               ),
               cause: error,

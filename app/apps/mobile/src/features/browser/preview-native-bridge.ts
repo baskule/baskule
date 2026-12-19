@@ -12,8 +12,7 @@ import {
 import { PreviewViewportSetting } from "@t3tools/contracts";
 import * as Base64 from "effect/encoding/Base64";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, type Msg } from "gt-react-native";
 import { PreviewBridgeBinding, samePreviewBinding } from "./preview-bridge-binding";
 
 const number = Schema.Number.check(Schema.isFinite());
@@ -126,6 +125,7 @@ export function createNativePreviewBridge(input: {
   readonly createSocket: (url: string) => WebSocket;
   readonly isCurrent: () => boolean;
   readonly post: (message: NativeViewerMessage) => void;
+  readonly resolve: (message: string | Msg) => string;
   readonly events: Omit<PreviewStreamEvents, "onFrame">;
 }) {
   let binding = input.binding;
@@ -160,7 +160,7 @@ export function createNativePreviewBridge(input: {
     timer = setTimeout(() => {
       stop();
       input.events.onUnavailable?.(
-        m(msg("Browser viewer stopped consuming frames. Reconnect to try again.")),
+        input.resolve(msg("Browser viewer stopped consuming frames. Reconnect to try again.")),
       );
     }, CONSUMPTION_TIMEOUT_MS);
     input.post({
@@ -208,7 +208,9 @@ export function createNativePreviewBridge(input: {
               if (jpeg.byteLength > MAX_FRAME_BYTES) {
                 consumed();
                 stop();
-                input.events.onUnavailable?.(m(msg("Browser frame exceeds the viewer limit.")));
+                input.events.onUnavailable?.(
+                  input.resolve(msg("Browser frame exceeds the viewer limit.")),
+                );
                 return;
               }
               if (inFlight) {

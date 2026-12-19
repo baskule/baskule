@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { mSource } from "gt-react-native";
 import {
   createNativePreviewBridge,
   parseViewerBridgeMessage,
@@ -73,6 +74,7 @@ function setup() {
     createSocket,
     isCurrent: () => state.current,
     post,
+    resolve: mSource,
     events,
   });
   const connected = { ...binding, transportGeneration: 1 };

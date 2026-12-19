@@ -2669,6 +2669,7 @@
   "f1d1686e9329c118": "Per usare percorsi relativi serve un progetto attivo in questo ambiente.",
   "52e0f2acd8eefc92": "Immagine allegata",
   "a9406cb603a18154": "Immagini allegate",
+  "c9fdb65e43b1029c": "Voce",
   "d18a37db2d462005": ["File: ", ["name"]],
   "27a6b1d0f7d6626c": "Nuova discussione",
   "65a50986c7272583": "Sola lettura",
@@ -3508,7 +3509,6 @@
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " e ", ["second"]],
-  "b3b574a4fc90cc14": [["items"], " e ", ["last"]],
   "645318050ff9cf71": "Ragionamento",
   "fa44b4c161a9e427": ["Ragionamento (×", ["count"], ")"],
   "db156f54150910d9": [
@@ -6772,6 +6772,7 @@
   "9a471246c0b75e69": "Sottoagenti",
   "87c43dba480dd8e0": "Segui e apri i sottoagenti in esecuzione per questa discussione.",
   "58340a699c9ec941": "Discussione laterale",
+  "ee478f4526b4ca8f": "Thread",
   "e00d3a5841d2ccdc": "Fai una domanda secondaria mentre questa discussione continua a lavorare.",
   "f95dc5670367329e": "richiede approvazione",
   "89d8a5ccb300286d": "richiede un input",
@@ -6991,65 +6992,20 @@
   "19df05d390e2c3ae": "Mostra tutti i progetti",
   "84fa7d3765db7e84": "Nessuna discussione",
   "b67dfd6af7548dc9": "Fissate",
-  "57f6a7a84e965183": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " richiesta"],
-        "other": [["count"], " richieste"]
-      }
-    ],
-    " aspettare più a lungo ",
-    ["thresholdSeconds"],
-    "S."
-  ],
-  "f9bc0acb1ca61d7a": "Masquer les demandes",
-  "6e31427d97fded16": "Afficher les demandes",
-  "c53fad41bd81565b": "Alcune richieste sono lente",
-  "66a2c5194e53910c": [
-    "Iniziato ",
-    {
-      "i": 1,
-      "v": "V"
-    }
-  ],
   "4f55be1fe16f685e": "Si trova su un altro computer e l'agente di questo computer non può accedervi. Rimuovilo oppure torna al computer di origine per inviarlo.",
   "5bbac0e5afeec779": "Discussione attuale",
   "1f5e04895bb5ed00": ["Discussione, ", ["title"]],
   "109d9b2e249f0b3b": "Impossibile aggiornare alcune discussioni",
   "69b4919df47f81df": "Controlla la connessione e riprova.",
-  "e383e5fef833243b": "Rinomina gruppo",
   "016a8894ec3445da": "Separa le discussioni",
   "3f6d72fd4277b411": "Aggiungi al gruppo",
   "1d712cbfb1c36bc6": "Nome del gruppo",
   "ab72d114d0d156a9": "Salva",
   "17a26127d9e6c769": "Crea gruppo",
   "b1d47cb8da547ee1": "Le discussioni restano nei loro elenchi attuali.",
-  "91dd9851247de1ac": "questo ambiente",
   "02158996aa76f7f1": "Ricerca in corso…",
   "4fb8f22ba6bb3b31": "Ricerca non riuscita",
-  "06bdcfa05cbfd906": "Scegli una discussione",
-  "113f80410a1d881b": "Cerca discussioni o progetti…",
   "d35e15e79ab8b8eb": "Discussione senza titolo",
-  "06a8cac168bb5f7d": [
-    "Nessun thread attivo su ",
-    {
-      "i": 1,
-      "v": "V"
-    },
-    ". I filetti su altri ambienti non possono essere collegati qui."
-  ],
-  "250b26e22ab65d29": [
-    "Nessun thread attivo abbinato su ",
-    {
-      "i": 1,
-      "v": "V"
-    },
-    ". I filetti su altri ambienti non possono essere collegati qui."
-  ],
-  "2f664754d005d9a7": "Nessuna discussione attiva trovata.",
-  "6095e59daf8ac2d6": "Collegato",
   "957f597e50409e51": "Discussione completata",
   "641b628eee739c41": "Approvazione necessaria",
   "c49b9856256d0529": "Esecuzione della discussione non riuscita",
@@ -7605,7 +7561,6 @@
   "8df2dbefb38f01e9": "Impostazione non salvata",
   "98fbae839ccbf26f": ["Impossibile salvare su ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Salvataggio non riuscito. Riconnettetevi e riprovate a salvare.",
-  "917a4fde1c0f4874": "Aggiorna i server meno recenti per salvare questa impostazione.",
   "80d6f348b2263cd0": "Impostazione salvata in alcuni ambienti",
   "e75521c17d51ef09": ["Salvato su ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Apri nel pannello laterale",
@@ -8344,7 +8299,6 @@
   "014fa4b777e09303": "In attesa",
   "d3287679a6193a80": "In esecuzione",
   "b90e87f4b7125237": "Dettagli",
-  "16dc67f5429d8bae": "Lavoro in background",
   "2188eee8f81b0f51": "Apri il subagente",
   "8178a60ae9696668": "Aggiorna questo server per inviare file insieme alle risposte alle domande",
   "ed9c6eb7c5321dcf": "Allega di nuovo il file interrotto oppure rimuovilo",
@@ -8918,8 +8872,6 @@
   "06eaa31e4413f4f0": "Ouvrir la discussion parente",
   "54667f9a590bed16": "Carica turni precedenti",
   "95e434270986b514": "Caricamento dei turni precedenti…",
-  "d4f75b155683fe16": "Caricamento di giri saltati...",
-  "d97ed11658559960": "Caricamento giri saltati",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
   "be8f34b3eb795bd9": "Impossibile caricare il lavoro. Fai clic per riprovare.",
   "af6bc7ae73374c91": "Caricamento della cronologia di lavoro",
@@ -9355,7 +9307,6 @@
       }
     ]
   ],
-  "84abaaf04253aea5": "Il lavoro aspetta una CPU gratuita o per il disco, quindi gli agenti funzionano lentamente.",
   "74e11fa4858279e7": "Memoria",
   "1c528b5b00db717f": [["available"], " disponibile"],
   "2a38ecc77815d9a8": "Gli agenti continuano ad aspettare mentre il sistema libera la memoria.",
@@ -9882,7 +9833,6 @@
     ["mode"],
     " per le discussioni."
   ],
-  "cbe29abb29b7b6e7": "Ambiente e worktree",
   "aa3c0b142e86e0b7": "Modifiche",
   "bc3eb65b3b8e1dd9": "Relazioni",
   "ae019410a77801db": "Compiti dell'agente",
@@ -10673,6 +10623,10 @@
   "e659068c7ee0070c": ["Caricamento di ", ["name"]],
   "5a75006af1c51b0b": ["Metti in pausa ", ["name"]],
   "f79937298ade6b25": "Audio non disponibile. Apri il file o riprova la riproduzione.",
+  "4da9ab93c5161448": "Metti in pausa la registrazione",
+  "69ec1271f1d3fabd": "Riproduci la registrazione",
+  "ff2669e4562b9ec4": "Posizione di riproduzione della registrazione",
+  "c78dc0538d1b2375": "Elimina la registrazione",
   "21ef54c9ca91c869": ["Riprova con ", ["name"]],
   "f1b86aebe2e914c8": "L'anteprima del file ha impiegato troppo tempo. Chiudila e riprova.",
   "2b332e4dfe7a1c02": "Impossibile caricare il visualizzatore di file. Chiudi il file e riprova.",
@@ -11289,7 +11243,6 @@
   "fd70fd2901ce4695": "Attaccare a chattare",
   "f5c8b08a9b00899b": "Impossibile copiare il percorso dello screenshot",
   "a46a40ee11ab130e": "Impossibile copiare il percorso della registrazione",
-  "b0f0eb1ac68d5dc8": "API degli appunti non disponibile.",
   "409b7b3fddc75973": "Impossibile interrompere la registrazione",
   "cb25da6e6a0ee47f": "Impossibile avviare la registrazione",
   "51c6114e19228270": "Impossibile acquisire uno screenshot",
@@ -12705,7 +12658,6 @@
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Raggruppa le discussioni della barra laterale in cartelle di progetto. Le discussioni fissate restano in cima, mentre quelle posticipate e risolte restano sotto le cartelle.",
   "ccc1e5c173b087a2": "Barra laterale essenziale (raggruppa per progetto)",
-  "450a2adc716f74ab": "Tieni insieme nella barra laterale le discussioni correlate di questo computer, con quelle di altri progetti e computer. I suoi agenti possono leggere e modificare i gruppi. Attiva l’opzione per ogni computer. Quando è disattivata, le discussioni mantengono i loro gruppi, ma non vengono mostrati da nessuna parte.",
   "2f50aa20dc2b1bf0": "Gruppi di discussioni",
   "d15c3375b72fa1de": "Mostra filetti di cartella su due linee: il titolo, quindi gli elementi che si posiziona sulla scheda filettata barra laterale in Aspetto.",
   "6601877529f4e924": "Righe delle cartelle su due righe",
@@ -13210,7 +13162,6 @@
   "0cd1d572e8d4d0de": "Argomenti CLI aggiuntivi passati a pi --mode rpc all'avvio della sessione.",
   "5de5b5e2925cbf52": "Limitato a un repository, un progetto o uno spazio di lavoro. Crealo nelle relative impostazioni di Bitbucket.",
   "9e5b039959e38eb3": "Con un token API al posto di un token di accesso.",
-  "cdeb60d92a16086a": "Accede a tutti i repository accessibili dal tuo account Atlassian. Concedi lettura e scrittura per repository e pull request, oltre a read:user:bitbucket e read:workspace:bitbucket.",
   "733db4a56e82c7a4": "Token git.cafe, usato prima di CAFE_TOKEN e dell'accesso con cafe, per far funzionare GitCafe senza accesso alla CLI.",
   "cac6fd72a138de86": "ad es. --chrome",
   "517b443f80c8d58e": "ad es. 300000",
@@ -15172,7 +15123,6 @@
   "97159b8f9c3349a4": "utilizzo quota limite azzera recupera continua",
   "cac7d70a0cd22347": "nascondi comprimi in esecuzione monitoraggio discussioni posta in arrivo barra laterale",
   "743dda5e37bdd614": "beta cartelle albero progetti barra laterale classica",
-  "cb6e8342b756a092": "beta gruppo raggruppa discussioni correlate thread barra laterale computer macchine",
   "43eeee8c6cc810b8": "beta barra laterale essenziale cartelle righe multiple branch dettagli pull request",
   "0419a86dcbff1088": "beta popout stacca separata mobile indipendente discussione thread finestra",
   "87826b0c9c56666e": "nascondi chiamate strumenti comandi modifiche ricerche registro attività chat silenziosa solo risposte finali",
@@ -15347,7 +15297,6 @@
   "975137f883225ea8": "Puoi aggiungere solo cartelle come progetti",
   "b1334089f58d4000": "Trascina i file su una discussione per allegarli.",
   "ba96aa0a018ba351": "Trascina cartelle per aggiungere progetti",
-  "48fd5559566d388a": "Avviso di annullamento",
   "8331636ba4228be0": [["agent"], " (condiviso)"],
   "c153f5c952ec25fd": [["count"], " macchine bisogno di attenzione"],
   "dbf65348c52b51c2": [["count"], " le macchine sono a bassa memoria"],
@@ -15364,8 +15313,6 @@
     ["free"],
     " a sinistra T3 Code mantiene i suoi dati e worktrees. Gli agenti falliscono una volta che è pieno. Rimuovere i worktrees non è più necessario."
   ],
-  "79c1175191d93fb9": "Il lavoro aspetta una CPU gratuita la maggior parte del tempo, quindi gli agenti e le costruzioni funzionano lentamente.",
-  "a6932d527b6e3772": "Il lavoro aspetta sul disco legge e scrive la maggior parte del tempo, quindi gli agenti funzionano lentamente.",
   "3bcac46e6636e88c": [
     [
       "count",
@@ -15396,7 +15343,6 @@
   "dd34a9899eea60c4": "Segna il gruppo come gestito",
   "1a6b9a352e22522d": "Riattiva il gruppo",
   "4f6d4b853f5e7adc": "Metti in pausa il gruppo",
-  "9061c9db0c7c9863": "Rinomina gruppo",
   "67f766e89d72d0c8": "Separa le discussioni",
   "689aaab6a2ebc383": ["Nuova discussione (", ["shortcut"], ")"],
   "ec7b0cdfbad3781b": "Ultime ricerche recenti",
@@ -15450,7 +15396,6 @@
       }
     ]
   ],
-  "4eee0e126aaba815": "Ignora la notifica Woke",
   "2a2c2803e4427885": "Opzioni della discussione",
   "2e39e8c8279662d7": "Riattiva subito la discussione",
   "a8f30f631e2b010e": "In attesa della sincronizzazione con l’ambiente",
@@ -15473,7 +15418,6 @@
   "b0b811c800c8af57": "Rimuovi la discussione dai preferiti",
   "4851fe12e61ec84b": "Ignora la notifica Woke",
   "4fca00950ff1db87": "Rigenerazione del titolo",
-  "6bf3499c98fc67f2": "Riattivata",
   "467c8192b9726ba6": "Riapri la discussione",
   "9e8470dfcf1004d6": "Segna la discussione come gestita",
   "a50ebf873ed7e8af": [
@@ -16701,5 +16645,212 @@
   "ba2789c7eafe61e9": "Impossibile copiare le celle selezionate.",
   "8a87fc86137536a5": "Fogli",
   "397d7cee615a9376": [["count"], "+ pagine"],
-  "36e79f10e316305e": "Anteprima limitata a 1.000 pagine."
+  "36e79f10e316305e": "Anteprima limitata a 1.000 pagine.",
+  "d168aa43f84324d6": "Controlla il progetto e il branch di base",
+  "127f416f5b8ac336": "macOS può includere gli agenti locali e i loro strumenti nel totale della memoria di T3 Code.",
+  "0720c6a62e83b5b4": [
+    "Gli agenti locali e i loro strumenti usano circa ",
+    ["usage"],
+    ". macOS può includerli nel totale della memoria di T3 Code."
+  ],
+  "ae5217891f33d8de": "Accesso dell'agente per 24 ore",
+  "e2e8254c030c566c": "Nascosto all'agente",
+  "b4761d662bed1fc9": "Impossibile creare un fork dall'ultima risposta.",
+  "cb0cedce492117a7": "In cache",
+  "4b4347a583a51a97": "Richiede attenzione",
+  "2b33fbdee40824e8": "Richiede attenzione",
+  "94d9357656f20c22": ["In attesa di te · ", ["tasks"]],
+  "c28f422543af48ca": "Consenti sempre in questo progetto",
+  "5ef0f0c490befdec": ["Rifiutato · ", ["label"]],
+  "dd7a0e610bf902ea": ["Interrotto · ", ["label"]],
+  "9853fc48123a72bc": ["Non riuscito · ", ["label"]],
+  "07376fb60aafbb40": ["Rifiutato · ", ["path"]],
+  "fab434b13ad60559": ["Interrotto · ", ["path"]],
+  "ab679a5ba95bf9b2": ["Impossibile creare ", ["label"]],
+  "ff98175d9ea0ed3b": ["Impossibile modificare ", ["label"]],
+  "2c35be7a859941f0": ["Creazione di ", ["label"]],
+  "49bebc42afdc9546": "Il nome di questa cartella termina con uno spazio, che i percorsi dei progetti non possono conservare. Rinomina la cartella e selezionala di nuovo.",
+  "055d31a92a3431ab": [["projects"], " · ", ["environments"]],
+  "f438fadd0a448d3c": ["Nascondi terminale (", ["shortcut"], ")"],
+  "e78f574e0e98f656": "Nascondi terminale",
+  "9aea90dd2673afd1": "Ridimensiona l'output del comando",
+  "d95c0ec500affcbd": "Nascondi",
+  "a3a757da09429992": "Attività in background",
+  "f375755981ab2e2b": "Correggi i nomi delle chiavi duplicati prima di inviare.",
+  "32137d14e14a2f21": "Proteggi o rimuovi le chiavi in sospeso prima di inviare.",
+  "107939c6a1f8b95e": "Questa risposta richiede una selezione. Controlla le chiavi incollate nella bozza dopo aver risposto.",
+  "ceb38970ff933095": "Impossibile proteggere tutte le chiavi. Riprova.",
+  "6f4555929091e289": "Proteggi chiave",
+  "c26bcadea290b1d5": ["Proteggi tutte (", ["count"], ")"],
+  "e899a947a2091ee6": "Nome della chiave",
+  "0754bbb9be3c7dbc": "Incolla così com'è",
+  "9b20df3e21a3d401": "Rinomina",
+  "8cbef9d49220e19b": "Nome della chiave duplicato",
+  "8322e484448eb9c1": "Sostituisci esistente",
+  "fe7cbb7c366db384": "Se la invii, la chiave completa comparirà nella bozza e nella cronologia della chat.",
+  "b1ce6149856a7fd3": "In attesa di te",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente attivo"],
+        "other": [["count"], " agenti attivi"]
+      }
+    ]
+  ],
+  "d7cb45af5c78b157": "Checkout locale o worktree",
+  "0f8f5455c3cd666f": ["Creato ", ["label"]],
+  "e33b2780c2056117": ["Modificato ", ["label"]],
+  "18617c48ad63b6fb": "Crea un fork dall'ultima risposta",
+  "fca93266dde179b4": "Proteggi o rimuovi le chiavi in sospeso prima di accantonare.",
+  "fa7de5b27d4622aa": "Apri in una nuova scheda",
+  "04251538afa1eaf4": "Proprietario",
+  "9ac86d9a92dfda2c": "attuale",
+  "bbfee7d6375fc94b": [["position"], " di ", ["count"]],
+  "f52752fa2ecef485": "Attuale",
+  "1def7da6605df6de": "Thread recenti",
+  "8e36744e6d4d7f62": "Rilascia per aprire",
+  "45b09710cf223ed7": "Nasconde sullo schermo email, indirizzi IP e chiavi API rilevati. Alcuni dettagli potrebbero restare visibili. Il testo inviato e copiato non cambia.",
+  "a81738c75c1f0847": "Modalità trasmissione",
+  "2b918a120ee107fa": "streaming trasmissione condivisione schermo privacy segreti",
+  "fa6555b0b7d0ae5c": [
+    "Esegui la CLI di T3 Code come `t3` da qualsiasi terminale in WSL (",
+    ["distro"],
+    ")."
+  ],
+  "985671631c3dd1db": [
+    "Installata in WSL (",
+    ["distro"],
+    ") in ",
+    ["path"],
+    ". Apri un nuovo terminale WSL per usarla."
+  ],
+  "b5de56eab5cea1d8": [
+    "Installata in WSL (",
+    ["distro"],
+    ") in ",
+    ["path"],
+    ", che non è ancora nel PATH. Aggiungi la cartella al PATH per eseguire `t3`."
+  ],
+  "a18ad75272919742": "Thread recenti: successivo",
+  "ce5ca2a15e248983": "Thread recenti: precedente",
+  "b81f5fc9003057ee": "Thread: turno precedente",
+  "173fd40dfa216f55": "Thread: turno successivo",
+  "30d79ff11cedf981": "Thread: segna come letto/non letto",
+  "36cb362e5532a52c": "Disattiva la barra laterale noiosa",
+  "2538540e3b2f58ed": "Attiva la barra laterale noiosa",
+  "163de303cac06994": "Nella barra laterale, scegli Aggiungi al gruppo… o Sposta nel gruppo… (sotto Organizza, se presente). I fork e i thread avviati dagli agenti vengono aggiunti automaticamente. I subagenti restano separati.",
+  "5e44213d3518a6cd": "beta raggruppa thread correlati barra laterale macchine aggiungi al gruppo sposta nel gruppo organizza per argomento progetti fork subagenti",
+  "ce10c93218c1a0df": "Colora un gruppo di thread e i suoi thread con il colore dell'icona del gruppo.",
+  "76d55f86413808ad": "Sfondo con il colore del gruppo",
+  "0fe6e693462795bc": "beta gruppo thread tinta colore sfondo evidenziazione barra laterale",
+  "f747f15315fb3022": "Crea un token API",
+  "16cd2351d95d9dbc": "Questa impostazione non esiste più nella versione di T3 Code eseguita da questo ambiente.",
+  "5941295d99a5750d": [["count"], " macchine hanno attese di I/O su disco"],
+  "761dcc4ab9495a43": "Attese di I/O su disco",
+  "7a223883fd320bba": ["Attese di I/O su disco su ", ["name"]],
+  "a2ef71d438eccb33": "Alcune attività attendono una CPU libera.",
+  "17fa2f20e4ca5c3f": "Alcune attività attendono letture o scritture su disco.",
+  "6595ad358d877e28": "Filtra ambienti",
+  "df402692553d8fd4": "Altro output",
+  "1e8399e4f616e26d": "I/O su disco",
+  "e8b1eff0331c7115": "Tempo di attesa alto",
+  "4c87b38125336ea7": "Tempo di attesa elevato",
+  "dff03ea9a1e7f90c": "Chiudi il pannello destro",
+  "291741e84bb0c0fd": "Ridimensiona le immagini allegate",
+  "0385e3e3daecde0e": "Riduce le immagini allegate a un massimo di 2000px sul lato più lungo. Disattiva per mantenere le dimensioni originali fino a 10 MB; alcuni provider rifiutano immagini troppo grandi nei thread lunghi. Salvato su questo dispositivo.",
+  "1665f300c7036112": "Ripristina il ridimensionamento delle immagini allegate al valore predefinito",
+  "299583213d216715": "ridurre scala 2000px originale piena risoluzione foto screenshot caricamento composer",
+  "cb6e80b32c4159b4": "Coda",
+  "a49146194dd37d55": "Attende la fine del turno corrente, poi avvia un nuovo turno.",
+  "db00c929f2ff47c0": "Guida o avvia",
+  "8f978068b714399f": "Guida il turno corrente quando può ricevere nuovo input. Altrimenti funziona come Coda, che avvia un nuovo turno quando il thread è inattivo.",
+  "7434809c62781474": "In coda",
+  "bbf04c5214fca9bb": "Consegna",
+  "eaf3beb8101eccd9": "Nessuna selezione",
+  "6a1d62b29c4562f0": "Le funzioni Labs non sono stabili",
+  "d35a2f7b216acf35": "Tutto ciò che si trova in Labs è ancora in sviluppo. Le funzioni possono cambiare, smettere di funzionare o sparire con qualsiasi aggiornamento, e alcune agiscono sui tuoi thread e sulle tue macchine.",
+  "66825eec862c9c1c": "Attiva solo ciò che vuoi provare. Puoi disattivare tutto qui in seguito.",
+  "454bb336dd9f898e": "Indietro",
+  "0cba1f5dd57f69fe": "Ho capito",
+  "7fb7ec3e37bcad13": "Impossibile salvare. Riprova.",
+  "a1cf50ddc345b7f3": "Cerca nei thread archiviati",
+  "7396d44bd1e6a2d7": "Cancella ricerca",
+  "17465962a6b31078": "Nessun thread archiviato corrispondente",
+  "bf48d23c0e9359d6": "Prova un altro titolo, progetto o ambiente.",
+  "50423d47fe8e463f": "Questa copia non può installare aggiornamenti. Esegui direttamente l'AppImage o installa il file .deb su Ubuntu o Debian.",
+  "c38ec1ad5100c82e": "Aggiornamento manuale necessario",
+  "bfd4ecb7c3b3287e": "Apri i download",
+  "f463760dbdf1e4fa": [
+    "Aggiorna manualmente T3 Code alla versione ",
+    ["version"],
+    " su questa macchina."
+  ],
+  "280f5129804c69ed": [["label"], " (facoltativo)"],
+  "025dcc42eb22e58a": "Apri i thread dal tuo ultimo messaggio",
+  "3b2d9ef9d4799c03": "Apertura dei thread",
+  "a4b4399b75cd2179": "Mostra in alto il tuo ultimo messaggio con la risposta sotto, invece di passare alla fine.",
+  "1b8cfc667adcf52e": "Ripristina l'apertura dei thread dall'ultimo messaggio al valore predefinito",
+  "e49e4b1059a2797c": "posizione scorrimento ancora salto fondo fine ultimo messaggio risposta inizio lettura",
+  "f2e105ed82b1ed6f": "Caricamento degli elementi saltati…",
+  "6b499328e2821246": "Carica gli elementi saltati",
+  "8e13d7c081a05ceb": "Modifica gruppo",
+  "4ee6b4e9f9d6e111": "Cambia nome, icona e colore del gruppo.",
+  "6e2bc642c17e5d14": "Rimuovi icona",
+  "69d1141bccec3edb": "Modifica gruppo",
+  "59ca3b2b117d0f54": "Lavoro",
+  "afbbef0baf3004c3": "Codice",
+  "24d6ed67b6dcbe09": "File",
+  "a3a314ba1c5a1eb1": "Stato",
+  "ef680014dbe0b225": "Oggetti",
+  "09836b4f20f745f2": "Luoghi",
+  "fa2be7d39b4fcad2": "Lavoro e tecnologia",
+  "a20c235845dc6f7e": "Idee e stato",
+  "f98a3eced4876b0c": "Svago e vita",
+  "99787fcc8906b220": "Emoji",
+  "9f218771174cc38d": "Monogramma",
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ricerca negli strumenti T3 eseguita ", ["count"], " volta"],
+        "other": ["Ricerca negli strumenti T3 eseguita ", ["count"], " volte"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ricerca negli strumenti T3 tentata ", ["count"], " volta"],
+        "other": ["Ricerca negli strumenti T3 tentata ", ["count"], " volte"]
+      }
+    ]
+  ],
+  "0bbbf11cb77ddc50": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Ricerca negli strumenti T3 eseguita",
+        "declined": "Ricerca negli strumenti T3 rifiutata",
+        "failed": "Ricerca negli strumenti T3 non riuscita",
+        "inProgress": "Ricerca negli strumenti T3",
+        "other": "Ricerca negli strumenti T3",
+        "stopped": "Ricerca negli strumenti T3 interrotta"
+      }
+    ]
+  ],
+  "1d39176684bf17b3": "Impossibile inserire le istruzioni della skill. Scegli un file di skill locale completo e leggibile.",
+  "c626556267b04869": "La dettatura non è stata inviata. Proteggi o rimuovi le chiavi nella bozza originale, poi invia di nuovo.",
+  "215ec8bfe5df602c": "Inserimento delle istruzioni della skill in questo messaggio ancora in corso.",
+  "3f03e263cdc77407": "Invia di nuovo quando compaiono nella bozza.",
+  "b782e83d7a9d58a7": "Usa una sola larghezza del pannello destro in tutti i thread. Se disattivato, ogni thread mantiene la propria larghezza.",
+  "73002d07c97d5cdf": "Ripristina la larghezza condivisa del pannello al valore predefinito",
+  "7617d40445b3d64c": "Usa la stessa larghezza del pannello destro in tutti i thread",
+  "1774ab1bf4f8947d": "Larghezza condivisa del pannello",
+  "0a29678f5952bd2d": "pannello laterale destro diff modifiche browser ridimensiona larghezza tutti i thread"
 }

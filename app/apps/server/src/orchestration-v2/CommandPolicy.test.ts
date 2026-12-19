@@ -14,7 +14,7 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as CommandPolicy from "./CommandPolicy.ts";
-import { FULL_TEST_PROVIDER_CAPABILITIES } from "./testkit/testProviderCapabilities.ts";
+import { FULL_TEST_PROVIDER_CAPABILITIES } from "../../testkit/testProviderCapabilities.ts";
 const commandId = CommandId.make("command-policy-test");
 const threadId = ThreadId.make("command-policy-thread");
 const activeRunId = RunId.make("command-policy-active-run");

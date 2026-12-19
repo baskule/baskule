@@ -1,3 +1,4 @@
+import { useMessages } from "gt-react-native";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
@@ -16,14 +17,13 @@ import {
   rememberMicrophones,
 } from "../../lib/microphonePriority";
 import { getBaskuleVoiceTranscriber } from "../../baskule/transcription";
-import {
-  readBaskuleSession,
-  subscribeBaskuleSession,
-  useBaskuleSession,
-} from "../../baskule/session";
+import { readBaskuleSession, subscribeBaskuleSession } from "../../baskule/session";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
-import { voiceInputBlocksSubmission } from "@t3tools/client-runtime/voice-input";
+import {
+  resolveVoiceInputState,
+  voiceInputBlocksSubmission,
+} from "@t3tools/client-runtime/voice-input";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
@@ -55,6 +55,20 @@ function keepScreenAwake(tag: string): () => void {
 
 export const deviceMicrophoneOrder = (saved?: ReadonlyArray<MicrophoneEntry>) =>
   microphoneOrder(saved, Platform.OS === "android" ? "android" : "ios");
+
+// baskule: dictation runs on the signed-in server's transcription route.
+const baskuleVoiceInputAtom = Atom.make((get) => {
+  get.addFinalizer(subscribeBaskuleSession(() => get.refreshSelf()));
+  const account = readBaskuleSession();
+  return account.status === "signed-in" && account.me.voiceInput === true;
+});
+
+export const voiceInputAvailableAtom = Atom.make((get) => {
+  const preferences = get(mobilePreferencesAtom);
+  if (!AsyncResult.isSuccess(preferences) || preferences.value.dictationEnabled === false)
+    return false;
+  return getNativeShowcaseScene() !== null || get(baskuleVoiceInputAtom);
+});
 
 /**
  * The app has one microphone and one dictation at a time, so the session
@@ -101,6 +115,7 @@ export const voiceInputAtom = Atom.make((get) => {
   const session: VoiceInputSession = new VoiceInputSession({
     initiallyActive: AppState.currentState === "active",
     recorder,
+    canStart: () => registry.get(voiceInputAvailableAtom),
     getTranscriber: getBaskuleVoiceTranscriber,
     requestPermission: permission.requestPermission,
     configureRecording: async () => {
@@ -120,7 +135,11 @@ export const voiceInputAtom = Atom.make((get) => {
           : null;
         const builtInMicFirst =
           Platform.OS === "ios" && recordingMicrophoneOrder?.[0]?.kind === "builtIn";
-        await activateAudioSession(token, { allowBluetoothRecording: !builtInMicFirst });
+        // iOS doNotMix adds ~800 ms to AVAudioSession.setActive(true) even when idle.
+        await activateAudioSession(token, {
+          allowBluetoothRecording: !builtInMicFirst,
+          mixWithOthers: Platform.OS === "ios",
+        });
       } catch (error) {
         await releaseAudioSession(token).catch(() => {});
         throw error;
@@ -156,7 +175,11 @@ export const voiceInputAtom = Atom.make((get) => {
       session.controller.cancel();
     account = next;
   });
-
+  get.subscribe(voiceInputAvailableAtom, (available) => {
+    if (!available && session.controller.currentState.phase === "preparing") {
+      session.controller.cancel();
+    }
+  });
   get.addFinalizer(() => {
     permission.dispose();
     unsubscribeAccount();
@@ -168,15 +191,16 @@ export const voiceInputAtom = Atom.make((get) => {
 }).pipe(Atom.keepAlive, Atom.withLabel("mobile:voice-input"));
 
 export function useGlobalVoiceInput() {
-  const account = useBaskuleSession();
+  const isAvailable = useAtomValue(voiceInputAvailableAtom);
   const { session, audioLevels } = useAtomValue(voiceInputAtom);
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const m = useMessages();
   return {
     ...snapshot,
+    state: resolveVoiceInputState(snapshot.state, m),
     ownerFocused: snapshot.ownerKey !== null && snapshot.focusedOwners.has(snapshot.ownerKey),
-    isAvailable:
-      (account.status === "signed-in" && account.me.voiceInput === true) ||
-      getNativeShowcaseScene() !== null,
+    isAvailable,
+    canRetry: isAvailable,
     audioLevels,
     isBusy: voiceInputBlocksSubmission(snapshot.state),
     session,

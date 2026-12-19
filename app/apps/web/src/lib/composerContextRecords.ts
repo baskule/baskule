@@ -29,7 +29,7 @@ import type {
   ThreadContextRecord,
   ThreadId,
 } from "@t3tools/contracts";
-import { mFallback, msg, plural as gtPlural, part } from "gt-react";
+import { mSource, msg, plural as gtPlural, part } from "gt-react";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
 import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
@@ -48,7 +48,7 @@ import {
 import {
   type ComposerContextReference,
   producerIdFromComposerContextId,
-} from "./composerContextReferences";
+} from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import type { AttachmentUploadState } from "./attachmentUploadState";
 import {
@@ -65,6 +65,7 @@ import {
 } from "./terminalContext";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type { MessageResolver } from "~/i18n/messages";
+import { voiceMessageDuration } from "@t3tools/shared/speech";
 
 const PREVIEW_LABEL_MAX_CHARS = 48;
 const RESPONSE_LABEL_MAX_CHARS = 64;
@@ -253,15 +254,15 @@ export function pullRequestContextKindLabel(
 ): string {
   switch (pullRequestContextDisplayState(comment)) {
     case null:
-      return resolve?.(msg("Pull request")) ?? mFallback(msg("Pull request"));
+      return resolve?.(msg("Pull request")) ?? mSource(msg("Pull request"));
     case "open":
-      return resolve?.(msg("Open pull request")) ?? mFallback(msg("Open pull request"));
+      return resolve?.(msg("Open pull request")) ?? mSource(msg("Open pull request"));
     case "draft":
-      return resolve?.(msg("Draft pull request")) ?? mFallback(msg("Draft pull request"));
+      return resolve?.(msg("Draft pull request")) ?? mSource(msg("Draft pull request"));
     case "merged":
-      return resolve?.(msg("Merged pull request")) ?? mFallback(msg("Merged pull request"));
+      return resolve?.(msg("Merged pull request")) ?? mSource(msg("Merged pull request"));
     case "closed":
-      return resolve?.(msg("Closed pull request")) ?? mFallback(msg("Closed pull request"));
+      return resolve?.(msg("Closed pull request")) ?? mSource(msg("Closed pull request"));
   }
 }
 
@@ -282,7 +283,7 @@ export function previewAnnotationContextLabel(
     return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}…`;
   }
   const fallback = msg("Preview annotation");
-  return annotation.pageTitle?.trim() || (resolve ?? mFallback)(fallback);
+  return annotation.pageTitle?.trim() || (resolve ?? mSource)(fallback);
 }
 
 export function terminalContextReference(context: TerminalContextDraft): ComposerContextReference {
@@ -494,7 +495,7 @@ export function fileContextReference(file: ComposerFileAttachment): ComposerCont
   return {
     kind: "file",
     contextId: toKindScopedComposerContextId("file", file.id),
-    label: file.name,
+    label: voiceMessageDuration(file) === null ? file.name : mSource(msg("Voice")),
   };
 }
 

@@ -8,8 +8,9 @@ import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/sh
 import { fileBasename } from "@t3tools/shared/path";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
-import { threadSearchSubject, type ThreadSearchShell } from "./state/threadSearch.ts";
-import { mFallback, msg } from "gt-i18n";
+import type { ThreadOpenLedger, ThreadSearchShell } from "./state/threadSearch.ts";
+import { mSource, msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 const COMPOSER_THREAD_RESULT_LIMIT = 5;
 
@@ -61,14 +62,19 @@ export interface ComposerThreadItem {
  * palette, without subagent or side chat threads. The agent can only read threads on its
  * own server, so candidates stay within the composer's environment.
  */
-export function matchComposerThreadItems(input: {
-  shells: ReadonlyArray<ComposerThreadCandidate>;
-  environmentId: EnvironmentId;
-  excludeThreadId: ThreadId | null;
-  query: string;
-  /** Recency is measured against this time. */
-  now: number;
-}): ComposerThreadItem[] {
+export function matchComposerThreadItems(
+  input: {
+    shells: ReadonlyArray<ComposerThreadCandidate>;
+    environmentId: EnvironmentId;
+    excludeThreadId: ThreadId | null;
+    query: string;
+    /** Recency is measured against this time. */
+    now: number;
+    /** This client's own opens, which rank like the palette's. */
+    threadOpens: ThreadOpenLedger;
+  },
+  resolve: M = mSource,
+): ComposerThreadItem[] {
   const query = foldSearchQuery(input.query);
   if (query.length === 0) return [];
   // Closing an unused side chat deletes it, so only one with a message is offered.
@@ -85,7 +91,7 @@ export function matchComposerThreadItems(input: {
       (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
   return rankSearchItems(candidates, (shell, options) =>
-    scoreThreadSearch(query, threadSearchSubject(shell, null), input.now, {
+    scoreThreadSearch(query, input.threadOpens.subject(shell, null), input.now, {
       ...options,
       picks: false,
     }),
@@ -96,6 +102,8 @@ export function matchComposerThreadItems(input: {
       type: "thread",
       thread: { environmentId: shell.environmentId, threadId: shell.id },
       label: shell.title,
-      description: mFallback(msg("Thread")),
+      description: isOwnSideChat(shell)
+        ? resolve(msg("Side chat"))
+        : resolve(msg({ context: "noun, search result type" })`Thread`),
     }));
 }

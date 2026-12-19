@@ -17,6 +17,7 @@ import * as Stream from "effect/Stream";
 import * as Keybindings from "../../keybindings.ts";
 import * as AnalyticsService from "../../telemetry/AnalyticsService.ts";
 import * as HostPowerMonitor from "../../background/HostPowerMonitor.ts";
+import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as NativeTelemetryClient from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as ManagedEndpointRuntime from "../../cloud/ManagedEndpointRuntime.ts";
 
@@ -45,6 +46,12 @@ export const layerKeybindings = Layer.succeed(Keybindings.Keybindings, {
   upsertKeybindingRule: () => refusedKeybinding,
   removeKeybindingRule: () => refusedKeybinding,
 });
+
+// A Space has no Git, so a chat folder is settled as "no repository" instead of probed again and again.
+export const layerRepositoryIdentity = Layer.succeed(
+  RepositoryIdentityResolver.RepositoryIdentityResolver,
+  { resolve: () => Effect.succeed(null) },
+);
 
 // Telemetry is unconditionally disabled by SpaceServer's managed configuration.
 export const layerAnalytics = Layer.succeed(AnalyticsService.AnalyticsService, {
@@ -108,6 +115,7 @@ export const layerManagedEndpoint = Layer.succeed(
 // No Connect address is configured for a Space; the installation front owns reachability.
 export const layerConnectReachability = Layer.succeed(ConnectReachability.ConnectReachability, {
   latest: () => Effect.succeedNone,
+  tunnelChanges: Stream.never,
   check: Effect.map(DateTime.now, (now) =>
     ConnectReachability.classifyReachability(
       {

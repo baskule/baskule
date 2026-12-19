@@ -11,6 +11,7 @@ import { it } from "@effect/vitest";
 
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -33,6 +34,14 @@ import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
+import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
+import * as VcsProjectConfig from "../vcs/VcsProjectConfig.ts";
+import * as GitWorkflowService from "./GitWorkflowService.ts";
+import {
+  withGitCheckoutLease,
+  withWorkspaceLease,
+  withTurnStartLease,
+} from "../workspace/workspaceLease.ts";
 
 import * as ServerConfig from "../config.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -241,7 +250,7 @@ function makeManager(input?: {
   providers?: ReadonlyArray<ServerProvider>;
   serverSettings?: Parameters<typeof ServerSettings.layerTest>[0];
   setupScriptRunner?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"];
-  gitConfigReads?: string[];
+  defaultBranchRead?: Deferred.Deferred<void>;
   gitCommands?: string[];
   gitSpawnGate?: {
     readonly matches: (args: ReadonlyArray<string>) => boolean;
@@ -294,17 +303,18 @@ function makeManager(input?: {
         }),
       ).pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)))
     : Layer.empty;
-  const gitVcsDriver = input?.gitConfigReads
+  const defaultBranchRead = input?.defaultBranchRead;
+  const gitVcsDriver = defaultBranchRead
     ? Layer.effect(
         GitVcsDriver.GitVcsDriver,
         GitVcsDriver.make.pipe(
           Effect.map((service) =>
             GitVcsDriver.GitVcsDriver.of({
               ...service,
-              readConfigValue: (cwd, key) =>
-                Effect.sync(() => input.gitConfigReads?.push(key)).pipe(
-                  Effect.andThen(service.readConfigValue(cwd, key)),
-                ),
+              resolveDefaultBranchName: (cwd, remote) =>
+                service
+                  .resolveDefaultBranchName(cwd, remote)
+                  .pipe(Effect.tap(Deferred.succeed(defaultBranchRead, undefined))),
             }),
           ),
         ),
@@ -317,11 +327,19 @@ function makeManager(input?: {
     Layer.provideMerge(layerServerConfig),
   );
 
+  const layerProviderRegistry = Layer.effect(
+    ProviderRegistry.ProviderRegistry,
+    Effect.map(ProviderRegistry.ProviderRegistry, (empty) =>
+      ProviderRegistry.ProviderRegistry.of({
+        ...empty,
+        getProviders: Effect.succeed(input?.providers ?? []),
+      }),
+    ),
+  ).pipe(Layer.provide(ProviderRegistry.layerEmpty));
+
   const layerManager = Layer.mergeAll(
     Layer.succeed(TextGeneration.TextGeneration, textGeneration),
-    Layer.mock(ProviderRegistry.ProviderRegistry)({
-      getProviders: Effect.succeed(input?.providers ?? []),
-    }),
+    layerProviderRegistry,
     Layer.succeed(
       ProjectSetupScriptRunner.ProjectSetupScriptRunner,
       input?.setupScriptRunner ?? {
@@ -654,51 +672,31 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       }),
   );
 
-  it.effect.each([{ indexLockedAfterCommit: false }])(
-    "commits only selected files when filePaths is provided (index locked after commit: $indexLockedAfterCommit)",
-    ({ indexLockedAfterCommit }) =>
-      Effect.gen(function* () {
-        const repoDir = yield* makeTempDir("t3code-git-manager-");
-        yield* initRepo(repoDir);
-        const lockPath = NodePath.join(repoDir, ".git/index.lock");
-        if (indexLockedAfterCommit) {
-          yield* runGit(repoDir, ["config", "core.hooksPath", ".git/hooks"]);
-          NodeFS.mkdirSync(NodePath.join(repoDir, ".git/hooks"), { recursive: true });
-          const hookPath = NodePath.join(repoDir, ".git/hooks/post-commit");
-          NodeFS.writeFileSync(
-            hookPath,
-            '#!/bin/sh\n: > "$(git rev-parse --absolute-git-dir)/index.lock"\n',
-          );
-          NodeFS.chmodSync(hookPath, 0o755);
-        }
-        NodeFS.writeFileSync(NodePath.join(repoDir, "a.txt"), "file a\n");
-        NodeFS.writeFileSync(NodePath.join(repoDir, "b.txt"), "file b\n");
+  it.effect("commits only selected files when filePaths is provided", () =>
+    Effect.gen(function* () {
+      const repoDir = yield* makeTempDir("t3code-git-manager-");
+      yield* initRepo(repoDir);
+      NodeFS.writeFileSync(NodePath.join(repoDir, "a.txt"), "file a\n");
+      NodeFS.writeFileSync(NodePath.join(repoDir, "b.txt"), "file b\n");
 
-        const { manager } = yield* makeManager();
-        const result = yield* runStackedAction(manager, {
-          cwd: repoDir,
-          action: "commit",
-          filePaths: ["a.txt"],
-        });
+      const { manager } = yield* makeManager();
+      const result = yield* runStackedAction(manager, {
+        cwd: repoDir,
+        action: "commit",
+        filePaths: ["a.txt"],
+      });
 
-        expect(result.commit.status).toBe("created");
-        expect(result.commit).not.toHaveProperty("indexSyncFailed");
-        expect(NodeFS.existsSync(lockPath)).toBe(indexLockedAfterCommit);
-        if (indexLockedAfterCommit) {
-          expect(result.toast.description).toBe(
-            "Git could not update its index after the commit. Check git status before your next commit.",
-          );
-          NodeFS.rmSync(lockPath);
-        } else {
-          expect(result.toast.description).toBe(result.commit.subject);
-        }
+      expect(result.commit.status).toBe("created");
+      expect(result.commit).not.toHaveProperty("indexSyncFailed");
+      expect(NodeFS.existsSync(NodePath.join(repoDir, ".git/index.lock"))).toBe(false);
+      expect(result.toast.description).toBe(result.commit.subject);
 
-        const statusStdout = yield* runGit(repoDir, ["status", "--porcelain"]).pipe(
-          Effect.map((r) => r.stdout),
-        );
-        expect(statusStdout).toContain("b.txt");
-        expect(statusStdout).not.toContain("a.txt");
-      }),
+      const statusStdout = yield* runGit(repoDir, ["status", "--porcelain"]).pipe(
+        Effect.map((r) => r.stdout),
+      );
+      expect(statusStdout).toContain("b.txt");
+      expect(statusStdout).not.toContain("a.txt");
+    }),
   );
 
   it.effect("creates feature branch, commits, and pushes with featureBranch option", () =>
@@ -758,20 +756,13 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
-  it.effect.each([
-    {
-      name: "a branch switch",
-      start: ["switch", "main"],
-      moveTo: ["switch", "terminal-work"],
-      from: "main",
-    },
-  ])("does not create a feature branch after $name moves the checkout", (scenario) =>
+  it.effect("does not create a feature branch after a branch switch moves the checkout", () =>
     Effect.gen(function* () {
       const cwd = yield* makeTempDir("t3code-git-manager-");
       yield* initRepo(cwd);
       yield* runGit(cwd, ["switch", "-c", "terminal-work"]);
       yield* runGit(cwd, ["commit", "--allow-empty", "-m", "Unrelated branch commit"]);
-      yield* runGit(cwd, scenario.start);
+      yield* runGit(cwd, ["switch", "main"]);
       NodeFS.writeFileSync(NodePath.join(cwd, "README.md"), "pending change\n");
       const { manager } = yield* makeManager();
 
@@ -780,15 +771,82 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         { cwd, action: "commit", featureBranch: true, commitMessage: "Add local notes" },
         {
           beforeCheckout: Effect.sync(() => {
-            NodeChildProcess.execFileSync("git", scenario.moveTo, { cwd, stdio: "ignore" });
+            NodeChildProcess.execFileSync("git", ["switch", "terminal-work"], {
+              cwd,
+              stdio: "ignore",
+            });
           }),
         },
       ).pipe(Effect.flip);
 
-      expect(error.message).toContain(`${scenario.from} is no longer checked out at ${cwd}`);
+      expect(error.message).toContain(`main is no longer checked out at ${cwd}`);
       expect((yield* runGit(cwd, ["branch", "--list", "feature/*"])).stdout.trim()).toBe("");
       expect((yield* runGit(cwd, ["status", "--porcelain"])).stdout).toContain("README.md");
     }),
+  );
+
+  it.effect(
+    "allows worktree turn startup after checkout while push still excludes branch changes and cleanup",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const cwd = yield* fs.realPath(yield* makeTempDir("t3code-git-manager-"));
+        yield* initRepo(cwd);
+        yield* runGit(cwd, ["remote", "add", "origin", yield* createBareRemote()]);
+        yield* runGit(cwd, ["branch", "feature/implement-stacked-git-actions"]);
+        yield* fs.writeFileString(NodePath.join(cwd, "feature.txt"), "feature\n");
+        const gate = {
+          matches: (args: ReadonlyArray<string>) => args.includes("push"),
+          reached: yield* Deferred.make<void>(),
+          release: yield* Deferred.make<void>(),
+        };
+        const { manager } = yield* makeManager({ gitSpawnGate: gate });
+        const workflow = yield* GitWorkflowService.make.pipe(
+          Effect.provideService(GitManager.GitManager, manager),
+          Effect.provide(VcsDriverRegistry.layer.pipe(Layer.provide(VcsProjectConfig.layer))),
+        );
+
+        const events: string[] = [];
+        const record = (name: string) => Effect.sync(() => void events.push(name));
+        const action = yield* workflow
+          .runStackedAction(
+            { cwd, actionId: "publish", action: "commit_push", featureBranch: true },
+            {
+              progressReporter: {
+                publish: (event) =>
+                  event.kind === "phase_started" && event.createdBranch
+                    ? record(`${event.phase} ${event.createdBranch}`)
+                    : Effect.void,
+              },
+              beforeCheckout: Effect.gen(function* () {
+                yield* withTurnStartLease(cwd, record("start")).pipe(
+                  Effect.forkChild({ startImmediately: true }),
+                );
+                events.push("checkout");
+              }),
+            },
+          )
+          .pipe(Effect.forkChild);
+        yield* Deferred.await(gate.reached);
+        const checkout = yield* withGitCheckoutLease(cwd, record("switch")).pipe(
+          Effect.forkChild({ startImmediately: true }),
+        );
+        const later = yield* withTurnStartLease(cwd, record("later")).pipe(
+          Effect.forkChild({ startImmediately: true }),
+        );
+        const cleanup = yield* withWorkspaceLease(cwd, record("cleanup")).pipe(
+          Effect.forkChild({ startImmediately: true }),
+        );
+        const duringPush = [...events];
+        yield* Deferred.succeed(gate.release, undefined);
+        const result = yield* Fiber.join(action);
+        expect(result.push.status).toBe("pushed");
+        yield* Fiber.join(checkout);
+        yield* Fiber.join(later);
+        yield* Fiber.join(cleanup);
+        expect(duringPush).toEqual(["checkout", `commit ${result.branch.name}`, "start"]);
+        expect(events.indexOf("switch")).toBeLessThan(events.indexOf("later"));
+      }),
   );
 
   it.effect("pushes existing commits without committing dirty worktree changes", () =>

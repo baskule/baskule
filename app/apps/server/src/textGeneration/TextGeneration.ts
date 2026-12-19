@@ -114,7 +114,11 @@ export const make = Effect.gen(function* () {
               !exhaustedUsageWindow(provider, now, model)
             );
           },
-          { defaultModelSelection: settings.defaultModelSelection },
+          {
+            // The check above already applies the project's own provider choices.
+            includeConfiguredInstances: true,
+            defaultModelSelection: settings.defaultModelSelection,
+          },
         );
       // Another instance first; the rejected instance's other models only when none qualifies.
       selection = fallbackWhere(false) ?? fallbackWhere(true) ?? selection;

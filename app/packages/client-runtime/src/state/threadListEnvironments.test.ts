@@ -38,6 +38,32 @@ function makeConfig(
 }
 
 describe("createThreadListEnvironmentsAtom", () => {
+  it("baskule: leaves out of settling only a server that says it refuses it", () => {
+    const space = EnvironmentId.make("space");
+    const server = EnvironmentId.make("server");
+    const spaceConfig = makeConfig();
+    const configs = new Map([
+      [
+        space,
+        {
+          ...spaceConfig,
+          environment: { ...spaceConfig.environment, capabilities: { threadSettlement: false } },
+        } as ServerConfig,
+      ],
+      [server, makeConfig()],
+    ]);
+    const atom = createThreadListEnvironmentsAtom(Atom.make(configs), Atom.make([space, server]));
+    const registry = AtomRegistry.make();
+    registry.mount(atom);
+    try {
+      const result = registry.get(atom);
+      expect([...result.settlementEnvironmentIds]).toEqual([server]);
+      expect([...result.snoozeEnvironmentIds]).toEqual([space, server]);
+    } finally {
+      registry.dispose();
+    }
+  });
+
   it("keeps the 8 unaffected collections stable as 12 hosts connect one at a time", () => {
     const hostIds = Array.from({ length: 12 }, (_, index) =>
       EnvironmentId.make(`host-${String(index + 1).padStart(2, "0")}`),

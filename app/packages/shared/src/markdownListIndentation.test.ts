@@ -5,7 +5,10 @@ import remarkRehype from "remark-rehype";
 import { type PluggableList, unified } from "unified";
 import { describe, expect, it } from "vite-plus/test";
 
-import { remarkNormalizeListItemIndentation } from "./markdownListIndentation.ts";
+import {
+  expandIndentedCodeTabs,
+  remarkNormalizeListItemIndentation,
+} from "./markdownListIndentation.ts";
 
 const processor = unified()
   .use(remarkParse)
@@ -57,5 +60,15 @@ describe("remarkNormalizeListItemIndentation", () => {
   \`\`\``);
 
     expect(html).toContain('<pre><code class="language-ts">const value = 1;');
+  });
+});
+
+describe("expandIndentedCodeTabs", () => {
+  it("measures tab stops from the start of the marker's own line", () => {
+    for (const source of ["ab\r -    \tfoo", "ab\n -    \tfoo", "ab\r\n -    \tfoo"]) {
+      expect(expandIndentedCodeTabs("\tfoo\n\tbar", source, source.indexOf("-"))).toBe(
+        " foo\n bar",
+      );
+    }
   });
 });
