@@ -1,5 +1,5 @@
 import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { m } from "./messages";
 // baskule: small building blocks shared by the Baskule views, composed from T3's UI kit.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -70,6 +70,7 @@ export function Avatar({
   return (
     <span
       aria-hidden
+      data-broadcast-private
       className={cn(
         "inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/8 text-2xs font-medium text-foreground/80",
         className,

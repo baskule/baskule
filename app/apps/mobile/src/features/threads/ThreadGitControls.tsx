@@ -1,4 +1,4 @@
-import { msg, useGT, useMessages, plural, part } from "gt-react-native";
+import { mSource, msg, useGT, useMessages, plural, part } from "gt-react-native";
 import { BASKULE_FLAGS } from "../../baskule/flags";
 import * as Dialog from "../../components/ui/Dialog";
 import type { AppBarMenu } from "../../components/ui/AppBar.types";
@@ -17,7 +17,7 @@ import {
 } from "@t3tools/client-runtime/state/vcs";
 import { useNavigation } from "@react-navigation/native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useEnvironmentScope } from "../../state/session";
 import {
   basename,
@@ -243,7 +243,7 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
 
 export function threadTerminalMenu(
   props: ThreadGitControlsProps,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): AppBarMenu | null {
   if (!BASKULE_FLAGS.terminal || !props.canOpenTerminal) return null;
   return {

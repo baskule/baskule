@@ -147,7 +147,7 @@ describe("DesktopPreReadyPlatform", () => {
     });
     writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
       if (path === "/xdg/applications/dev.baskule.Baskule.desktop") desktopEntry = String(contents);
-      if (path === "/xdg/com.t3tools.T3Code/open-url") handler = String(contents);
+      if (path === "/xdg/dev.baskule.Baskule/open-url") handler = String(contents);
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
     });
 
@@ -166,14 +166,16 @@ describe("DesktopPreReadyPlatform", () => {
               DesktopConfig.layerTest({
                 XDG_DATA_HOME: "/xdg",
                 APPIMAGE: "/Applications/current.AppImage",
+                BASKULE_HOME: " /home/alice/.t3-desktop ",
               }),
             ),
           ),
         );
         const identity = yield* Effect.promise(() => portalIdentity);
         assert.equal(identity.desktopName, "dev.baskule.Baskule.desktop");
-        assert.include(identity.desktopEntry ?? "", "Exec=/xdg/com.t3tools.T3Code/open-url %U");
+        assert.include(identity.desktopEntry ?? "", "Exec=/xdg/dev.baskule.Baskule/open-url %U");
         assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
+        assert.include(identity.handler ?? "", "BASKULE_HOME='/home/alice/.t3-desktop'");
         assert.include(identity.desktopEntry ?? "", "Name=Baskule (Beta)");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/baskule;");
         assert.include(
@@ -222,7 +224,11 @@ describe("DesktopPreReadyPlatform", () => {
               ? [["Baskule-x86_64.AppImage", "/Applications/Baskule-0.1.8-x86_64.AppImage"]]
               : [],
           );
-          assert.include(files.get(entryPath), "Exec=/Applications/Baskule-x86_64.AppImage %U");
+          assert.include(files.get(entryPath), "Exec=/xdg/dev.baskule.Baskule/open-url %U");
+          assert.include(
+            files.get("/xdg/dev.baskule.Baskule/open-url"),
+            "/Applications/Baskule-x86_64.AppImage",
+          );
         }),
       ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
     },

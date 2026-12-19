@@ -87,7 +87,7 @@ export const pushEffect = (notification: PushNotification, threadId: ThreadId) =
   request: { type: "baskule.push" as const, notification },
 });
 
-export function pushEventThreads(events: ReadonlyArray<OrchestrationV2StoredEvent>) {
+export function pushEventThreads(events: ReadonlyArray<Pick<OrchestrationV2StoredEvent, "event">>) {
   return new Set(
     events
       .filter(

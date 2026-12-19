@@ -8,10 +8,13 @@ vi.mock("../../state/queries", () => ({
 }));
 vi.mock("../../state/use-composer-drafts", () => ({
   getComposerDraftSnapshot: vi.fn(),
+  composerContextImportsAtom: undefined,
+  setComposerContextImporting: vi.fn(),
   setComposerDraftContext: vi.fn(),
   useComposerDraftSelection: vi.fn(),
 }));
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "context-id" }));
+vi.mock("../../state/projects", () => ({ projectEnvironment: { readFile: vi.fn() } }));
 vi.mock("../../state/server", () => ({
   serverEnvironment: {
     providersValueAtom: vi.fn(),
@@ -139,6 +142,18 @@ describe("mobile model mentions", () => {
       ["model:pi:traex/gpt-6.1", "Pi · Traex"],
       ["model:traex:gpt-6.1", "Traex"],
     ]);
+  });
+
+  it("finds a catalog slug even when the saved selection uses its default alias", () => {
+    const instanceId = ProviderInstanceId.make("opencode");
+    const slug = "moonshotai/kimi-k2.5";
+    const saved = option(`opencode:${slug}`, {
+      label: "Kimi K2.5",
+      selection: { instanceId, model: "default" },
+    });
+    const items = buildComposerModelItems([saved], slug, [provider(instanceId)]);
+
+    expect(items.map((item) => item.id)).toEqual([`model:${saved.key}`]);
   });
 
   it.each([

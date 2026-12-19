@@ -75,14 +75,18 @@ export const getEnvironmentSpeechStatus = (prepared: PreparedConnection) =>
     run: ({ client, headers }) => client.status({ headers }),
   });
 
-export const getCloudSpeechKeys = (prepared: PreparedConnection) =>
-  request({
+const readCloudSpeechKeys = (prepared: PreparedConnection, warm?: CloudSpeechProvider) => {
+  const query = warm === undefined ? {} : { warm };
+  return request({
     group: "voice",
     prepared,
     method: "GET",
-    path: (urls) => urls.cloudKeys(),
-    run: ({ client, headers }) => client.cloudKeys({ headers }),
+    path: (urls) => urls.cloudKeys({ query }),
+    run: ({ client, headers }) => client.cloudKeys({ headers, query }),
   });
+};
+
+export const getCloudSpeechKeys = (prepared: PreparedConnection) => readCloudSpeechKeys(prepared);
 
 export const getCloudSpeechModels = (prepared: PreparedConnection) =>
   request({
@@ -97,7 +101,7 @@ export const requireCloudSpeechKey = (
   prepared: PreparedConnection,
   provider: CloudSpeechProvider,
 ) =>
-  getCloudSpeechKeys(prepared).pipe(
+  readCloudSpeechKeys(prepared, provider === "openrouter" ? "openrouter" : undefined).pipe(
     Effect.flatMap((keys) =>
       keys[provider]
         ? Effect.void
@@ -133,6 +137,7 @@ const uploadablePcm = (prepared: PreparedConnection, pcm: SpeechPcm) =>
   "s16le" in pcm && prepared.descriptor?.capabilities.voicePcm16 !== true
     ? speechPcm16ToFloat32(pcm.s16le)
     : pcm;
+
 export const transcribeCloudPcm = (
   prepared: PreparedConnection,
   provider: CloudSpeechProvider,
@@ -374,14 +379,16 @@ const prewarms = new WeakMap<PreparedConnection, { readonly startedAt: number }>
 export function prewarmEnvironmentSpeech(
   prepared: PreparedConnection,
   run: (effect: ReturnType<typeof prewarmEnvironmentSpeechModel>) => Promise<unknown>,
+  canSend: () => boolean,
 ) {
+  if (!canSend()) return;
   const startedAt = performance.now();
   const previous = prewarms.get(prepared);
   if (previous && startedAt - previous.startedAt < PREWARM_INTERVAL_MS) return;
   const attempt = { startedAt };
   prewarms.set(prepared, attempt);
   const isCurrent = () => prewarms.get(prepared) === attempt;
-  void run(prewarmEnvironmentSpeechModel(prepared, isCurrent))
+  void run(prewarmEnvironmentSpeechModel(prepared, () => isCurrent() && canSend()))
     .then(
       (settled) => settled === true,
       () => false,

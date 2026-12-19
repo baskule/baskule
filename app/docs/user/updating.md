@@ -4,6 +4,8 @@ T3 Code clients and servers can run on different machines and must share a compa
 
 ## Update everything at once
 
+The desktop app and servers running as a T3 Code background service download updates for their current track in advance. Preparing an update leaves the app and server running. Choose when to install it, since restarting can interrupt work. Nightly builds can download several times a day.
+
 Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
 
 ## Before you update
@@ -87,4 +89,4 @@ Open **Settings → Providers** and click **Update now** on individual providers
 - **Version mismatch**: Update whichever side (app or server) the connection notice names.
 - **Failed update**: Retry once; confirm you updated the host machine (not just the client) and that only one server owns the T3 home directory.
 - **macOS Alpha → Beta**: Open `/Applications/T3 Code (Beta).app` manually and re-pin it to the Dock.
-- **Desktop won't start**: Use the recovery window's **Update** button, install the linked last-working version, or **Copy details** for a bug report.
+- **Desktop won't start?** If the recovery window reports an incompatible migration history, use the build that last wrote to the database or install a compatible update. Select **Update** if available or **Copy details** for a bug report.

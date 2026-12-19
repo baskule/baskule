@@ -33,7 +33,9 @@ export function SpacesSettingsView() {
               ) : null
             }
           >
-            <span className="truncate text-sm">{space.name}</span>
+            <span data-broadcast-private className="truncate text-sm">
+              {space.name}
+            </span>
             <span className="text-xs text-muted-foreground">
               {space.kind === "personal"
                 ? t(msg("Personal space"))

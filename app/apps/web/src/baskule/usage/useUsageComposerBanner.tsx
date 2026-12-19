@@ -1,4 +1,4 @@
-import { m as resolveMessage } from "../../i18n/messages";
+import { m as resolveMessage } from "../messages";
 import { msg, useMessages, useLocale } from "gt-react";
 
 // baskule: the composer's limit notice. Silent until a limit is close (NEAR_LIMIT_SHARE); once a

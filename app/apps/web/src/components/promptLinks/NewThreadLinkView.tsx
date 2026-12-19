@@ -1,5 +1,4 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   canCreateProjectInEnvironment,
@@ -15,13 +14,15 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/shell";
 
 import { type NewThreadLink, type PromptLinkRepository } from "@t3tools/shared/promptLinks";
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation } from "@tanstack/react-router";
-
-import { T, useGT } from "gt-react";
+import { useMessages, T, useGT } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -29,7 +30,7 @@ import { isElectron } from "~/env";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { newProjectId } from "~/lib/utils";
-import { useProjects, useThreadShells, waitForProject } from "~/state/entities";
+import { readThreadShells, useProjects, waitForProject } from "~/state/entities";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { environmentPresentations } from "~/state/presentation";
@@ -59,12 +60,12 @@ type LinkLaunch =
 const openedLinkKeys = new Set<string>();
 
 export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
+  const m = useMessages();
   const locationKey = useLocation({ select: (location) => location.state.__TSR_key ?? "" });
   const gt = useGT();
 
   const ready = useAtomValue(allReachableShellsLiveAtom);
   const projects = useProjects();
-  const threads = useThreadShells();
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const handleNewThread = useNewThreadHandler();
@@ -79,7 +80,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   const [launch, setLaunch] = useState<LinkLaunch | null>(null);
   const launchedRef = useRef<LinkLaunch | null>(null);
 
-  const recentProjects = () =>
+  const recentProjects = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
     sortScopedProjectsForSidebar(
       projects.filter((project) => project.isScratch !== true),
       threads,
@@ -87,8 +88,8 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     );
 
   const lastActiveEnvironmentId = () => {
-    let latest: (typeof threads)[number] | undefined;
-    for (const thread of threads) {
+    let latest: EnvironmentThreadShell | undefined;
+    for (const thread of readThreadShells()) {
       if (latest === undefined || thread.updatedAt > latest.updatedAt) latest = thread;
     }
     return latest?.environmentId ?? primaryEnvironmentId;
@@ -134,6 +135,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       opened.draftId,
       { text, hiddenCharacters: link.prompt?.hiddenCharacters ?? 0 },
       notes,
+      m,
     );
   };
 
@@ -230,7 +232,9 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     setStarted(true);
     const repository = link.repository;
     const project =
-      repository === null ? undefined : findPromptLinkProjects(recentProjects(), repository)[0];
+      repository === null
+        ? undefined
+        : findPromptLinkProjects(recentProjects(readThreadShells()), repository)[0];
     if (repository === null) setLaunch({ kind: "scratch" });
     else if (project === undefined) {
       setState({ status: "missing-repository", repository });

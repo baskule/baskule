@@ -1,5 +1,5 @@
-import { m as resolveMessage, getActiveLocale as getLocale } from "../../i18n/messages";
-import { msg } from "gt-react";
+import { m as resolveMessage } from "../messages";
+import { getLocale, msg } from "gt-react";
 
 // baskule: plain-language figures for usage and limits, shared by the user page, the composer
 // and the admin dashboard.

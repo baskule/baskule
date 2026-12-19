@@ -14,19 +14,23 @@ export interface ThreadRowPermissions {
   readonly canOperateThread: boolean;
   readonly triageOnly: boolean;
   readonly canShareWithGuest: boolean;
+  /** The machine has Thread groups on and this connection may change its threads. */
+  readonly canGroupThreads: boolean;
 }
 
 export const DEFAULT_THREAD_ROW_PERMISSIONS: ThreadRowPermissions = {
   canOperateThread: false,
   triageOnly: true,
   canShareWithGuest: false,
+  canGroupThreads: false,
 };
 
 function samePermissions(left: ThreadRowPermissions, right: ThreadRowPermissions): boolean {
   return (
     left.canOperateThread === right.canOperateThread &&
     left.triageOnly === right.triageOnly &&
-    left.canShareWithGuest === right.canShareWithGuest
+    left.canShareWithGuest === right.canShareWithGuest &&
+    left.canGroupThreads === right.canGroupThreads
   );
 }
 
@@ -66,6 +70,7 @@ export function createThreadRowPermissionsAtom(input: {
           get(input.guestSharePermissionAtom(environmentId)),
           config,
         ),
+        canGroupThreads: canOperateThread && config?.settings.threadGroupsEnabled === true,
       };
       const prior = previous.get(environmentId);
       if (prior !== undefined && samePermissions(prior, computed)) {

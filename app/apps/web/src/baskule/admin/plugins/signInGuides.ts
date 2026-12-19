@@ -1,4 +1,4 @@
-import { m as resolveMessage } from "../../../i18n/messages";
+import { m as resolveMessage } from "../../messages";
 import { msg } from "gt-react";
 // baskule: how to register an OAuth client with the services that refuse automatic registration,
 // keyed by the host of their authorization server.

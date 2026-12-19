@@ -8,23 +8,6 @@
     " is beschikbaar. Deze versie bevat mogelijk een oplossing."
   ],
   "72dea87608e4858d": ["Bijwerken naar ", ["version"]],
-  "f5d6ce2d99bfd656": [
-    ["version"],
-    " downloaden. T3 Code start opnieuw zodra de download klaar is."
-  ],
-  "0bd4046617777107": [
-    ["version"],
-    " downloaden (",
-    ["percent"],
-    "%). T3 Code start opnieuw zodra de download klaar is."
-  ],
-  "bf2b26aeee1552f1": [
-    "Versie ",
-    ["version"],
-    " is eerder goed gestart op deze computer. Download en installeer deze versie om terug te gaan."
-  ],
-  "518893f91e445430": [["version"], " downloaden"],
-  "60372d4553a730fd": "Download een andere versie van de releasepagina.",
   "c53bda742e62e95f": "Releases openen",
   "d9798df2bfdb7606": "Het beleid van je organisatie verhindert dat T3 Code start. Stuur de onderstaande gegevens naar je IT-beheerder.",
   "c92718b6fe31d19d": "T3 Code kon niet starten",
@@ -42,22 +25,6 @@
   "1d2cdba7f33a334f": "De WSL-backend kon niet starten",
   "c3833e8fb4e7d79b": "T3 Code schakelt over op de Windows-backend om te kunnen starten. Schakel de WSL-backend weer in via Instellingen > Delen en toegang zodra de WSL-distributie is hersteld.",
   "f2fcf18e12c0e62e": "Een andere T3 Code-server, bijvoorbeeld de achtergrondservice, gebruikt deze gegevensmap of er is een oudere achtergrondservice voor ingesteld. Stop die server of probeer `t3 update`. Lukt bijwerken met de oudere launcher niet, voer dan `t3 service uninstall` uit en installeer de service zo nodig opnieuw met `t3 service install` vanuit een actuele CLI. Gebruik `npx t3@latest` als `t3` ontbreekt of verouderd is. Geef bij elke opdracht met `--base-dir` de T3-gegevensmap van de service op. Open daarna T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server.",
-  "f8a451b31416092a": [
-    "De T3 Code-achtergrondservice gebruikt deze T3-gegevensmap (PID ",
-    ["pid"],
-    ", poort ",
-    ["port"],
-    ", versie ",
-    ["version"],
-    "). Stop de service met `t3 service uninstall`, geef met `--base-dir` deze T3-gegevensmap op en open T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server."
-  ],
-  "d330689bf4d09b3c": [
-    "De T3 Code-achtergrondservice gebruikt deze T3-gegevensmap (PID ",
-    ["pid"],
-    ", poort ",
-    ["port"],
-    "). Stop de service met `t3 service uninstall`, geef met `--base-dir` deze T3-gegevensmap op en open T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server."
-  ],
   "57a607f86f2e172e": [
     "Een andere T3 Code-server (bijvoorbeeld `t3 serve` of een server die via SSH is gestart) gebruikt deze T3-gegevensmap (PID ",
     ["pid"],
@@ -193,5 +160,54 @@
   "699e785bd8e7ccee": "E-mailadres kopiëren",
   "7b82ecc522028dbb": "Afbeelding kopiëren",
   "a99041bf11de0677": "Desktopconfiguratie",
-  "4188ef53a7b02ef1": "Afbeeldingen"
+  "4188ef53a7b02ef1": "Afbeeldingen",
+  "a296e790f9a214aa": ["Overschakelen naar ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Door over te schakelen wordt ",
+    ["runningApp"],
+    " gesloten. Opdrachten in lokale terminals stoppen en actieve agents kunnen worden onderbroken."
+  ],
+  "ca6445ddae9080f7": ["Overschakelen naar ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Kan niet overschakelen naar ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Controleer of de app nog is geïnstalleerd en of je toestemming hebt om deze te openen.",
+  "bc6141a0927f0417": [
+    ["runningApp"],
+    " sluit na dit bericht. Open zelf ",
+    ["requestedApp"],
+    " om door te gaan."
+  ],
+  "6c20f0e321c37953": [["version"], " wordt gedownload."],
+  "c94fd55a1205c79a": [["version"], " wordt gedownload (", ["percent"], "%)."],
+  "542df728e6d87def": "Kijk op de releasepagina voor updates.",
+  "1b72f23fba113a64": "Deze versie van T3 Code ondersteunt de migratiegeschiedenis van de database niet. Gebruik de build die het laatst naar de database schreef of installeer een compatibele update.",
+  "4b99117c06a10209": ["Versie ", ["version"], ". Logs: ", ["logDir"]],
+  "f0c0472d40ded9c8": [
+    "Een andere T3 Code-server, zoals de achtergrondservice, gebruikt deze gegevensmap, of er is een oudere achtergrondservice voor ingesteld. Stop die server of probeer `t3 update`. Als de oudere launcher niet kan bijwerken, voer dan `t3 service uninstall` uit en installeer eventueel opnieuw met `t3 service install` vanuit een actuele CLI. Gebruik `npx t3@latest` als `t3` ontbreekt of verouderd is, en geef `",
+    ["flag"],
+    "` mee aan elke opdracht. Open daarna T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server."
+  ],
+  "da633553704329ef": [
+    "De achtergrondservice van T3 Code gebruikt deze T3-home (PID ",
+    ["pid"],
+    ", poort ",
+    ["port"],
+    ", versie ",
+    ["version"],
+    "). Stop deze met `",
+    ["command"],
+    "` en open T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server."
+  ],
+  "8d2a42527fff502b": [
+    "De achtergrondservice van T3 Code gebruikt deze T3-home (PID ",
+    ["pid"],
+    ", poort ",
+    ["port"],
+    "). Stop deze met `",
+    ["command"],
+    "` en open T3 Code opnieuw. Je kunt ook een aparte T3CODE_HOME instellen en koppelen met de actieve server."
+  ],
+  "1cf3eda3c00343a1": "Als je een AppImage hebt uitgepakt, laat je snelkoppeling dan naar de oorspronkelijke AppImage verwijzen of installeer de .deb op Ubuntu of Debian. Heb je een pakketbeheerder gebruikt, werk dan daarmee bij.",
+  "c38ec1ad5100c82e": "Handmatige update vereist",
+  "50423d47fe8e463f": "Deze kopie kan geen updates installeren. Voer de AppImage rechtstreeks uit of installeer de .deb op Ubuntu of Debian.",
+  "9836bb67559ddebc": "Downloads openen"
 }

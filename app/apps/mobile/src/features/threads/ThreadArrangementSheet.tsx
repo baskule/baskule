@@ -46,13 +46,13 @@ import {
   type ThreadMoveDestination,
 } from "./threadOrder";
 import {
-  getThreadListV2OrderedSection,
-  THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
-  THREAD_LIST_V2_SETTLED_PAGE_COUNT,
+  getThreadListOrderedSection,
+  THREAD_LIST_SETTLED_INITIAL_COUNT,
+  THREAD_LIST_SETTLED_PAGE_COUNT,
   threadListInboxReturns,
-} from "./threadListV2";
+} from "./threadList";
 import { useThreadListNow } from "./use-thread-list-now";
-import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
+import { useThreadListShelfPreferences } from "./use-thread-list-shelf-preferences";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
 const keyOf = (thread: EnvironmentThreadShell) => scopedThreadKey(thread.environmentId, thread.id);
@@ -202,12 +202,10 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   useLiveThreadRows();
   const holdingRows = useAtomValue(steadyShellsHoldingAtom);
   const { moveThread } = useThreadListActions();
-  const { workingShelfEnabled, boringSidebarEnabled } = useThreadListV2ShelfPreferences();
+  const { workingShelfEnabled, boringSidebarEnabled } = useThreadListShelfPreferences();
   const now = useThreadListNow(threads);
   const [expanded, setExpanded] = useState({ snoozed: false, settled: false });
-  const [settledVisibleCount, setSettledVisibleCount] = useState(
-    THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
-  );
+  const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   // Older settled threads load in pages, as in the thread list.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: [...configs.keys()].map((environmentId) => ({ environmentId, projectIds: null })),
@@ -220,11 +218,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       now,
       queuedThreadKeys,
       pendingOrder,
-      settlementEnvironmentIds: new Set(configs.keys()),
-      snoozeEnvironmentIds: new Set(configs.keys()),
     };
-    const pinned = getThreadListV2OrderedSection({ ...shared, section: "pinned" });
-    const active = getThreadListV2OrderedSection({ ...shared, section: "active" });
+    const pinned = getThreadListOrderedSection({ ...shared, section: "pinned" });
+    const active = getThreadListOrderedSection({ ...shared, section: "active" });
     const visible = new Set([...pinned, ...active].map(keyOf));
     const parked = threads.filter(
       (thread) => thread.archivedAt === null && !visible.has(keyOf(thread)),
@@ -239,17 +235,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
       settled: sortSettledThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),
     };
-  }, [
-    threads,
-    configs,
-    now,
-    queuedThreadKeys,
-    pendingOrder,
-    workingShelfEnabled,
-    boringSidebarEnabled,
-  ]);
+  }, [threads, now, queuedThreadKeys, pendingOrder, workingShelfEnabled, boringSidebarEnabled]);
   const listedSettled = sections.settled.filter(olderSettledShelf.isListed);
-  useOlderSettledShelfGrowth(olderSettledShelf, listedSettled);
+  const olderSettledFailed = useOlderSettledShelfGrowth(olderSettledShelf, listedSettled);
   const visibleSettled = listedSettled.slice(0, settledVisibleCount);
   const settledCount = sections.settled.length + olderSettledShelf.unloadedCount(threads);
   const activeAutoSorted = workingShelfEnabled || boringSidebarEnabled;
@@ -293,9 +281,24 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   const frame = useRef<number | null>(null);
   const [preview, setPreview] = useState<Drag | null>(null);
   const [translateY] = useState(() => new Animated.Value(0));
-  const latest = useRef({ rows, planners, configs, moveThread, activeAutoSorted });
+  const { settlementEnvironmentIds } = listEnvironments;
+  const latest = useRef({
+    rows,
+    planners,
+    configs,
+    moveThread,
+    activeAutoSorted,
+    settlementEnvironmentIds,
+  });
   // oxlint-disable-next-line react/refs -- The autoscroll rAF loop started at drag start reads the current rows and planners on every frame.
-  latest.current = { rows, planners, configs, moveThread, activeAutoSorted };
+  latest.current = {
+    rows,
+    planners,
+    configs,
+    moveThread,
+    activeAutoSorted,
+    settlementEnvironmentIds,
+  };
 
   function stop() {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
@@ -351,7 +354,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       ) {
         if (
           current.sourceSection !== target.section &&
-          latest.current.configs.has(current.thread.environmentId)
+          latest.current.configs.has(current.thread.environmentId) &&
+          (target.section !== "settled" ||
+            latest.current.settlementEnvironmentIds.has(current.thread.environmentId))
         )
           destination = { section: target.section, targetId: null, placement: "before" };
       } else if (latest.current.planners[target.section](keyOf(current.thread), candidate) !== null)
@@ -489,7 +494,11 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                           if (section === item.section) return [];
                           const label = threadDragAction(item.section, section, m);
                           if (!label) return [];
-                          if (section === "settled" || (section === "active" && activeAutoSorted))
+                          if (section === "settled")
+                            return settlementEnvironmentIds.has(thread.environmentId)
+                              ? [{ name: section, label }]
+                              : [];
+                          if (section === "active" && activeAutoSorted)
                             return configLoaded ? [{ name: section, label }] : [];
                           if (
                             ((section === "pinned" || thread.pinnedAt != null) && !configLoaded) ||
@@ -586,9 +595,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                             disabled={olderSettledShelf.loading}
                             className="flex-1 justify-center self-stretch"
                             onPress={() =>
-                              showMoreOlderSettled(olderSettledShelf, () =>
+                              showMoreOlderSettled(olderSettledShelf, olderSettledFailed, () =>
                                 setSettledVisibleCount(
-                                  (count) => count + THREAD_LIST_V2_SETTLED_PAGE_COUNT,
+                                  (count) => count + THREAD_LIST_SETTLED_PAGE_COUNT,
                                 ),
                               )
                             }
@@ -596,7 +605,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                             <Text className="text-sm text-foreground-muted">
                               {olderSettledShelf.loading
                                 ? gt({ context: "older threads are loading" })`Loading`
-                                : olderSettledShelf.failed
+                                : olderSettledFailed
                                   ? gt`Could not load older threads. Retry`
                                   : gt`${plural(
                                       { count: settledCount - visibleSettled.length },

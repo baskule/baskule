@@ -64,7 +64,12 @@ describe("hosted client RPC policy", () => {
       );
     }
     expect(baskuleRefusal(BASKULE_POLICY, W.projectsCreateFromThread, {})).toContain("unsupported");
-    expect(baskuleRefusal(BASKULE_POLICY, W.serverUpdateSettings, {})).toContain("unsupported");
+    expect(
+      baskuleRefusal(BASKULE_POLICY, W.serverUpdateSettings, {
+        patch: { defaultSidebarRowLayout: {} },
+      }),
+    ).toContain("unsupported");
+    expect(baskuleRefusal(BASKULE_POLICY, W.secretsStorePasted, {})).toContain("unsupported");
     expect(baskuleRefusal(BASKULE_POLICY, O.dispatchCommand, { type: "thread.settle" })).toContain(
       "unsupported",
     );

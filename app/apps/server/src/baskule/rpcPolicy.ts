@@ -75,6 +75,8 @@ export const BASKULE_ALLOWED_METHODS: ReadonlySet<string> = new Set<string>([
   W.subscribeServerLifecycle,
   W.serverRefreshProviders,
   W.serverReportClientActivity,
+  // Off: `secretsStorePasted` (a space keeps no secret files; ws.ts then omits `pastedSecretFiles`)
+  // and `serverUpdateSettings` (those settings apply to every member, sidebar row layout included).
 ]);
 
 /** `orchestration.dispatchCommand` command types a client may send. */

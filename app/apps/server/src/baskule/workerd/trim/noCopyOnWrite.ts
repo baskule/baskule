@@ -4,3 +4,4 @@ import type * as Real from "../../../noCopyOnWrite.ts";
 export const markNoCopyOnWrite: typeof Real.markNoCopyOnWrite = async () => {};
 export const isNoCopyOnWrite: typeof Real.isNoCopyOnWrite = async () => false;
 export const setNoCopyOnWrite: typeof Real.setNoCopyOnWrite = async () => {};
+export const onBtrfs: typeof Real.onBtrfs = async () => false;

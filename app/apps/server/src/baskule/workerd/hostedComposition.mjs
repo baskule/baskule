@@ -63,6 +63,11 @@ export const hostedComposition = {
       contents = replaceOnce(contents, "Keybindings.layer", "HostedTrims.layerKeybindings");
       contents = replaceOnce(
         contents,
+        "const layerRepositoryIdentityResolver = RepositoryIdentityResolver.layer.pipe(\n  Layer.provide(ProcessRunner.layer),\n);",
+        "const layerRepositoryIdentityResolver = HostedTrims.layerRepositoryIdentity;",
+      );
+      contents = replaceOnce(
+        contents,
         "Layer.provideMerge(EnvironmentTheme.layer)",
         "Layer.provideMerge(HostedLayers.layerEnvironmentTheme)",
       );

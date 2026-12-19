@@ -4,6 +4,7 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { matchComposerThreadItems, type ComposerThreadCandidate } from "./composerThreadItems.ts";
+import { makeThreadOpenLedger } from "./state/threadSearch.ts";
 
 const environmentId = EnvironmentId.make("env-composer");
 
@@ -59,6 +60,7 @@ function shell(
 
 it("ranks thread mentions like the palette and leaves out subagent and other-environment threads", () => {
   const items = matchComposerThreadItems({
+    threadOpens: makeThreadOpenLedger(),
     shells: [
       shell("newer-mid-word", "Remodel the settings page", {
         updatedAt: "2026-10-20T00:00:00.000Z",

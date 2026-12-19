@@ -35,7 +35,12 @@ vi.mock("../../baskule/transcription", () => ({
   }),
 }));
 vi.mock("../../baskule/session", () => ({
-  readBaskuleSession: () => ({ status: "signed-out" }),
+  readBaskuleSession: () => ({
+    status: "signed-in",
+    serverUrl: "https://baskule.example",
+    token: "token",
+    me: { voiceInput: true },
+  }),
   subscribeBaskuleSession: () => () => {},
 }));
 vi.mock("../../state/preferences", async () => {
@@ -53,15 +58,12 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 import { voiceInputAtom } from "./VoiceInputProvider";
 import { createVoiceInputTarget } from "./voiceInputSession";
 
-it("uses the loaded microphone order when recording starts before preferences hydrate", async () => {
+it("waits for preferences, then records with the loaded microphone order", async () => {
   const registry = AtomRegistry.make();
   const preferences = mobilePreferencesAtom as Atom.Writable<
     AsyncResult.AsyncResult<{ microphones: ReadonlyArray<MicrophoneEntry> }>,
     AsyncResult.AsyncResult<{ microphones: ReadonlyArray<MicrophoneEntry> }>
   >;
-  // Startup either subscribes to pending preferences or activates audio before they load.
-  const startup = Promise.withResolvers<void>();
-  vi.mocked(setAudioModeAsync).mockImplementation(async () => startup.resolve());
   const setInput = vi.fn();
   recorderConstructor.mockReturnValue({
     uri: "file:///voice.m4a",
@@ -82,18 +84,12 @@ it("uses the loaded microphone order when recording starts before preferences hy
     release() {},
   });
   const { session } = registry.get(voiceInputAtom);
-  const subscribe = registry.subscribe.bind(registry);
-  using _subscribe = vi
-    .spyOn(registry, "subscribe")
-    .mockImplementation((atom, listener, options) => {
-      if (atom === preferences) startup.resolve();
-      return subscribe(atom, listener, options);
-    });
+  const start = () =>
+    session.start(createVoiceInputTarget("draft", () => "", vi.fn(), { start: 0, end: 0 }));
   try {
-    const start = session.start(
-      createVoiceInputTarget("draft", () => "", vi.fn(), { start: 0, end: 0 }),
-    );
-    await startup.promise;
+    await start();
+    expect(session.getSnapshot().state.phase).toBe("idle");
+    expect(recorderConstructor).not.toHaveBeenCalled();
     registry.set(
       preferences,
       AsyncResult.success({
@@ -105,7 +101,7 @@ it("uses the loaded microphone order when recording starts before preferences hy
         ],
       }),
     );
-    await start;
+    await start();
     expect(setAudioModeAsync).toHaveBeenCalledWith(
       expect.objectContaining({ allowsRecording: true, allowBluetoothRecording: false }),
     );

@@ -8,9 +8,14 @@ import {
   type CloudSpeechKeys,
   type CloudSpeechProvider,
   EnvironmentSpeechTranscriptionResult,
+  type SpeechAudioEncoding,
   type SpeechTranscriptionOptions,
 } from "@t3tools/contracts";
-import { cloudSpeechLanguages, effectiveSpeechLanguage } from "@t3tools/shared/speech";
+import {
+  cloudSpeechLanguages,
+  effectiveSpeechLanguage,
+  encodeSpeechWav,
+} from "@t3tools/shared/speech";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -37,31 +42,6 @@ const OpenRouterCatalog = Schema.Struct({
   data: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.optionalKey(Schema.String) })),
 });
 
-function wave(samples: Float32Array) {
-  const buffer = new ArrayBuffer(44 + samples.length * 2);
-  const view = new DataView(buffer);
-  const tag = (at: number, value: string) =>
-    new Uint8Array(buffer, at, 4).set(new TextEncoder().encode(value));
-  tag(0, "RIFF");
-  view.setUint32(4, buffer.byteLength - 8, true);
-  tag(8, "WAVE");
-  tag(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, 16_000, true);
-  view.setUint32(28, 32_000, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  tag(36, "data");
-  view.setUint32(40, buffer.byteLength - 44, true);
-  for (let index = 0; index < samples.length; index++) {
-    const sample = samples[index]!;
-    view.setInt16(44 + index * 2, Math.round(sample * (sample < 0 ? 32768 : 32767)), true);
-  }
-  return buffer;
-}
-
 function audioBody(
   provider: "openai" | "xai",
   audio: ArrayBuffer,
@@ -74,8 +54,8 @@ function audioBody(
   for (const term of speechRecognitionWords(
     options.speechHints,
     options.speechCustomWords.map(({ term }) => term),
+    provider === "openai" ? (term) => !/[<>\r\n]/.test(term) : undefined,
   )) {
-    if (provider === "openai" && /[<>\r\n]/.test(term)) continue;
     form.append(provider === "openai" ? "keywords[]" : "keyterm", term);
   }
   if (provider === "xai") {
@@ -103,7 +83,9 @@ function openRouterBody(model: string, audio: ArrayBuffer, language: string) {
 export class CloudSpeech extends Context.Service<
   CloudSpeech,
   {
-    readonly configured: Effect.Effect<CloudSpeechKeys, ServerSettingsError>;
+    readonly configured: (
+      warm?: CloudSpeechProvider,
+    ) => Effect.Effect<CloudSpeechKeys, ServerSettingsError>;
     /** OpenRouter's public transcription catalog, cached briefly on this server. */
     readonly models: Effect.Effect<ReadonlyArray<CloudSpeechModel>, CloudSpeechError>;
     readonly setKey: (
@@ -115,6 +97,7 @@ export class CloudSpeech extends Context.Service<
       pcm: Uint8Array,
       options: SpeechTranscriptionOptions,
       model?: string | undefined,
+      encoding?: SpeechAudioEncoding,
     ) => Effect.Effect<string, CloudSpeechError | SpeechInvalidAudioError | ServerSettingsError>;
   }
 >()("t3/speech/CloudSpeech") {}
@@ -124,15 +107,9 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const settings = yield* ServerSettings.ServerSettingsService;
     const http = yield* HttpClient.HttpClient;
+    const scope = yield* Effect.scope;
     const credentials = settings.getSettings.pipe(
       Effect.map((value) => value.cloudSpeechCredentials),
-    );
-    const configured = credentials.pipe(
-      Effect.map(({ openai, xai, openrouter }) => ({
-        openai: Boolean(openai),
-        xai: Boolean(xai),
-        openrouter: Boolean(openrouter),
-      })),
     );
     const execute = (request: HttpClientRequest.HttpClientRequest) =>
       http
@@ -166,6 +143,19 @@ export const layer = Layer.effect(
       ),
       (exit) => (Exit.isSuccess(exit) ? "10 minutes" : 0),
     );
+    const configured = Effect.fn("CloudSpeech.configured")(function* (warm?: CloudSpeechProvider) {
+      const { openai, xai, openrouter } = yield* credentials;
+      const keys: CloudSpeechKeys = {
+        openai: Boolean(openai),
+        xai: Boolean(xai),
+        openrouter: Boolean(openrouter),
+      };
+      // Warm the public ZDR catalog while the user records so stopping does not wait on a cold fetch.
+      if (warm === "openrouter" && keys.openrouter) {
+        yield* models.pipe(Effect.ignore, Effect.forkIn(scope));
+      }
+      return keys;
+    });
     const setKey = Effect.fn("CloudSpeech.setKey")(function* (
       provider: CloudSpeechProvider,
       key: Redacted.Redacted<string> | null,
@@ -182,13 +172,22 @@ export const layer = Layer.effect(
         pcm: Uint8Array,
         options: SpeechTranscriptionOptions,
         model?: string,
+        encoding: SpeechAudioEncoding = "float32",
       ) {
         const source = (yield* credentials)[provider];
         if (!source) return yield* new CloudSpeechError({ provider, reason: "missing-key" });
         if (provider === "openrouter" && (!model || !isModelId(model)))
           return yield* new CloudSpeechError({ provider, reason: "model-unavailable" });
-        const samples = yield* Effect.try({
-          try: () => decodeSpeechPcm(pcm),
+        // PCM16 goes straight into the WAV container without a Float32 widening round-trip.
+        const wavInput = yield* Effect.try({
+          try: (): Float32Array | { readonly s16le: Uint8Array } => {
+            if (encoding === "pcm16") {
+              if (pcm.byteLength === 0 || pcm.byteLength % Int16Array.BYTES_PER_ELEMENT !== 0)
+                throw new Error("Invalid PCM16 audio.");
+              return { s16le: pcm };
+            }
+            return decodeSpeechPcm(pcm);
+          },
           catch: () =>
             new SpeechInvalidAudioError({
               byteLength: pcm.byteLength,
@@ -201,7 +200,7 @@ export const layer = Layer.effect(
         const unreadable = () => new CloudSpeechError({ provider, reason: "unreadable-key" });
         const key = source;
         if (!isApiKey(key)) return yield* unreadable();
-        const audio = wave(samples);
+        const audio = encodeSpeechWav(wavInput).buffer;
         const request = HttpClientRequest.post(endpoints[provider].url).pipe(
           HttpClientRequest.bearerToken(Redacted.make(key)),
           provider === "openrouter"

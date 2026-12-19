@@ -23,6 +23,11 @@ export const resolveExtractedTextPath = Effect.fn("DocumentText.resolveExtracted
 export class DocumentText extends Context.Service<DocumentText, Real.DocumentText["Service"]>()(
   "t3/provider/DocumentText",
 ) {}
+// Nothing to prepare before a turn: a space never extracts text itself.
+export const makeAttachmentTextPreparer: typeof Real.makeAttachmentTextPreparer = Effect.fn(
+  "DocumentText.makeAttachmentTextPreparer",
+)(() => Effect.succeed(() => Effect.void));
+
 export const layer = Layer.effect(
   DocumentText,
   Effect.gen(function* () {

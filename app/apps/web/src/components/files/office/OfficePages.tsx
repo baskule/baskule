@@ -27,8 +27,8 @@ export function OfficePages(props: {
   pages: readonly PageSize[];
   paint: PaintPage;
   kind: "slide" | "page";
-  renderOverlay?: (index: number) => ReactNode;
-  renderFooter?: (index: number) => ReactNode;
+  overlay?: (index: number) => ReactNode;
+  footer?: (index: number) => ReactNode;
   scrollRef?: RefObject<((index: number, y?: number) => void) | null>;
   onPageChange?: (index: number) => void;
   onError: (error: unknown) => void;
@@ -167,23 +167,12 @@ function OfficePage(props: {
   rasterScale: number;
   paint: PaintPage;
   kind: "slide" | "page";
-  renderOverlay?: (index: number) => ReactNode;
-  renderFooter?: (index: number) => ReactNode;
+  overlay?: (index: number) => ReactNode;
+  footer?: (index: number) => ReactNode;
   onError: (error: unknown) => void;
 }) {
-  const {
-    root,
-    rasterScale,
-    index,
-    onError,
-    page,
-    paint,
-    scale,
-    register,
-    kind,
-    renderOverlay,
-    renderFooter,
-  } = props;
+  const { root, rasterScale, index, onError, page, paint, scale, register, kind, overlay, footer } =
+    props;
   const gt = useGT();
   const row = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -245,9 +234,9 @@ function OfficePage(props: {
         }}
       >
         <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 block size-full" />
-        {near ? renderOverlay?.(index) : null}
+        {near ? overlay?.(index) : null}
       </div>
-      {renderFooter?.(index)}
+      {footer?.(index)}
     </div>
   );
 }

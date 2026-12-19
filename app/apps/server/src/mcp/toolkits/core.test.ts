@@ -9,6 +9,8 @@ import {
   ChatImageAttachment,
   CommandId,
   EnvironmentId,
+  EventId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ScheduledTaskError,
   ThreadId,
@@ -16,6 +18,8 @@ import {
 
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
 import type * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
@@ -30,6 +34,10 @@ import {
   OrchestratorProviderSelectionBusyError,
 } from "../../orchestration-v2/Orchestrator.ts";
 
+import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
+import { FULL_TEST_PROVIDER_CAPABILITIES } from "../../../testkit/testProviderCapabilities.ts";
+import * as EffectWorker from "../../orchestration-v2/EffectWorker.ts";
+import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
@@ -385,6 +393,45 @@ it.effect("rejects an unknown organize target instead of archiving the calling t
   );
 });
 
+it.effect("snoozes a thread indefinitely when an agent gives no wake time", () => {
+  const dispatched: Array<unknown> = [];
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const result = yield* server
+      .callTool({ name: "t3_thread_organize", arguments: { action: "snooze" } })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+    expect(result.content).toEqual([
+      { type: "text", text: expect.not.stringContaining("snooze requires snoozedUntil") },
+    ]);
+    expect(dispatched).toMatchObject([
+      { type: "thread.snooze", snoozedUntil: "9999-12-31T23:59:59.000Z" },
+    ]);
+  }).pipe(
+    Effect.provide(
+      layerThreadToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            getThreadShell: (id) => Effect.succeed(McpToolAccessTestkit.liveThreadShell(id)),
+            getProjectThreadRecords: ({ threadId: id }) =>
+              Effect.succeed(
+                McpToolAccessTestkit.idleThreadProjection(McpToolAccessTestkit.liveThreadShell(id)),
+              ),
+            dispatch: (command) => {
+              dispatched.push(command);
+              return Effect.succeed({ sequence: 1 } as never);
+            },
+          }),
+        ),
+      ),
+    ),
+  );
+});
+
 it.effect("keeps unexpected handler defects private through the production registration", () =>
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
@@ -467,11 +514,12 @@ it.effect("resolves reused attachment references from stored metadata", () =>
 
 const clientScope = (
   access: McpInvocationContext.McpClientCaller["access"],
+  sessionId = "session-1",
 ): McpInvocationContext.McpInvocationScope => ({
   environmentId: EnvironmentId.make("mcp-core-environment"),
-  requestNamespace: "client:session-1",
+  requestNamespace: `client:${sessionId}`,
   thread: undefined,
-  client: { sessionId: "session-1", label: "Claude Code", access },
+  client: { sessionId, label: "Claude Code", access },
   issuedAt: 0,
   capabilities: new Set(["orchestration", "worktree", "pull-requests", "issues"]),
 });
@@ -836,3 +884,147 @@ it.effect("only the caller that prepared a pending upload can discard it", () =>
     ),
   ),
 );
+
+it.effect("replays an attachment send after the client loses the reply", () => {
+  const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
+  const shell = McpToolAccessTestkit.liveThreadShell(threadId, { activeRunId: null });
+  const seedThread = Layer.effectDiscard(
+    Effect.flatMap(EventSink.EventSinkV2, (eventSink) =>
+      eventSink.write({
+        events: [
+          {
+            id: EventId.make("seed:core:thread"),
+            type: "thread.created",
+            threadId: shell.id,
+            occurredAt: shell.createdAt,
+            payload: McpToolAccessTestkit.idleThreadProjection(shell).thread,
+          },
+        ],
+      }),
+    ),
+  );
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const config = yield* ServerConfig.ServerConfig;
+    const call = (
+      name: string,
+      args: Record<string, unknown>,
+      invocation = clientScope("full-access"),
+    ) =>
+      server
+        .callTool({ name, arguments: args })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+    const upload = { type: "image", name: "shot.png", mimeType: "image/png", sizeBytes: 4 };
+    const prepared = yield* call("t3_attachment_prepare_upload", { upload });
+    const { attachmentId } = prepared.structuredContent as { readonly attachmentId: string };
+    yield* fs.writeFile(path.join(config.attachmentsDir, `${attachmentId}.png`), new Uint8Array(4));
+    const input = {
+      threadId,
+      clientRequestId: "lost-reply",
+      message: "Check this",
+      attachments: [{ ...upload, id: attachmentId }],
+    };
+    const send = (args: Record<string, unknown>, caller = clientScope("full-access")) =>
+      call("t3_thread_send_attachments", args, caller);
+    const [original, concurrent] = yield* Effect.all([send(input), send(input)], {
+      concurrency: 2,
+    });
+    expect(original.isError).toBe(false);
+    expect(concurrent.structuredContent).toEqual(original.structuredContent);
+    expect((yield* call("t3_attachment_discard", { attachmentId })).isError).toBe(false);
+
+    const retry = yield* send(input);
+    expect(retry.structuredContent).toEqual(original.structuredContent);
+    expect(declaredFailure(yield* send(input, clientScope("approval-required")))).toMatchObject({
+      code: "runtime_mode_escalation_denied",
+    });
+    expect(declaredFailure(yield* send({ ...input, message: "Different" }))).toMatchObject({
+      code: "invalid_request",
+    });
+    expect(
+      declaredFailure(
+        yield* send({
+          ...input,
+          attachments: [{ ...upload, id: attachmentId, name: "other.png" }],
+        }),
+      ),
+    ).toMatchObject({ code: "invalid_request" });
+    const records = yield* threads.getThreadRecords(threadId, ["messages", "runs"]);
+    expect(records.messages).toHaveLength(1);
+    expect(records.runs).toHaveLength(1);
+    expect(retry.structuredContent).toMatchObject({
+      threadId,
+      messageId: records.messages[0]!.id,
+      runId: records.runs[0]!.id,
+    });
+    expect(yield* fs.readDirectory(config.attachmentsDir)).toHaveLength(1);
+
+    const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+    yield* worker.drain();
+    expect(turns).toHaveLength(1);
+    expect(turns[0]!.turn).toMatchObject({
+      runId: records.runs[0]!.id,
+      message: {
+        messageId: records.messages[0]!.id,
+        attachments: records.messages[0]!.attachments,
+      },
+    });
+
+    const fresh = {
+      threadId,
+      message: input.message,
+      attachments: records.messages[0]!.attachments,
+    };
+    const other = clientScope("full-access", "other");
+    expect((yield* send({ ...fresh, clientRequestId: input.clientRequestId }, other)).isError).toBe(
+      false,
+    );
+    expect((yield* send({ ...fresh, clientRequestId: "next" })).isError).toBe(false);
+    expect((yield* send(fresh)).isError).toBe(false);
+    expect((yield* send(fresh)).isError).toBe(false);
+    const after = yield* threads.getThreadRecords(threadId, ["messages"]);
+    expect(after.messages.filter((message) => message.createdBy === "agent")).toHaveLength(5);
+  }).pipe(
+    Effect.provide(
+      McpHttpServer.layerAttachmentToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(AssetSigner.layer),
+        Layer.provideMerge(
+          seedThread.pipe(
+            Layer.provideMerge(
+              McpToolkitSupport.makeMcpTestBaseLayer({
+                prefix: "t3-mcp-attachment-send-",
+                name: "mcp-attachment-send",
+                settings: {
+                  providerInstances: {
+                    [ProviderInstanceId.make("codex")]: {
+                      driver: ProviderDriverKind.make("codex"),
+                      enabled: true,
+                    },
+                  },
+                },
+                adapterRegistry: ProviderAdapterRegistry.layerSingle(
+                  McpToolkitSupport.makeScriptedProviderAdapter({
+                    instanceId: ProviderInstanceId.make("codex"),
+                    driver: ProviderDriverKind.make("codex"),
+                    model: "gpt-5",
+                    cwd: process.cwd(),
+                    capabilities: FULL_TEST_PROVIDER_CAPABILITIES,
+                    turns,
+                  }),
+                ),
+              }),
+            ),
+          ),
+        ),
+        Layer.provide(DocumentText.layer.pipe(Layer.provide(NodeServices.layer))),
+      ),
+    ),
+  );
+});

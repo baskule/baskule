@@ -58,7 +58,9 @@ export function PersonalSpacesPage() {
             </Button>
           }
         >
-          <span className="truncate text-sm text-foreground">{space.ownerName ?? space.name}</span>
+          <span data-broadcast-private className="truncate text-sm text-foreground">
+            {space.ownerName ?? space.name}
+          </span>
           <span className="truncate text-xs text-muted-foreground">{t(msg("Personal space"))}</span>
         </PageRow>
       ))}

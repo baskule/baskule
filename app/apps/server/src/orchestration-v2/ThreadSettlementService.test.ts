@@ -386,15 +386,13 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
         ),
     }),
     Layer.mock(ProjectionStore.ProjectionStoreV2)({
-      getThreadsWithPullRequests: (_threadId, readOptions) =>
+      getShellSnapshot: () =>
         Ref.get(snapshots).pipe(
-          Effect.map((snapshot) =>
-            snapshot.threads
-              .filter(
-                (thread) => readOptions?.includeArchived === true || thread.archivedAt === null,
-              )
-              .map((thread) => ({ ...thread, pullRequests: thread.pullRequests ?? [] })),
-          ),
+          Effect.map((snapshot) => ({
+            ...snapshot,
+            threads: snapshot.threads.filter((thread) => thread.archivedAt === null),
+            archivedThreads: snapshot.threads.filter((thread) => thread.archivedAt !== null),
+          })),
         ),
       ...options.projections,
       getSettlementCandidates: (threadId) =>
@@ -489,7 +487,21 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
     closedIdle,
     scriptRuns,
     observedEvents,
-    publishEvent: (event: OrchestrationV2DomainEvent) => PubSub.publish(domainEvents, event),
+    publishEvent: Effect.fnUntraced(function* (event: OrchestrationV2DomainEvent) {
+      // The settlement's projection write queues the script before its event is published.
+      if (
+        event.type === "thread.settled" &&
+        event.payload.worktreePath !== null &&
+        event.payload.settledAt !== null
+      ) {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`
+          INSERT OR IGNORE INTO pending_settle_scripts (thread_id, settled_at)
+          VALUES (${event.threadId}, ${DateTime.formatIso(event.payload.settledAt)})
+        `;
+      }
+      yield* PubSub.publish(domainEvents, event);
+    }),
     updateSettings,
     layer: Layer.effect(
       ThreadSettlementService.ThreadSettlementServiceV2,
@@ -964,5 +976,31 @@ describe("isSnoozed", () => {
         NOW_MS,
       ),
     ).toBe(false);
+  });
+});
+
+describe("worktreeUsedByOtherThread", () => {
+  it("waits for the last open thread in the worktree, not for children of a thread there", () => {
+    const settling = ThreadId.make("thread-1");
+    const sibling = (id: string, overrides: Partial<SettlementShell> = {}) =>
+      shell({ id: ThreadId.make(id), ...overrides });
+    const childOf = (parentThreadId: ThreadId) =>
+      sibling("child", {
+        lineage: { rootThreadId: parentThreadId, parentThreadId, relationshipToParent: "subagent" },
+      });
+    const used = (
+      others: ReadonlyArray<SettlementShell>,
+      archivedThreads: ReadonlyArray<SettlementShell> = [],
+    ) =>
+      ThreadSettlementService.worktreeUsedByOtherThread(settling, {
+        threads: [shell(), ...others],
+        archivedThreads,
+      });
+
+    expect(used([sibling("open")])).toBe(true);
+    expect(used([sibling("settled", { settledOverride: "settled" })])).toBe(false);
+    expect(used([childOf(settling)])).toBe(false);
+    const archivedParent = sibling("archived-parent", { archivedAt: at(-1) });
+    expect(used([childOf(archivedParent.id)], [archivedParent])).toBe(false);
   });
 });

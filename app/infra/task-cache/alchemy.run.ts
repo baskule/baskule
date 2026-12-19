@@ -6,7 +6,6 @@ import { Observability } from "./src/observability.ts";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Effect from "effect/Effect";
 import * as Secrets from "alchemy/Secrets";
-import { WriterSecrets } from "./src/deploymentConfig.ts";
 import * as Worker from "./src/worker.ts";
 
 export default Alchemy.Stack(
@@ -14,7 +13,7 @@ export default Alchemy.Stack(
   {
     providers: Axiom.providers().pipe(Layer.provideMerge(Cloudflare.providers())),
     state: Cloudflare.state(),
-    secrets: [Secrets.DotEnv(), Secrets.ProcessEnv(), WriterSecrets],
+    secrets: [Secrets.DotEnv(), Secrets.ProcessEnv()],
   },
   Effect.gen(function* () {
     const worker = yield* Worker.Worker;

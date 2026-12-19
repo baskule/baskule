@@ -1,9 +1,8 @@
-import { useGT } from "gt-react";
-import { msg } from "gt-react";
+import { useGT, useMessages, msg } from "gt-react";
 import { lazy, Suspense, useSyncExternalStore } from "react";
 
 import { useTheme } from "../../hooks/useTheme";
-import { m } from "../../i18n/messages";
+
 import {
   getThemeDefinition,
   subscribeToCustomThemes,
@@ -26,6 +25,7 @@ function useThemeDefinition(id: string | null | undefined) {
 }
 
 export function ThemeEditorHost() {
+  const m = useMessages();
   const gt = useGT();
   const session = useThemeEditorStore((store) => store.session);
   const closeThemeEditor = useThemeEditorStore((store) => store.closeThemeEditor);

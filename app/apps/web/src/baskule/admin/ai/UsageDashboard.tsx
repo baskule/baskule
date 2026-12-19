@@ -80,9 +80,13 @@ function peopleColumns(t: Translate): UsageColumn<PersonRow>[] {
       value: (row) => row.name ?? row.email ?? t(msg("Deleted account")),
       render: (row) => (
         <span className="flex min-w-0 flex-col">
-          <span className="truncate">{row.name ?? row.email ?? t(msg("Deleted account"))}</span>
+          <span data-broadcast-private className="truncate">
+            {row.name ?? row.email ?? t(msg("Deleted account"))}
+          </span>
           {row.name && row.email ? (
-            <span className="truncate text-xs text-muted-foreground">{row.email}</span>
+            <span data-broadcast-private className="truncate text-xs text-muted-foreground">
+              {row.email}
+            </span>
           ) : null}
         </span>
       ),
@@ -103,7 +107,12 @@ function modelRows(t: Translate): UsageColumn<ModelRow>[] {
 
 function spaceColumns(t: Translate): UsageColumn<SpaceRow>[] {
   return [
-    { id: "space", label: t(msg("Space")), value: (row) => row.label },
+    {
+      id: "space",
+      label: t(msg("Space")),
+      value: (row) => row.label,
+      render: (row) => <span data-broadcast-private>{row.label}</span>,
+    },
     ...amountColumns<SpaceRow>(t),
     ...countColumns<SpaceRow>(t, true),
   ];

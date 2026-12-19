@@ -26,11 +26,11 @@ import * as TestClock from "effect/testing/TestClock";
 
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import { FULL_TEST_PROVIDER_CAPABILITIES } from "./testkit/testProviderCapabilities.ts";
+import { FULL_TEST_PROVIDER_CAPABILITIES } from "../../testkit/testProviderCapabilities.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 
 const driver = ProviderDriverKind.make("codex");
 const instanceId = ProviderInstanceId.make("codex");
@@ -39,7 +39,7 @@ const projectId = ProjectId.make("project:provider-continuation");
 const threadId = ThreadId.make("thread:provider-continuation");
 const providerThreadId = ProviderThreadId.make("provider-thread:continuation");
 
-const idleAdapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+const idleAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
   instanceId,
   driver,
   getCapabilities: () => Effect.succeed(FULL_TEST_PROVIDER_CAPABILITIES),

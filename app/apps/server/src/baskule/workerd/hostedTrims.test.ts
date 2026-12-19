@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as ServerConfig from "../../config.ts";
 import * as Keybindings from "../../keybindings.ts";
+import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as SpeechModelStore from "../../speech/SpeechModelStore.ts";
 import * as HostedTrims from "./hostedTrims.ts";
 
@@ -59,4 +60,11 @@ it.effect("keeps hosted native speech models absent and refuses local file mutat
     const removed = yield* Effect.flip(store.remove(model));
     assert.equal(removed.reason._tag, "NotFound");
   }).pipe(Effect.provide(HostedTrims.layerSpeechModelStore)),
+);
+
+it.effect("settles every hosted folder as having no repository without starting Git", () =>
+  Effect.gen(function* () {
+    const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+    assert.isNull(yield* resolver.resolve("/sandbox/space/chats"));
+  }).pipe(Effect.provide(HostedTrims.layerRepositoryIdentity)),
 );

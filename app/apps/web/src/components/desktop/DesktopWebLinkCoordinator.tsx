@@ -1,5 +1,4 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
 import { baskule } from "../../baskule/flags";
 import { BaskuleDesktopLinks } from "../../baskule/views/BaskuleDesktopLinks";
 
@@ -13,8 +12,7 @@ import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { promptLinkAppPath } from "@t3tools/shared/promptLinks";
 import { readPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import { useRouter } from "@tanstack/react-router";
-
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { openFileInPreview, openUrlInPreview } from "../../browser/openFileInPreview";
@@ -68,6 +66,7 @@ export function DesktopWebLinkCoordinator() {
 }
 
 function UpstreamDesktopWebLinkCoordinator() {
+  const m = useMessages();
   const router = useRouter();
   const gt = useGT();
   const primaryEnvironment = usePrimaryEnvironment();

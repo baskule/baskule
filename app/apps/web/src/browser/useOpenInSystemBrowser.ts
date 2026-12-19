@@ -1,9 +1,9 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { isWildcardHost } from "@t3tools/shared/hostClassification";
 import { isLoopbackHost } from "@t3tools/shared/preview";
+import { translatableError } from "@t3tools/client-runtime/errors";
 import { msg } from "gt-react";
 
-import { m } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
 
 import { resolveReachableExternalServerUrl } from "./browserTargetResolver";
@@ -25,7 +25,7 @@ export async function openInSystemBrowser(
   url: string,
 ): Promise<void> {
   const api = readLocalApi();
-  if (!api) throw new Error(m(msg("Link opening is unavailable.")));
+  if (!api) throw translatableError(msg("Link opening is unavailable."));
   await api.shell.openExternal(
     environmentId === null || loopbackWebPort(url) === null
       ? url

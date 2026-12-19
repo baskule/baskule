@@ -9,8 +9,9 @@ const harness = vi.hoisted(() => ({
   auxiliaryPaneVisible: false,
   toggleAuxiliaryPane: vi.fn(),
   openFiles: vi.fn(),
+  serverConfig: null as unknown,
 }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
+vi.mock("@effect/atom-react", () => ({ useAtomValue: () => harness.serverConfig }));
 vi.mock("../../state/server", () => ({ serverEnvironment: { configValueAtom: () => null } }));
 vi.mock("../../state/shell", () => ({ shellEnvironment: { openInEditor: {} } }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
@@ -22,6 +23,7 @@ vi.mock("../../components/ui/AppBar", () => ({
 }));
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
 vi.mock("../../state/session", () => ({
+  useEnvironmentScopeDenied: () => false,
   useEnvironmentScope: () => true,
   readEnvironmentScope: () => true,
 }));
@@ -39,6 +41,11 @@ vi.mock("../layout/workspace/useAndroidWorkspaceNavigation", () => ({
   useWorkspaceBackNavigation: () => vi.fn(),
 }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
+vi.mock("react-native", () => ({ View: () => null }));
+vi.mock("../../lib/clock", () => ({ useNowAfter: () => 0 }));
+vi.mock("../home/useThreadListActions", () => ({ useThreadListActions: () => ({}) }));
+vi.mock("./CustomSnoozeSheet", () => ({ CustomSnoozeSheet: () => null }));
+vi.mock("./use-thread-list-now", () => ({ useThreadListNow: () => "2026-12-19T00:00:00.000Z" }));
 
 import { ThreadHeader } from "./ThreadHeader";
 
@@ -102,6 +109,55 @@ describe("Baskule thread header", () => {
       });
       expect(harness.bar?.menus).toEqual([]);
       expect(harness.bar?.actions).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    { threadSettlement: false, settle: false },
+    { threadSettlement: true, settle: true },
+  ])(
+    "offers Settle only where it is allowed: $threadSettlement",
+    ({ threadSettlement, settle }) => {
+      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+      harness.serverConfig = {
+        settings: {},
+        environment: { capabilities: { threadSettlement } },
+      };
+      const root = createRoot(document.createElement("div"));
+      using _cleanup = {
+        [Symbol.dispose]: () => {
+          harness.serverConfig = null;
+          act(() => root.unmount());
+        },
+      };
+      act(() =>
+        root.render(
+          <ThreadHeader
+            thread={
+              {
+                id: "thread",
+                archivedAt: null,
+                pinnedAt: null,
+                snoozedUntil: null,
+                settledOverride: null,
+                latestUserMessageAt: null,
+                lineage: {},
+                source: { lineage: {}, creationSource: "web" },
+                runtime: null,
+              } as never
+            }
+            title="Chat"
+            subtitle=""
+            hasThreadCwd={false}
+            inspectorMode={null}
+            onOpenFilesInspector={harness.openFiles}
+            gitControls={{ environmentId: "space", threadId: "thread" } as never}
+          />,
+        ),
+      );
+      const titles = harness.bar?.titleMenu?.items?.map((item) => item.title);
+      expect(titles).toContain("Pin");
+      expect(titles?.includes("Settle")).toBe(settle);
     },
   );
 });

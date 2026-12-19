@@ -18,7 +18,7 @@ const APP_BUNDLE_ID = isDevelopment
   ? `dev.baskule.desktop.dev.${devBundleIdSuffix || "local"}`
   : "dev.baskule.desktop";
 const APP_PROTOCOL_SCHEMES = isDevelopment ? ["baskule-dev"] : ["baskule"];
-const LAUNCHER_VERSION = 21;
+const LAUNCHER_VERSION = 23;
 const macIconPngPath = NodePath.join(repoRoot, "assets", "baskule", "icon-1024.png");
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher script has no Effect runtime.
 const hostPlatform = NodeOS.platform();

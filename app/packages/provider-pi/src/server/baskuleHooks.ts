@@ -1,6 +1,6 @@
 import { type ChatAttachment, type OrchestrationV2ProviderThread } from "@t3tools/contracts";
 import { BASKULE_PI_JOB_MESSAGE_PREFIX } from "@t3tools/contracts/baskule";
-import type { ProviderAdapterV2TurnInput } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderAdapterTurnInput } from "@t3tools/provider-core/server/ProviderAdapter";
 import type { ProviderHost } from "@t3tools/provider-core/server/ProviderHost";
 import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
 import * as Effect from "effect/Effect";
@@ -12,7 +12,7 @@ import { piRecordField, piRecordString } from "./rpc.ts";
 
 const isBackgroundShell = (toolName: string) => toolName === "background_bash";
 
-const isJobWake = (message: ProviderAdapterV2TurnInput["message"]) =>
+const isJobWake = (message: ProviderAdapterTurnInput["message"]) =>
   message.createdBy === "agent" &&
   message.creationSource === "server" &&
   message.messageId.startsWith(BASKULE_PI_JOB_MESSAGE_PREFIX);
@@ -45,7 +45,7 @@ function startedJob(
 
 function completedJob(
   thread: OrchestrationV2ProviderThread,
-  message: ProviderAdapterV2TurnInput["message"],
+  message: ProviderAdapterTurnInput["message"],
 ) {
   if (isJobWake(message)) {
     return {

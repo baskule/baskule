@@ -12,7 +12,7 @@ Threshold monitors in [`infra/relay/src/monitoring.ts`](../../infra/relay/src/mo
 - **Environments unreachable:** Check Cloudflare Tunnel status and recent relay deploys before blaming hosts.
 - **Push delivery failing:** Inspect `relay.apns_deliveries.process_signed_job` or `relay.fcm.process` errors—an expired APNs key or FCM service account fails every job.
 - **Traffic dropped:** Check `https://relay.t3.codes/health` first.
-- **Tunnel cleanup stopped / deletions failing:** Check `relay.managed_endpoint_reaper.sweep` spans and Cloudflare API errors. To pause cleanup during an incident, set `RELAY_TUNNEL_CLEANUP_MODE=off` and redeploy the relay (see [Managed tunnel cleanup rollout](./03_release.md#managed-tunnel-cleanup-rollout)).
+- **Tunnel cleanup stopped / stalled / deletions failing:** The 1-minute sweep lists expired tunnels and queues their deletion on `RelayTunnelReleaseQueue`; the queue consumer deletes them. Check `relay.managed_endpoint_reaper.sweep` spans (`enqueued`, listing time), `relay.managed_endpoint_reaper.release_batch` spans (`deleted`, `failed`, `rateLimited`), and Cloudflare API errors. Jobs that keep failing land in `RelayTunnelReleaseDeadLetterQueue`. To pause cleanup during an incident, set `RELAY_TUNNEL_CLEANUP_MODE=off` and `RELAY_LEGACY_TUNNEL_CLEANUP_MODE=off`, then redeploy the relay (see [Managed tunnel cleanup rollout](./03_release.md#managed-tunnel-cleanup-rollout)); the consumer then drops jobs already queued.
 
 ## Mobile crashes and errors
 
@@ -35,5 +35,5 @@ The mobile app sends `expo-observe` telemetry to the relay (`/v1/mobile/observe`
     $(printf '0x%x' $((0x100000000 + <offset>)))
   ```
 
-- **Source map upload secret:** `MOBILE_SOURCEMAPS_R2` comes from Alchemy output `mobileSourceMapsUploadCredentials` (`cd infra/relay && vp exec alchemy state read T3CodeRelay/prod/output`). Store it as a GitHub Actions secret (for OTA updates) and as an EAS `production`-only secret (never `preview`, which runs PR code).
+- **Source map upload secret:** `MOBILE_SOURCEMAPS_R2` comes from Alchemy output `mobileSourceMapsUploadCredentials` (`cd infra/relay && vp exec alchemy state read T3CodeRelay/prod/output --reveal`). Store it as a GitHub Actions secret (for OTA updates) and as an EAS `production`-only secret (never `preview`, which runs PR code).
 - **Mobile alerts ([`infra/relay/src/mobileTelemetry/monitoring.ts`](../../infra/relay/src/mobileTelemetry/monitoring.ts)):** Crash spikes right after a release usually indicate a bad OTA—roll back in EAS. Android OS-kill spikes lag releases and point to memory leaks or main-thread freezes.

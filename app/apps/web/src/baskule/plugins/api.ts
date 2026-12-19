@@ -1,4 +1,4 @@
-import { m as resolveMessage } from "../../i18n/messages";
+import { m as resolveMessage } from "../messages";
 import { msg } from "gt-react";
 import {
   PLUGIN_ERROR_CODES,

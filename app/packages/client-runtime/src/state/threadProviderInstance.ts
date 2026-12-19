@@ -34,7 +34,10 @@ export function resolveThreadProviderInstance(
     ...entry,
     showBadge: shouldShowInstanceBadge(
       { ...entry, enabled: snapshot.enabled },
-      providers.map((provider) => ({ driverKind: provider.driver, enabled: provider.enabled })),
+      providers.map((provider) => ({
+        driverKind: provider.driver,
+        enabled: provider.enabled,
+      })),
     ),
   };
 }

@@ -21,6 +21,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 
 import {
+  assertStagedPathWithinStageDir,
   ancestorNodeModulesPaths,
   buildDesktopBundles,
   BundleNotSelfContainedError,
@@ -35,6 +36,7 @@ import {
   resolveMacWebAuthnEntitlements,
   resolveMacPasskeySigningConfiguration,
   resolveMergedStageDependencies,
+  StagePackageMutationOutsideStageError,
   stageWslRuntimeArchive,
   validateLinuxPackagedPayload,
   validateMacPackagedPayload,
@@ -1083,6 +1085,39 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.deepStrictEqual(staged, source);
         const hash = yield* fs.readFileString(hashPath);
         assert.equal(hash, `${NodeCrypto.createHash("sha256").update(source).digest("hex")}\n`);
+      }),
+    ),
+  );
+
+  // baskule: upstream covers this guard through its ONNX pruning, which Baskule does not ship.
+  it.effect("refuses to modify a staged package that resolves outside the stage", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-gvs-guard-" });
+        const externalPackage = path.join(root, "global-virtual-store/keyring");
+        const stageDir = path.join(root, "stage");
+        const stagedPackage = path.join(stageDir, "node_modules/local");
+        yield* fs.makeDirectory(externalPackage, { recursive: true });
+        yield* fs.makeDirectory(stagedPackage, { recursive: true });
+
+        assert.equal(
+          yield* assertStagedPathWithinStageDir(stageDir, stagedPackage, "stage"),
+          yield* fs.realPath(stagedPackage),
+        );
+        const outside = [externalPackage, stageDir];
+        if (symlinksSupported) {
+          const link = path.join(stageDir, "node_modules/keyring");
+          yield* fs.symlink(externalPackage, link);
+          outside.push(link);
+        }
+        for (const target of outside) {
+          const error = yield* Effect.flip(
+            assertStagedPathWithinStageDir(stageDir, target, "stage"),
+          );
+          assert.instanceOf(error, StagePackageMutationOutsideStageError);
+        }
       }),
     ),
   );

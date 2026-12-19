@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Expo evaluates this synchronous Node configuration before the app runtime.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 import defaultMessages from "./src/i18n/translations/en.json";
 import gtConfig from "./gt.config.json";
 import { nativePermissionMessages } from "./src/i18n/nativePermissions.ts";
@@ -25,7 +25,7 @@ const nativeLocales = Object.fromEntries(
       {
         ios: Object.fromEntries(
           Object.entries(nativePermissionMessages).map(([key, source]) => {
-            const text = mFallback(source);
+            const text = mSource(source);
             const messageKey = permissionKeyByText.get(text);
             const translation = messageKey === undefined ? undefined : translations[messageKey];
             return [key, typeof translation === "string" ? translation : text];
@@ -404,7 +404,7 @@ const config: ExpoConfig = {
         cameraPermission: nativePermissionMessages.NSCameraUsageDescription,
         microphonePermission: nativePermissionMessages.NSMicrophoneUsageDescription,
         barcodeScannerEnabled: true,
-        recordAudioAndroid: false,
+        recordAudioAndroid: true,
       },
     ],
     [
